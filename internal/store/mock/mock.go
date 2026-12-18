@@ -21,10 +21,27 @@ func (m *UserStoreMock) GetUser(username string) (*store.User, error) {
 	return args.Get(0).(*store.User), args.Error(1)
 }
 
-func (m *UserStoreMock) GetUserById(userId string) (*store.User, error)
-func (m *UserStoreMock) SearchUsers(search string) (*[]store.User, error)
-func (m *UserStoreMock) PatchUser(user store.User) error
-func (m *UserStoreMock) DeleteUser(userId string) error
+func (m *UserStoreMock) GetUserById(userId string) (*store.User, error) {
+	args := m.Called(userId)
+	user, _ := args.Get(0).(*store.User)
+	return user, args.Error(1)
+}
+
+func (m *UserStoreMock) SearchUsers(search string) (*[]store.User, error) {
+	args := m.Called(search)
+	users, _ := args.Get(0).(*[]store.User)
+	return users, args.Error(1)
+}
+
+func (m *UserStoreMock) PatchUser(user store.User) error {
+	args := m.Called(user)
+	return args.Error(0)
+}
+
+func (m *UserStoreMock) DeleteUser(userId string) error {
+	args := m.Called(userId)
+	return args.Error(0)
+}
 
 type SessionStoreMock struct {
 	mock.Mock

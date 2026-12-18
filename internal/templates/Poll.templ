@@ -1,153 +1,140 @@
 package templates
 
-import "sjb_site/internal/store"
-import "fmt"
+import (
+	"fmt"
+	"sjb_site/internal/store"
+	"sjb_site/internal/templates/components"
+)
 
-templ Poll(poll *store.Poll, voted bool, totalVotes int){
-    <div class="text-xl">{ poll.Title }</div>
-    if !voted {
-        <form class="flex flex-col justify-between h-full w-full mt-2"
-            hx-post={ fmt.Sprintf("/poll/%d", poll.ID) } 
-            hx-trigger="submit" hx-target="#poll" 
-            hx-swap="innerHTML">
-            for _, option := range poll.Options {
-                <div class="flex space-x-2 items-center">
-                    <input type="radio" class="checked:bg-red-600 checked:hover:bg-red-600 checked:active:bg-red-600 checked:focus:bg-red-600 focus:bg-red-600 focus:outline-none focus:ring-1 focus:ring-red-600" name="option" value={ fmt.Sprintf("%d", option.ID) } id={ fmt.Sprintf("%d", option.ID) } >
-                    <label for={ fmt.Sprintf("%d", option.ID) }>{ option.Option }</label>
-                </div>
-            }
-            <button type="submit" value="Stem" class="rounded-full cursor-pointer p-2 border-2 mt-5 transition duration-300 border-red-500 hover:bg-red-500 hover:text-white">Stem</button>
-        </form>
-    }else {
-        <div class="flex flex-col justify-between h-full w-full mt-2">
-            <div class="grid grid-cols-[auto_auto_1fr] gap-2 items-center h-full mt-2">
-                for _, option := range poll.Options {
-                    <div>{ option.Option }</div> 
-                    <div class="w-40 flex rounded-full overflow-hidden">
-                        <div style={ fmt.Sprintf("width: %f%%", (float64(option.VoteCount) / float64(totalVotes)) * 100) } class="h-2 bg-red-500 rounded-full"></div>
-                        <div style={ fmt.Sprintf("width: %f%%", (float64(totalVotes - option.VoteCount) / float64(totalVotes)) * 100) } class="h-2 bg-white"></div>
-                    </div>
-                    <div>{ fmt.Sprintf("%d", option.VoteCount) }</div>
-                }
-            </div>
-            <button class="cursor-pointer mt-5 link" hx-trigger="click" hx-delete={ fmt.Sprintf("/poll/%d", poll.ID) } hx-target="#poll" hx-swap="innerHTML">Stem veranderen</button>
-        </div>
-    }
+templ Poll(poll *store.Poll, voted bool, totalVotes int) {
+	<div class="text-xl">{ poll.Title }</div>
+	if !voted {
+		<form class="mt-2 flex h-full w-full flex-col justify-between"
+			hx-post={ fmt.Sprintf("/poll/%d", poll.ID) }
+			hx-trigger="submit"
+			hx-target="#poll"
+			hx-swap="innerHTML">
+			for _, option := range poll.Options {
+				<div class="flex items-center space-x-2">
+					<input type="radio" class="checked:bg-red-600 checked:hover:bg-red-600 checked:active:bg-red-600 checked:focus:bg-red-600 focus:bg-red-600 focus:outline-none focus:ring-1 focus:ring-red-600" name="option" value={ fmt.Sprintf("%d", option.ID) } id={ fmt.Sprintf("%d", option.ID) }/>
+					<label for={ fmt.Sprintf("%d", option.ID) }>{ option.Option }</label>
+				</div>
+			}
+			<button type="submit" value="Stem" class="mt-5 cursor-pointer rounded-full border-2 border-red-500 p-2 transition duration-300 hover:bg-red-500 hover:text-white">Stem</button>
+		</form>
+	} else {
+		<div class="mt-2 flex h-full w-full flex-col justify-between">
+			<div class="mt-2 grid h-full grid-cols-[auto_auto_1fr] items-center gap-2">
+				for _, option := range poll.Options {
+					<div>{ option.Option }</div>
+					<div class="flex w-40 overflow-hidden rounded-full">
+						<div style={ fmt.Sprintf("width: %s%%", votePercent(option.VoteCount, totalVotes)) } class="h-2 rounded-full bg-red-500"></div>
+						<div style={ fmt.Sprintf("width: %s%%", votePercent(totalVotes-option.VoteCount, totalVotes)) } class="h-2 bg-white"></div>
+					</div>
+					<div>{ fmt.Sprintf("%d", option.VoteCount) }</div>
+				}
+			</div>
+			<button type="button" class="mt-5 cursor-pointer link" hx-delete={ fmt.Sprintf("/poll/%d", poll.ID) } hx-target="#poll" hx-swap="innerHTML">Stem veranderen</button>
+		</div>
+	}
 }
 
-templ Polls(polls *[]store.Poll){
-    <div id="polls" class="flex flex-col lg:flex-row w-full h-full">
-        <div id="poll" class="w-full lg:w-3/5 max-md:border-b-1 border-black pb-4">
-            @CreatePoll()
-        </div>
-        <div id="list" class="w-full lg:w-2/5">
-            @PollList(polls)
-        </div>
-    </div>
+templ PollEmpty() {
+	<div class="p-4 text-center text-neutral-500">Geen actieve poll</div>
+}
+
+templ Polls(polls *[]store.Poll) {
+	@components.AdminSplitLayout("polls", "poll", "list", PollForm(nil), PollList(polls))
 }
 
 templ PollList(polls *[]store.Poll) {
-    <a href="/admin/poll" class="flex justify-center max-w-40 my-4 rounded-md bg-red-600 px-3 py-1.5 text-sm/6 font-semibold text-white hover:bg-red-500 focus-visible:outline  focus-visible:outline-offset-2 focus-visible:outline-red-600 cursor-pointer">
-        Nieuwe poll
-    </a>
-    <div class="border-1 border-black h-100 overflow-hidden overflow-y-scroll">
-        <div class="max-h-100 flex flex-col">
-            for _, poll := range *polls {
-                {{ pollClass := "flex justify-between hover:bg-stone-100 items-center px-4 h-10" }}
-                if poll.Active {
-                    {{ pollClass += " -order-1"}}
-                }
-                <div class={pollClass}>
-                    if poll.Active {
-                        <div class="bg-green-200 rounded-full h-6">
-                            <span class="size-6 icon-[material-symbols--check-rounded] text-green-700 cursor-pointer"> </span>
-                        </div>
-                    }else{
-                        <span class="size-6 icon-[material-symbols--check-rounded] text-black hover:text-red-700 cursor-pointer" 
-                            hx-post={ fmt.Sprintf("/admin/poll/%d/activate", poll.ID) } 
-                            hx-target="#polls" 
-                            hx-swap="outerHTML">
-                        </span>
-                    }
-                    <div class="grow h-full cursor-pointer hover:underline flex items-center" 
-                        hx-trigger="click" hx-get={ fmt.Sprintf("/admin/poll/%d", poll.ID) } 
-                        hx-target="#poll" 
-                        hx-swap="innerHTML">
-                        <p>{ poll.Title }</p>
-                    </div>
-                    <span class="size-6 icon-[tabler--trash] text-red-500 hover:text-red-700 cursor-pointer" 
-                        hx-delete={ fmt.Sprintf("/admin/poll/%d", poll.ID) } 
-                        hx-target="#polls" 
-                        hx-swap="outerHTML"
-                        hx-confirm="Zeker dat je de poll wil verwijderen?">
-                    </span>
-                </div>
-            }
-        </div>
-    </div>
+	@components.ButtonLink("Nieuwe poll", "/admin/poll", templ.Attributes{})
+	<div class="h-100 overflow-hidden overflow-y-scroll border border-black">
+		<div class="flex max-h-100 flex-col">
+			if polls != nil {
+				for _, poll := range *polls {
+					{{ pollClass := "flex h-10 items-center justify-between px-4 hover:bg-stone-100" }}
+					if poll.Active {
+						{{ pollClass += " -order-1" }}
+					}
+					<div class={ pollClass }>
+						if poll.Active {
+							<div class="h-6 rounded-full bg-green-200">
+								<span class="size-6 cursor-pointer text-green-700 icon-[material-symbols--check-rounded]"></span>
+							</div>
+						} else {
+							<button type="button" class="cursor-pointer" aria-label="Poll activeren"
+								hx-post={ fmt.Sprintf("/admin/poll/%d/activate", poll.ID) }
+								hx-target="#polls"
+								hx-swap="outerHTML">
+								<span class="size-6 text-black hover:text-red-700 icon-[material-symbols--check-rounded]"></span>
+							</button>
+						}
+						<button type="button" class="flex h-full grow cursor-pointer items-center text-left hover:underline"
+							hx-trigger="click"
+							hx-get={ fmt.Sprintf("/admin/poll/%d", poll.ID) }
+							hx-target="#poll"
+							hx-swap="innerHTML">
+							<p>{ poll.Title }</p>
+						</button>
+						<button type="button" class="cursor-pointer" aria-label="Poll verwijderen"
+							hx-delete={ fmt.Sprintf("/admin/poll/%d", poll.ID) }
+							hx-target="#polls"
+							hx-swap="outerHTML"
+							hx-confirm="Zeker dat je de poll wil verwijderen?">
+							<span class="size-6 text-red-500 hover:text-red-700 icon-[tabler--trash]"></span>
+						</button>
+					</div>
+				}
+			}
+		</div>
+	</div>
 }
 
-templ CreatePoll(){
-    <div class="lg:mt-10 flex justify-center" hx-ext="response-targets">
-        <form class="space-y-6" 
-            hx-post="/admin/poll"
-            hx-trigger="submit"
-            hx-target="#polls"
-            hx-swap="outerHTML"
-            >
-            <div id="answers" class="flex flex-col space-y-2 max-w-60">
-                <label for="title" class="block text-sm/6 font-medium text-gray-900">Vraag</label>
-                <input type="text" name="title" id="title" value="" autocomplete="off">
-                <label for="0" class="block text-sm/6 font-medium text-gray-900">Antwoorden</label>
-                <input type="text" name="0" id="0" placeholder="Antwoord 1" value="" autocomplete="off">
-            </div>
-            <div class="flex justify-between max-w-60 space-x-2">
-                <button id="addPoll" type="button" class="flex w-full justify-center rounded-md bg-red-600 px-3 py-1.5 text-sm/6 font-semibold text-white shadow-xs hover:bg-red-500 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-red-600 cursor-pointer">+ Antwoord</button>
-                <button id="delPoll" type="button" class="flex w-full justify-center rounded-md bg-red-600 px-3 py-1.5 text-sm/6 font-semibold text-white shadow-xs hover:bg-red-500 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-red-600 cursor-pointer">- Antwoord</button>
-            </div>
-
-            <button type="submit" class="flex w-60 justify-center rounded-md bg-red-600 px-3 py-1.5 text-sm/6 font-semibold text-white shadow-xs hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 cursor-pointer">Nieuwe poll maken</button>
-        </form>
-    </div>
-
-    <div id="poll-error"></div>
-    <script src="/static/script/polls.js"> </script>
-}
-
-templ EditPoll(poll *store.Poll){
-    <div class="mt-10 flex justify-center" hx-ext="response-targets">
-        <form class="space-y-6" 
-            hx-put={ fmt.Sprintf("/admin/poll/%d", poll.ID)}
-            hx-trigger="submit"
-            hx-target="#polls"
-            hx-swap="outerHTML"
-            >
-            <div id="answers" class="flex flex-col space-y-2 max-w-60">
-                <label for="title" class="block text-sm/6 font-medium text-gray-900">Titel</label>
-                <input type="text" name="title" id="title" value={poll.Title} >
-                <label for="1" class="block text-sm/6 font-medium text-gray-900">Vragen</label>
-                for i, answer := range poll.Options {
-                    <input type="text" name={ fmt.Sprintf("%d", i) } id={ fmt.Sprintf("%d", i) } value={ answer.Option }>
-                }
-            </div>
-            <div class="flex justify-between max-w-60 space-x-2">
-                <button id="addPoll" type="button" class="flex w-full justify-center rounded-md bg-red-600 px-3 py-1.5 text-sm/6 font-semibold text-white shadow-xs hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 cursor-pointer">+ Antwoord</button>
-                <button id="delPoll" type="button" class="flex w-full justify-center rounded-md bg-red-600 px-3 py-1.5 text-sm/6 font-semibold text-white shadow-xs hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 cursor-pointer">- Antwoord</button>
-            </div>
-            <script src="/static/script/polls.js"> </script>
-
-            <button type="submit" class="flex w-60 justify-center rounded-md bg-red-600 px-3 py-1.5 text-sm/6 font-semibold text-white shadow-xs hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 cursor-pointer">Poll opslaan</button>
-        </form>
-    </div>
-
-    <div id="poll-error"></div>
-}
-
-templ PollError(err error){
-    if err != nil {
-        <div class="mt-4 text-red-600">{ err.Error() }</div>
-    }
-    else{
-        <div class="mt-4 text-green-600">Poll toegevoegd</div>
-    }
+templ PollForm(poll *store.Poll) {
+	{{
+		isEdit := poll != nil
+		title := ""
+		titleLabel := "Vraag"
+		submitLabel := "Nieuwe poll maken"
+		formAttrs := templ.Attributes{
+			"hx-post": "/admin/poll",
+			"hx-trigger": "submit",
+			"hx-target": "#polls",
+			"hx-swap": "outerHTML",
+		}
+		if isEdit {
+			title = poll.Title
+			titleLabel = "Titel"
+			submitLabel = "Poll opslaan"
+			formAttrs = templ.Attributes{
+				"hx-put": fmt.Sprintf("/admin/poll/%d", poll.ID),
+				"hx-trigger": "submit",
+				"hx-target": "#polls",
+				"hx-swap": "outerHTML",
+			}
+		}
+		options := pollOptionValues(poll)
+		optionsJSON, _ := templ.JSONString(options)
+	}}
+	<div class="flex justify-center lg:mt-10" hx-ext="response-targets">
+		<form class="space-y-6" { formAttrs... }>
+			<div class="max-w-60 space-y-6" x-data={ "{ options: " + optionsJSON + ", add() { this.options.push('') }, remove() { if (this.options.length > 1) this.options.pop() } }" }>
+				@components.InputField(titleLabel, "title", "title", title, "text", "", templ.Attributes{"required": true, "autocomplete": "off"})
+				<div>
+					<label class="block text-sm/6 font-medium text-gray-900">Antwoorden</label>
+					<div class="mt-1 flex flex-col space-y-2">
+						<template x-for="(option, index) in options" :key="index">
+							<input type="text" name="option" :id="'answer-' + index" x-model="options[index]" :placeholder="'Antwoord ' + (index + 1)" autocomplete="off" class="block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300 placeholder:text-gray-400 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600 sm:text-sm/6"/>
+						</template>
+					</div>
+				</div>
+				<div class="flex max-w-60 space-x-2">
+					<button type="button" @click="add()" class="flex w-full cursor-pointer justify-center rounded-md bg-red-600 px-3 py-1.5 text-sm/6 font-semibold text-white shadow-xs hover:bg-red-500 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-red-600">+ Antwoord</button>
+					<button type="button" @click="remove()" class="flex w-full cursor-pointer justify-center rounded-md bg-red-600 px-3 py-1.5 text-sm/6 font-semibold text-white shadow-xs hover:bg-red-500 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-red-600">- Antwoord</button>
+				</div>
+				@components.SubmitButton(submitLabel, templ.Attributes{})
+			</div>
+		</form>
+	</div>
 }

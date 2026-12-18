@@ -11,37 +11,36 @@ import (
 	"github.com/a-h/templ"
 )
 
-type HomeHandler struct{
-    postStore store.PostStore
-    menuStore store.MenuStore
+type HomeHandler struct {
+	postStore store.PostStore
+	menuStore store.MenuStore
 }
 
 type HomeHandlerParams struct {
-    PostStore store.PostStore
-    MenuStore store.MenuStore
+	PostStore store.PostStore
+	MenuStore store.MenuStore
 }
 
 func NewHomeHandler(params *HomeHandlerParams) *HomeHandler {
 	return &HomeHandler{
-        postStore: params.PostStore,
-        menuStore: params.MenuStore,
-    }
+		postStore: params.PostStore,
+		menuStore: params.MenuStore,
+	}
 }
 
 func (h *HomeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	user := middleware.GetUser(r.Context())
+	admin := middleware.IsAdmin(r.Context())
+	external := user == nil
 
-	user, _ := r.Context().Value(middleware.UserKey).(*store.User)
+	posts, err := h.postStore.GetPostsRange(0, 3, admin, external)
+	if err != nil {
+		http.Error(w, "Error getting posts", http.StatusInternalServerError)
+		return
+	}
 
-    admin := middleware.IsAdmin(r.Context())
-    external := user == nil
-
-    posts, err := h.postStore.GetPostsRange(0, 3, admin, external)
-    if err != nil {
-        http.Error(w, "Error getting posts", http.StatusInternalServerError)
-        return
-    }
-    menuId := time.Now().Unix()/(60*60*24)
-    menu := templates.MenuDay(h.menuStore.GetMenu(strconv.FormatInt(menuId, 10)))
+	menuID := time.Now().Unix() / (60 * 60 * 24)
+	menu := templates.MenuDay(h.menuStore.GetMenu(strconv.FormatInt(menuID, 10)))
 
 	var c templ.Component
 	if external {
@@ -49,10 +48,6 @@ func (h *HomeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	} else {
 		c = templates.Index(user, posts, menu)
 	}
-	err = templates.Layout(c, "Sint Jansbrug").Render(r.Context(), w)
 
-	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
-		return
-	}
+	RenderPage(w, r, "Sint Jansbrug", c)
 }

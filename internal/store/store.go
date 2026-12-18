@@ -54,33 +54,33 @@ type ParentGroup struct {
 }
 
 type Parent struct {
-	UserID       uint   `json:"user_id"`
-	User         User   `gorm:"foreignKey:UserID" json:"user"`
-	Title        string `json:"title" gorm:"type:varchar(255)"`
-	Adres        string `json:"adres" gorm:"type:varchar(255)"`
+	UserID      uint   `json:"user_id"`
+	User        User   `gorm:"foreignKey:UserID" json:"user"`
+	Title       string `json:"title" gorm:"type:varchar(255)"`
+	Adres       string `json:"adres" gorm:"type:varchar(255)"`
 	PhoneNumber string `json:"phone_number" gorm:"type:varchar(255)"`
 }
 
 type Post struct {
-	ID       uint      `gorm:"primaryKey" json:"id"`
-	Title    string    `json:"title" gorm:"type:varchar(255)"`
-	Content  string    `json:"content"`
-    Image    string    `json:"image" gorm:"type:varchar(255);default:'/static/img/placeholder-group.png'"`
-	Date     time.Time `json:"date"`
-	AuthorID uint      `json:"author_id"`
-	Author   User      `gorm:"foreignKey:AuthorID" json:"author"`
-    Published   bool      `gorm:"default:False" json:"public"`
-    External bool      `gorm:"default:False" json:"external"`
-    Comments []Comment `gorm:"foreignKey:PostID;constraint:OnDelete:CASCADE;" json:"comments"`
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	Title     string    `json:"title" gorm:"type:varchar(255)"`
+	Content   string    `json:"content"`
+	Image     string    `json:"image" gorm:"type:varchar(255);default:'/static/img/placeholder-group.png'"`
+	Date      time.Time `json:"date"`
+	AuthorID  uint      `json:"author_id"`
+	Author    User      `gorm:"foreignKey:AuthorID" json:"author"`
+	Published bool      `gorm:"default:False" json:"public"`
+	External  bool      `gorm:"default:False" json:"external"`
+	Comments  []Comment `gorm:"foreignKey:PostID;constraint:OnDelete:CASCADE;" json:"comments"`
 }
 
 type Comment struct {
-    ID      uint      `gorm:"primaryKey" json:"id"`
-    Content string    `json:"content" gorm:"type:varchar(255);not null"`
-    Date    time.Time `json:"date"`
-    AuthorID uint     `json:"author_id"`
-    Author   User     `gorm:"foreignKey:AuthorID;constraint:OnDelete:CASCADE;" json:"author"`
-    PostID   uint      `json:"post_id"`
+	ID       uint      `gorm:"primaryKey" json:"id"`
+	Content  string    `json:"content" gorm:"type:varchar(255);not null"`
+	Date     time.Time `json:"date"`
+	AuthorID uint      `json:"author_id"`
+	Author   User      `gorm:"foreignKey:AuthorID;constraint:OnDelete:CASCADE;" json:"author"`
+	PostID   uint      `json:"post_id"`
 }
 
 type Menu struct {
@@ -94,29 +94,29 @@ type Menu struct {
 }
 
 type Poll struct {
-    ID      uint         `gorm:"primaryKey" json:"id"`
-    Title   string       `json:"title" gorm:"type:varchar(255)"`
-    Options []PollOption `gorm:"foreignKey:PollID;constraint:OnDelete:CASCADE;" json:"options"`
-    Active  bool         `json:"active" gorm:"default:False"`
+	ID      uint         `gorm:"primaryKey" json:"id"`
+	Title   string       `json:"title" gorm:"type:varchar(255)"`
+	Options []PollOption `gorm:"foreignKey:PollID;constraint:OnDelete:CASCADE;" json:"options"`
+	Active  bool         `json:"active" gorm:"default:False"`
 }
 
 type PollOption struct {
-    ID     uint       `gorm:"primaryKey" json:"id"`
-    PollID uint       `json:"poll_id"`
-    Poll   Poll       `gorm:"foreignKey:PollID" json:"poll"`
-    Option string     `json:"option" gorm:"type:varchar(255)"`
-    Votes  []PollVote `gorm:"foreignKey:OptionID;constraint:OnDelete:CASCADE;" json:"votes"`
-    VoteCount int     `json:"vote_count" gorm:"-"`
+	ID        uint       `gorm:"primaryKey" json:"id"`
+	PollID    uint       `json:"poll_id"`
+	Poll      Poll       `gorm:"foreignKey:PollID" json:"poll"`
+	Option    string     `json:"option" gorm:"type:varchar(255)"`
+	Votes     []PollVote `gorm:"foreignKey:OptionID;constraint:OnDelete:CASCADE;" json:"votes"`
+	VoteCount int        `json:"vote_count" gorm:"-"`
 }
 
 type PollVote struct {
-    ID       uint      `gorm:"primaryKey" json:"id"`
-    UserID   uint      `json:"user_id"`
-    User     User      `gorm:"foreignKey:UserID" json:"user"`
-    OptionID uint      `json:"option_id"`
-    Option   PollOption `gorm:"foreignKey:OptionID" json:"option"`
-    PollID uint       `json:"poll_id"`
-    Poll   Poll       `gorm:"foreignKey:PollID" json:"poll"`
+	ID       uint       `gorm:"primaryKey" json:"id"`
+	UserID   uint       `json:"user_id"`
+	User     User       `gorm:"foreignKey:UserID" json:"user"`
+	OptionID uint       `json:"option_id"`
+	Option   PollOption `gorm:"foreignKey:OptionID" json:"option"`
+	PollID   uint       `json:"poll_id"`
+	Poll     Poll       `gorm:"foreignKey:PollID" json:"poll"`
 }
 
 type CalendarItem struct {
@@ -128,7 +128,7 @@ type CalendarItem struct {
 	Location    string    `json:"location" gorm:"type:varchar(255)"`
 }
 
-type Promo struct{
+type Promo struct {
 	ID          uint      `gorm:"primaryKey" json:"id"`
 	Title       string    `json:"title" gorm:"type:varchar(255)"`
 	Description string    `json:"description" gorm:"type:varchar(255)"`
@@ -155,51 +155,51 @@ type GroupStore interface {
 	CreateGroup(group *Group) error
 	GetGroupsByType(groupType string) (*[]Group, error)
 	GetGroup(groupId string) (*Group, error)
-    GetJaarclubs(jaarlaag int) (*[]Group, error)
+	GetJaarclubs(jaarlaag int) (*[]Group, error)
 	GetCommissies() (*[]Group, error)
-    GetSimilarGroups(group *Group) (*[]Group, string, error)
+	GetSimilarGroups(group *Group) (*[]Group, string, error)
 }
 
 type GroupUserStore interface {
 	AddUserToGroup(userId uint, groupId uint) error
 	GetUsersByGroup(groupId string) (*[]User, error)
-    GetGroupsByUser(userId string) (*[]Group, error)
-    GetGroupUserByUser(userId string) (*[]GroupUser, error)
-    GetGroupUserByGroup(groupId string) (*[]GroupUser, error)
+	GetGroupsByUser(userId string) (*[]Group, error)
+	GetGroupUserByUser(userId string) (*[]GroupUser, error)
+	GetGroupUserByGroup(groupId string) (*[]GroupUser, error)
 }
 
 type MenuStore interface {
-	GetMenu(id string) (*Menu)
+	GetMenu(id string) *Menu
 	GetMenuRange(start int, length int) (*[]Menu, error)
 	CreateMenu(menu *Menu) error
 }
 
 type PostStore interface {
-    CreatePost(post *Post) error
-    GetPost(id string) (*Post, error)
-    GetPostsRange(start int, length int, admin bool, external bool) (*[]Post, error)
-    PatchPost(post Post) error
-    DeletePost(postId string) error
+	CreatePost(post *Post) error
+	GetPost(id string) (*Post, error)
+	GetPostsRange(start int, length int, admin bool, external bool) (*[]Post, error)
+	PatchPost(post Post) error
+	DeletePost(postId string) error
 }
 
 type CommentStore interface {
-    CreateComment(comment *Comment) error
-    GetCommentsByPost(postId string) (*[]Comment, error)
-    GetComment(commentId string) (*Comment, error)
-    DeleteComment(commentId string) error
+	CreateComment(comment *Comment) error
+	GetCommentsByPost(postId string) (*[]Comment, error)
+	GetComment(commentId string) (*Comment, error)
+	DeleteComment(commentId string) error
 }
 
 type PollStore interface {
-    CreatePoll(poll *Poll) error
-    GetPoll(pollId string) (*Poll, error)
-    GetPolls() (*[]Poll, error)
-    DeletePoll(pollId string) error
-    PutPoll(poll Poll) error
-    VotePoll(pollId uint, optionId uint, userId uint) error
-    GetPollVotes(pollID uint, userID uint) (*Poll, bool)
-    DeletePollVote(pollId uint, userId uint) error
-    Activate(pollId string) error
-    GetActivePoll() (*Poll, error)
+	CreatePoll(poll *Poll) error
+	GetPoll(pollId string) (*Poll, error)
+	GetPolls() (*[]Poll, error)
+	DeletePoll(pollId string) error
+	PutPoll(poll Poll) error
+	VotePoll(pollId uint, optionId uint, userId uint) error
+	GetPollVotes(pollID uint, userID uint) (*Poll, bool)
+	DeletePollVote(pollId uint, userId uint) error
+	Activate(pollId string) error
+	GetActivePoll() (*Poll, error)
 }
 
 type CalendarStore interface {

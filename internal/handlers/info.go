@@ -15,17 +15,11 @@ func NewInfoHandler() *GetInfoHandler {
 func (h *GetInfoHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	item := r.URL.Query().Get("item")
 	index, err := strconv.Atoi(r.URL.Query().Get("index"))
-	if err != nil {
+	if err != nil || index < 0 {
 		http.Error(w, "Invalid index", http.StatusBadRequest)
 		return
 	}
 
 	content := templates.InfoContent(item)
-
-	err = templates.Info(index, content).Render(r.Context(), w)
-
-	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
-		return
-	}
+	RenderTemplate(w, r, templates.Info(index, content))
 }

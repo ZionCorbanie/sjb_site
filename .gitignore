@@ -7,7 +7,7 @@ dev/docker-compose.yml
 static/uploads/
 static/css/style.min.css
 static/css/style.css
-internal/templates/*.go
+internal/templates/**/*_templ.go
 internal/templates/*.txt
 node_modules/
 .direnv/

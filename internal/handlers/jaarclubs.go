@@ -24,26 +24,21 @@ func NewJaarclubsHandler(params GetJaarclubsHandlerParams) *GetJaarclubsHandler 
 }
 
 func (h *GetJaarclubsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-    jaar, err := strconv.ParseInt(chi.URLParam(r, "jaarlaag"), 10, 0)
-    if err != nil {
-        err = templates.Layout(templates.Card(templates.Jaarclubs()), "Sint Jansbrug - Jaarclubs").Render(r.Context(), w)
-        if err != nil {
-            http.Error(w, "Error rendering template", http.StatusInternalServerError)
-            return
-        }
-        return
-    }
+	jaar, err := strconv.ParseInt(chi.URLParam(r, "jaarlaag"), 10, 0)
+	if err != nil {
+		RenderCardPage(w, r, "Sint Jansbrug - Jaarclubs", templates.Jaarclubs())
+		return
+	}
 
 	groups, err := h.GroupStore.GetJaarclubs(int(jaar))
-	if err != nil || len(*groups) == 0 {
-        w.WriteHeader(http.StatusOK)
-		return
-	}
-
-	err = templates.JaarclubRow(groups, int(jaar)).Render(r.Context(), w)
-
 	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
+		http.Error(w, "Error getting jaarclubs", http.StatusInternalServerError)
 		return
 	}
+	if groups == nil || len(*groups) == 0 {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
+	RenderTemplate(w, r, templates.JaarclubRow(groups, int(jaar)))
 }

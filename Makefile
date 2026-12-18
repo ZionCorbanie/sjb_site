@@ -14,11 +14,11 @@ test:
 
 .PHONY: tailwind-watch
 tailwind-watch:
-	npx tailwindcss -i /app/static/css/input.css -o /app/static/css/style.css --watch
+	npx @tailwindcss/cli -i ./static/css/input.css -o ./static/css/style.css --watch
 
 .PHONY: tailwind-build
 tailwind-build:
-	tailwindcss -i /app/static/css/input.css -o /app/static/css/style.min.css --minify
+	npx @tailwindcss/cli -i ./static/css/input.css -o ./static/css/style.min.css --minify
 
 .PHONY: templ-watch
 templ-watch:
@@ -48,7 +48,7 @@ docker-up:
 
 .PHONY: docker-dev
 docker-dev:
-	docker compose -f ./dev/docker-compose.dev.yml up
+	docker compose -f ./dev/docker-compose.dev.yml up --build --renew-anon-volumes
 
 .PHONY: docker-down
 docker-down:

@@ -14,7 +14,7 @@ import (
 // open opens a database connection given a database dbName
 func open(dbName string) (*gorm.DB, error) {
 
-	password :=  os.Getenv("DB_PASSWORD")
+	password := os.Getenv("DB_PASSWORD")
 	user := os.Getenv("DB_USER")
 	server := os.Getenv("DB")
 	//port := os.Getenv("DB_PORT")
@@ -23,7 +23,6 @@ func open(dbName string) (*gorm.DB, error) {
 		dbName = "sjb_site"
 	}
 
-	
 	dsn := fmt.Sprintf("%s:%s@tcp(%s)/%s?charset=utf8mb4&parseTime=True&loc=Local", user, password, server, dbName)
 
 	config := &gorm.Config{}

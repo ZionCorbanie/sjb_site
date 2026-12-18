@@ -18,6 +18,15 @@ Momenteel werkt alleen de dev omgeving, maar er is ook een productie omgeving.
 * 4000 - Site (80 in de dev env)
 * 3333 - PhpMyAdmin (database)
 
+## Dev database
+
+In de development-omgeving vult de app bij het opstarten automatisch alle tabellen met voorbeelddata als die nog leeg zijn. Op een lege database worden daarbij deze accounts aangemaakt:
+
+* `admin` / `admin123` (admin)
+* `lid` / `lid123` (lid)
+* `lotte` / `lotte123` (lid)
+* `oudlid` / `oudlid123` (oud lid)
+
 ## Dir structuur
 
 `internal/`: Hier staat alle code buiten de router

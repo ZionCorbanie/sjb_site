@@ -1,0 +1,541 @@
+package templates
+
+import (
+	"sjb_site/internal/middleware"
+	"sjb_site/internal/templates/components"
+)
+
+templ MemberHubPage() {
+	{{ user := middleware.GetUser(ctx) }}
+	@ContentLayout("Ledenportaal", "Alles wat je als lid van Sint Jansbrug nodig hebt op één plek: van de Webalmanak en de agenda tot het woordenboek, de afschrijfmap en de nieuwste tradities.", "/static/img/soosieteit.jpg") {
+		if user != nil {
+			@components.Callout("Welkom terug, "+user.FirstName+"!", "icon-[material-symbols-light--waving-hand-outline]") {
+				<p>
+					Je bent ingelogd als <strong>{ userFullName(user.FirstName, user.LastName) }</strong> ({ user.Username }). Dit is jouw startpunt voor de ledenomgeving van de brug.
+				</p>
+				@components.ArrowLink("Naar mijn profiel", userLink("/webalmanak/leden/", user.ID), true, templ.Attributes{})
+			}
+		}
+
+		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+			@components.StatCard("650+", "Leden")
+			@components.StatCard("14", "Onderverenigingen")
+			@components.StatCard("40+", "Commissies")
+			@components.StatCard("5 dagen", "Open per week")
+		</div>
+
+		@components.PageSection("Snel aan de slag", "De meest gebruikte onderdelen van de ledenomgeving.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.LinkCard("icon-[material-symbols-light--menu-book-outline]", "Webalmanak", "Zoek leden, jaarclubs, gilden, commissies, besturen, werkgroepen en huizen op.", "/webalmanak/leden", "Open de Webalmanak")
+				@components.LinkCard("icon-[material-symbols-light--calendar-month-outline]", "Agenda", "Bekijk alle aankomende activiteiten, borrels, feesten en vergaderingen van de vereniging.", "/agenda", "Bekijk de agenda")
+				@components.LinkCard("icon-[material-symbols-light--restaurant-outline]", "Eettafel", "Bekijk het weekmenu en de openingstijden van de eettafel. Schuif gezellig aan!", "/eettafel", "Naar de eettafel")
+				@components.LinkCard("icon-[material-symbols-light--help-outline]", "Help en FAQ", "Antwoorden op veelgestelde vragen over je account, de site, declaraties en het verenigingsleven.", "/leden/help", "Ga naar help")
+				@components.LinkCard("icon-[material-symbols-light--translate]", "SJB-woordenboek", "Niet zeker wat een sjaarsch, Oele, BEER of huispas is? In ons woordenboek staat het allemaal uitgelegd.", "/leden/woordenboek", "Open het woordenboek")
+				@components.LinkCard("icon-[material-symbols-light--star-outline]", "Tradities", "Van de kip op de brug tot de Bromtol en Festival Aangeschoten Wild: ontdek waar Sint Jansbrug om draait.", "/leden/tradities", "Lees over tradities")
+			</div>
+		}
+
+		@components.PageSection("Regelen en ontdekken", "") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.LinkCard("icon-[material-symbols-light--download-outline]", "Downloads en documenten", "Handige links, formulieren en documenten die je als lid nodig kunt hebben.", "/leden/downloads", "Bekijk downloads")
+				@components.LinkCard("icon-[material-symbols-light--receipt-long-outline]", "Afschrijfmap", "Bonnetjes en declaraties indienen? Zo werkt het stap voor stap.", "/leden/afschrijfmap", "Naar de afschrijfmap")
+				@components.LinkCard("icon-[material-symbols-light--confirmation-number-outline]", "BEER en pas", "Alles over consumeren op rekening en de huispas voor verenigings- en ambassadeurshuizen.", "/leden/beer-en-pas", "Lees over BEER en pas")
+				@components.LinkCard("icon-[material-symbols-light--shopping-bag-outline]", "Webshop", "SJB-shirts, truien, glazen en accessoires: zo bestel je verenigingsmerch.", "/leden/webshop", "Bekijk de webshop")
+				@components.LinkCard("icon-[material-symbols-light--sports-motorsports-outline]", "Bromtol", "De jaarlijkse kroegentocht van de brug in het voorjaar: zo doe je mee.", "/leden/bromtol", "Lees over de Bromtol")
+				@components.LinkCard("icon-[material-symbols-light--mail-outline]", "Contact met het bestuur", "Vragen over je lidmaatschap, commissie of iets anders? Het bestuur staat klaar.", "/contact", "Neem contact op")
+			</div>
+		}
+
+		@components.PageSection("Vandaag bij de brug", "De vaste momenten en openingstijden op een rij.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+				@components.InfoCard("icon-[material-symbols-light--schedule-outline]", "Bestuur") {
+					<p><strong>Ma t/m zo:</strong> 10:00 – 17:00</p>
+					<p>Op maandag tot 13:30 uur niet telefonisch bereikbaar.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--restaurant-outline]", "Eettafel") {
+					<p><strong>Ma t/m vr:</strong> 17:45 – 19:30</p>
+					<p>Open voor leden en externen. Op dinsdag en donderdag vaak extra druk.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--local-cafe-outline]", "Oele") {
+					<p><strong>Ma t/m vr:</strong> 17:00 – 21:00</p>
+					<p>Koffie, thee en gezelligheid. Op vrijdagavond de weekendbar.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--nightlife-outline]", "Sociëteit") {
+					<p><strong>Ma t/m vr:</strong> vanaf 17:00</p>
+					<p>Voor leden en geïntroduceerde gasten. De bar sluit als de sociëteit leeg is.</p>
+				}
+			</div>
+		}
+
+		@components.Callout("Even iets kwijt of ergens tegenaan gelopen?", "icon-[material-symbols-light--favorite-outline]") {
+			<p>
+				De vertrouwenscontactpersonen van Sint Jansbrug staan klaar met een luisterend oor. Je kunt hen altijd bereiken via <a class="link" href="mailto:vertrouwenspersonen@sintjansbrug.nl">vertrouwenspersonen@sintjansbrug.nl</a>. Voor externe, gratis hulp kun je terecht bij <a class="link" href="https://stichtingpraaterover.nl/">Stichting PraatErover!</a>.
+			</p>
+		}
+
+		@components.CTASection("Blijf op de hoogte", "Check de agenda voor de komende activiteiten en houd het prikbord en de posts op de homepagina in de gaten.", "Bekijk de agenda", "/agenda", "Terug naar home", "/")
+	}
+}
+
+templ MemberHelpPage() {
+	@ContentLayout("Help en veelgestelde vragen", "Vragen over inloggen, de Webalmanak, declaraties of iets anders? Hier vind je de antwoorden die je als lid het vaakst nodig hebt.", "/static/img/delft_background.jpg") {
+		@components.PageSection("Waar heb je hulp bij nodig?", "Kies een onderwerp of blader direct naar de veelgestelde vragen hieronder.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+				@components.InfoCard("icon-[material-symbols-light--account-circle-outline]", "Account en inloggen") {
+					<p>Wachtwoord kwijt of profiel aanpassen? Regel het via je profiel of vraag een nieuw wachtwoord aan via het bestuur.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--menu-book-outline]", "Webalmanak") {
+					<p>Zoek leden en groepen op in het digitale ledenbestand. Via je eigen profiel beheer je je gegevens en profielfoto.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--receipt-long-outline]", "Afschrijven en declareren") {
+					<p>Bonnetjes dien je in via de afschrijfmap of per mail bij de thesaurier. Bekijk de uitleg op de afschrijfmap-pagina.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--local-drink-outline]", "Huispas en BEER") {
+					<p>Woon je in een verenigings- of ambassadeurshuis? Vraag je huispas aan via het bestuur en lees meer over BEER.</p>
+				}
+			</div>
+		}
+
+		@components.PageSection("Veelgestelde vragen", "") {
+			@components.FAQ(faqHelp)
+		}
+
+		@components.PageSection("Nuttige pagina's", "") {
+			<div class="grid gap-4 md:grid-cols-3">
+				@components.LinkCard("icon-[material-symbols-light--restaurant-outline]", "Eettafel en menu", "Openingstijden, prijzen en het actuele weekmenu.", "/eettafel", "Naar de eettafel")
+				@components.LinkCard("icon-[material-symbols-light--receipt-long-outline]", "Afschrijfmap", "Zo dien je een declaratie in en krijg je je geld terug.", "/leden/afschrijfmap", "Bekijk de uitleg")
+				@components.LinkCard("icon-[material-symbols-light--translate]", "SJB-woordenboek", "Alle begrippen van de brug op een rij.", "/leden/woordenboek", "Open het woordenboek")
+			</div>
+		}
+
+		@components.Callout("Staat je vraag er niet bij?", "icon-[material-symbols-light--mail-outline]") {
+			<p>
+				Mail het bestuur via <a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a> of bel <a class="link" href="tel:+31152120619">(+31) 15 212 06 19</a> van maandag tot en met zondag tussen 10:00 en 17:00 uur. We helpen je graag verder.
+			</p>
+		}
+
+		@components.CTASection("Terug naar het ledenportaal", "Alle handige links en openingstijden op één plek.", "Naar het ledenportaal", "/leden", "Bekijk de agenda", "/agenda")
+	}
+}
+
+templ MemberWoordenboekPage() {
+	@ContentLayout("SJB-woordenboek", "Van sjaarsch tot huispas en van Oele tot Bromtol: het eigen jargon van Sint Jansbrug helder uitgelegd.", "/static/img/pand.jpg") {
+		<div>
+			@components.Pill("Van A tot Z")
+		</div>
+
+		@components.PageSection("Ken je de taal van de brug?", "Sint Jansbrug heeft een rijke eigen taal. Gebruik dit woordenboek als je ergens een term tegenkomt die je nog niet kent.") {
+			@components.Glossary(woordenboekEntries)
+		}
+
+		@components.Callout("Mis je een woord?", "icon-[material-symbols-light--lightbulb-outline]") {
+			<p>
+				Het woordenboek blijft groeien. Kom je een begrip tegen dat er nog niet in staat, of wil je een uitleg aanvullen? Mail dan naar <a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a>.
+			</p>
+		}
+
+		@components.CTASection("Meer over de cultuur van de brug", "Lees over de tradities die bij deze begrippen horen en ontdek hoe de vereniging in elkaar steekt.", "Lees over tradities", "/leden/tradities", "Bekijk de structuur", "/structuur")
+	}
+}
+
+templ MemberTraditiesPage() {
+	@ContentLayout("Tradities en legendes", "Sint Jansbrug is een vereniging met karakter. Tradities geven de brug haar kleur, verbinden jaarlagen en zorgen voor verhalen die nog lang worden doorverteld.", "/static/img/eettafelbord.jpg") {
+		<div>
+			@components.Pill("Door leden gedragen")
+		</div>
+
+		@components.PageSection("Waar de brug om draait", "Een greep uit de gewoontes, feesten en verhalen die Sint Jansbrug eigen maken.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--flutter-dash-outline]", "De kip op de brug") {
+					<p>
+						Ons logo stelt eigenlijk een adelaar voor, de beschermheer van Sint Jan. Omdat dat in 1947 nogal gevoelig lag, noemden de oprichters hem gewoon een kip. Sindsdien is de kip niet meer weg te denken uit het pand en de symboliek van de vereniging.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--restaurant-outline]", "Eettafel en Kokkie") {
+					<p>
+						Vijf dagen per week schuift de brug aan bij de open eettafel. Kokkie staat al decennialang achter de pannen en kent vrijwel iedereen. Sinds 1972 zijn ook niet-leden welkom; het traditionele tafeldebat na het eten hoorde vroeger bij het ritueel.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--local-cafe-outline]", "Oele en de weekendbar") {
+					<p>
+						Oele is de koffie- en theezolder, genoemd naar burgemeester Ad Oele. Eerste- en tweedejaars leden runnen de zolder van maandag tot en met vrijdag. Op vrijdagavond wordt Oele omgetoverd tot weekendbar, georganiseerd door een wisselende groep.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--celebration-outline]", "Introductieperiode en jaarclubs") {
+					<p>
+						Na de OWee volgt de introductieperiode met kamp en de verenigingstijd (VT). Je leert je jaargenoten kennen en vormt aan het eind van de periode je eigen jaarclub, vaak voor het leven.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--groups-outline]", "Dinsdagse clubavond") {
+					<p>
+						Veel jaarclubs spreken elkaar wekelijks, meestal op dinsdag. Ook gilden hebben vaak een vaste avond waarop ze samen eten en borrelen. De vaste dagen hebben elk hun eigen sfeer.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--cake-outline]", "Dies Natalis en lustrum") {
+					<p>
+						Op 15 oktober viert Sint Jansbrug haar verjaardag: de Dies Natalis. Elke vijf jaar is er een lustrum met extra feestelijke activiteiten. Ook gilden en huizen vieren hun eigen jubilea.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--music-note-outline]", "Festival Aangeschoten Wild") {
+					<p>
+						Sinds 2009 organiseert de vereniging het muziek- en cultuurfestival Aangeschoten Wild, elk voorjaar in maart. Het festival trekt zo'n duizend bezoekers en wordt gedragen door een grote groep leden.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--sports-motorsports-outline]", "Bromtol Kroegentocht") {
+					<p>
+						Elk voorjaar, meestal in mei, trekt de jaarlijkse Bromtol Kroegentocht door Delft. Met je jaarclub, gilde, commissie of een eigen team ga je langs de kroegen van de stad.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--downhill-skiing-outline]", "Wintersport") {
+					<p>
+						Met tientallen leden tegelijk gaat de brug op wintersport. Overdag de piste op en na een dag skiën of snowboarden gezellig apres-skiën met de hele groep.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--castle-outline]", "Open Monumentendag") {
+					<p>
+						Tijdens Open Monumentendag stelt Sint Jansbrug haar monumentale pand aan de Oude Delft open voor bezoekers. Een mooie kans om het historische huis en de verhalen erachter te laten zien.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--handshake-outline]", "Het gilde-lustrum") {
+					<p>
+						Gilden organiseren naast hun eigen avonden en reizen soms een gilde-lustrum: een feestweek voor de hele vereniging. Zo draagt elk gilde op zijn eigen manier bij aan het leven van de brug.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--favorite-outline]", "Zorg voor elkaar") {
+					<p>
+						Bij alle gezelligheid hoort ook dat je op elkaar kunt terugvallen. Vertrouwenscontactpersonen, mentoren en studiebegeleiding zijn er om te zorgen dat iedereen zich veilig en thuis voelt.
+					</p>
+				}
+			</div>
+		}
+
+		@components.Callout("Tradities zijn geen must", "icon-[material-symbols-light--info-outline]") {
+			<p>
+				Je hoeft niet aan alles mee te doen. De een gaat volledig op in zijn jaarclub en gilde, de ander organiseert het festival of zit in drie commissies. Sint Jansbrug is bewust ongedwongen: jij bepaalt zelf hoeveel tijd en energie je in de vereniging steekt.
+			</p>
+		}
+
+		@components.CTASection("Snap je een woord niet?", "Het SJB-woordenboek legt alle begrippen uit. En staat de volgende activiteit al in je agenda?", "Open het woordenboek", "/leden/woordenboek", "Bekijk de agenda", "/agenda")
+	}
+}
+
+templ MemberDownloadsPage() {
+	@ContentLayout("Downloads en documenten", "Handige links, formulieren en documenten voor leden. Regel het online of vraag het op bij het bestuur of de juiste commissaris.", "/static/img/commissie.jpg") {
+		@components.PageSection("Direct regelen", "De meest gebruikte ledentools en pagina's.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.LinkCard("icon-[material-symbols-light--menu-book-outline]", "Webalmanak", "Het digitale ledenbestand met alle leden, groepen en huizen.", "/webalmanak/leden", "Open de Webalmanak")
+				@components.LinkCard("icon-[material-symbols-light--calendar-month-outline]", "Agenda", "Alle aankomende activiteiten en evenementen van de vereniging.", "/agenda", "Bekijk de agenda")
+				@components.LinkCard("icon-[material-symbols-light--receipt-long-outline]", "Afschrijfmap", "Uitleg en stappenplan voor het indienen van bonnetjes en declaraties.", "/leden/afschrijfmap", "Naar de afschrijfmap")
+				@components.LinkCard("icon-[material-symbols-light--confirmation-number-outline]", "BEER en pas", "Informatie over consumeren op rekening en de huispas.", "/leden/beer-en-pas", "Lees over BEER en pas")
+				@components.LinkCard("icon-[material-symbols-light--shopping-bag-outline]", "Webshop", "SJB-merch en bestelinformatie.", "/leden/webshop", "Bekijk de webshop")
+				@components.LinkCard("icon-[material-symbols-light--sports-motorsports-outline]", "Bromtol", "Informatie over de jaarlijkse kroegentocht.", "/leden/bromtol", "Lees over de Bromtol")
+			</div>
+		}
+
+		@components.PageSection("Documenten en formulieren", "Deze documenten zijn op te vragen bij het bestuur of de betreffende commissaris. Vermeld in je mail duidelijk waarvoor je het document nodig hebt.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--description-outline]", "Statuten en huishoudelijk reglement") {
+					<p>De formele afspraken van de vereniging. Vraag de actuele versie op via de secretaris.</p>
+					<p><a class="link" href="mailto:secretaris@sintjansbrug.nl">secretaris@sintjansbrug.nl</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--receipt-long-outline]", "Declaratie en afschrijven") {
+					<p>Gebruik de afschrijfmap voor bonnetjes en declaraties. Vragen over betalingen of budgetten kun je stellen aan de thesaurier.</p>
+					<p><a class="link" href="/leden/afschrijfmap">Bekijk de afschrijfmap</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--newspaper-outline]", "Verenigingsblad en jaarboek") {
+					<p>De redactie en jaarboekcommissie leggen het verenigingsjaar vast. Vraag via het bestuur naar beschikbare edities of kopij-informatie.</p>
+					<p><a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--home-work-outline]", "Huis- en ambassadeursformulieren") {
+					<p>Wil je een verenigingshuis of ambassadeurshuis worden of een huispas aanvragen? Neem contact op met het bestuur.</p>
+					<p><a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--photo-camera-outline]", "Foto's en media") {
+					<p>Foto's van activiteiten en evenementen worden gedeeld via de vereniging en sociale media. Vragen over beeldmateriaal kun je stellen aan het bestuur.</p>
+					<p><a class="link" href="https://www.instagram.com/sintjansbrug/" target="_blank" rel="noopener">Instagram van Sint Jansbrug</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--school-outline]", "Studie- en carrièredocumenten") {
+					<p>Voor studieboeken, mentorgroepen en carrièreactiviteiten kun je terecht bij de studiebegeleidings- en carrièrecommissie.</p>
+					<p><a class="link" href="/studie-carriere">Bekijk Studie en carrière</a></p>
+				}
+			</div>
+		}
+
+		@components.PageSection("Externe links", "") {
+			@components.Prose() {
+				<ul>
+					<li><a class="link" href="https://www.sintjansbrug.nl/" target="_blank" rel="noopener">Officiële website van Sint Jansbrug</a></li>
+					<li><a class="link" href="https://sintjansbrug.nl/wp-content/uploads/2021/05/SEPA-machtiging-OLV-digitaal.pdf" target="_blank" rel="noopener">SEPA-machtiging Oudledenvereniging (pdf)</a> — voor oud-leden die lid willen worden van de OLV</li>
+					<li><a class="link" href="https://www.sintjansbrug.nl/oud-leden/aanmelden/" target="_blank" rel="noopener">Aanmeldformulier voor oud-leden</a></li>
+					<li><a class="link" href="https://www.tudelft.nl/studenten/community/verenigingen/dsv-sint-jansbrug" target="_blank" rel="noopener">Sint Jansbrug op de website van de TU Delft</a></li>
+				</ul>
+			}
+		}
+
+		@components.Callout("Document niet gevonden?", "icon-[material-symbols-light--help-outline]") {
+			<p>
+				Mail het bestuur via <a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a> met je vraag. Zij zorgen dat je bij de juiste persoon of commissie terechtkomt.
+			</p>
+		}
+
+		@components.CTASection("Iets nodig voor je commissie?", "Bespreek je plannen op tijd met het bestuur of de betrokken commissaris, zodat je weet welke formulieren en afspraken gelden.", "Mail het bestuur", "mailto:bestuur@sintjansbrug.nl", "Bekijk de afschrijfmap", "/leden/afschrijfmap")
+	}
+}
+
+templ MemberAfschrijfmapPage() {
+	@ContentLayout("Afschrijfmap", "Heb je iets voorgeschoten voor je commissie, gilde, jaarclub of een activiteit? Via de afschrijfmap dien je je bonnetjes en declaraties in en krijg je je geld terug.", "/static/img/commissie2.jpg") {
+		@components.PageSection("Zo werkt declareren", "Een goede declaratie is compleet, herleidbaar en vooraf afgestemd. Volg deze stappen.") {
+			<div class="grid gap-4 md:grid-cols-2">
+				@components.InfoCard("icon-[material-symbols-light--fact-check-outline]", "1. Vraag vooraf akkoord") {
+					<p>
+						Geef grotere uitgaven altijd eerst door aan de verantwoordelijke commissaris of thesaurier. Zo weet je zeker dat de kosten voor de vereniging zijn en binnen het budget passen.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--edit-document-outline]", "2. Vul je declaratie in") {
+					<p>
+						Zet je naam, je rekeningnummer (IBAN), de datum, het bedrag en een duidelijke omschrijving op de declaratie. Vermeld ook voor welke commissie, groep of activiteit de uitgave was.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--receipt-long-outline]", "3. Voeg het bewijsstuk toe") {
+					<p>
+						Lever altijd de originele bon of een duidelijke foto of scan daarvan mee. Zonder bon kan een declaratie niet worden verwerkt. Maak daarom direct een foto van je bonnetje.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--inventory-2-outline]", "4. Lever in bij de afschrijfmap") {
+					<p>
+						Doe je declaratie met bon in de afschrijfmap bij het bestuur, of mail alles in één keer naar de thesaurier. Je hoort daarna wanneer je terugbetaling wordt verwerkt.
+					</p>
+				}
+			</div>
+		}
+
+		@components.PageSection("Naar wie stuur je wat?", "") {
+			<div class="grid gap-4 md:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--payments-outline]", "Verenigingskosten") {
+					<p>Kosten voor commissies, activiteiten, gilden, onderverenigingen en algemene verenigingszaken gaan naar de thesaurier vereniging.</p>
+					<p><a class="link" href="mailto:theve@sintjansbrug.nl">theve@sintjansbrug.nl</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--account-balance-wallet-outline]", "Sociëteit en eettafel") {
+					<p>Kosten die te maken hebben met de sociëteit, de bar of de eettafel gaan naar de thesaurier exploitatie.</p>
+					<p><a class="link" href="mailto:theex@sintjansbrug.nl">theex@sintjansbrug.nl</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--help-outline]", "Twijfel je?") {
+					<p>Weet je niet welke thesaurier je moet hebben of hoe je iets moet boeken? Vraag het eerst na bij het bestuur of de commissaris.</p>
+					<p><a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a></p>
+				}
+			</div>
+		}
+
+		@components.PageSection("Checklist voor je declaratie", "") {
+			@components.Prose() {
+				<ul>
+					<li>Staat je volledige naam en je IBAN op de declaratie?</li>
+					<li>Is de datum en het totaalbedrag duidelijk leesbaar?</li>
+					<li>Staat er een omschrijving bij: wat heb je gekocht en waarvoor?</li>
+					<li>Is de bon of factuur bijgevoegd en duidelijk leesbaar?</li>
+					<li>Heb je voor grotere uitgaven vooraf akkoord gekregen?</li>
+					<li>Heb je de juiste thesaurier gekozen of je declaratie in de afschrijfmap gedaan?</li>
+				</ul>
+			}
+		}
+
+		@components.Callout("Bonnetje kwijt of declaratie laat ingediend?", "icon-[material-symbols-light--info-outline]") {
+			<p>
+				Lever declaraties zo snel mogelijk in, het liefst binnen de lopende maand. Ben je een bon kwijt of duurt het langer voordat je iets indient? Overleg dan even met de thesaurier voordat je de declaratie verstuurt.
+			</p>
+		}
+
+		@components.CTASection("Hulp nodig bij je declaratie?", "Mail de thesaurier of het bestuur; samen zorgen we dat je declaratie snel en netjes wordt verwerkt.", "Mail de thesaurier vereniging", "mailto:theve@sintjansbrug.nl", "Bekijk downloads", "/leden/downloads")
+	}
+}
+
+templ MemberBeerEnPasPage() {
+	@ContentLayout("BEER en pas", "Twee begrippen die je als bewoner van een verenigingshuis of ambassadeurshuis tegenkomt: consumeren op rekening (BEER) en de huispas waarmee je met je huisgenoten kunt borrelen.", "/static/img/huizen.jpg") {
+		@components.PageSection("Wat is BEER?", "BEER staat voor consumeren op rekening.") {
+			@components.Prose() {
+				<p>
+					Ambassadeurshuizen van Sint Jansbrug kunnen gebruikmaken van <strong>BEER</strong>: bij een bezoek aan de sociëteit consumeer je dan op rekening van je huis. De mogelijkheid tot BEER is een van de privileges die hoort bij het ambassadeurshuis.
+				</p>
+				<p>
+					De precieze afspraken over gebruik, limieten en afrekening maakt het bestuur met elk ambassadeurshuis. Vraag dit daarom altijd na bij het bestuur voordat je op rekening consumeert. Je bent en blijft zelf verantwoordelijk voor wat je bestelt.
+				</p>
+			}
+		}
+
+		@components.PageSection("De huispas", "Met een huispas kunnen bewoners van een verenigingshuis of ambassadeurshuis samen borrelen.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--confirmation-number-outline]", "Wat is de huispas?") {
+					<p>De huispas is bedoeld voor het huis: je laat er als huisgenoten mee zien dat jullie bij een verenigingshuis of ambassadeurshuis horen en kunt er samen mee borrelen.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--home-outline]", "Wie kan hem aanvragen?") {
+					<p>Verenigingshuizen kunnen een huispas aanvragen. Ambassadeurshuizen krijgen een gratis huispas als onderdeel van hun status.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--mail-outline]", "Hoe vraag je hem aan?") {
+					<p>Stuur een mail naar <a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a> met de naam en het adres van je huis en de namen van de bewoners.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--flag-outline]", "Vlag en schildje") {
+					<p>Een ambassadeurshuis krijgt een exclusieve ambassadeurshuisvlag en kan een schildje in het pand ophangen. Een verenigingshuis krijgt een metalen huisbordje bij de deur.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--celebration-outline]", "Activiteit en OWee") {
+					<p>Ambassadeurshuizen organiseren jaarlijks een activiteit voor de andere ambassadeurshuizen en vangen tijdens de OWee Sleep-Inners op.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--shield-outline]", "Goed gebruik") {
+					<p>Gebruik de pas alleen waarvoor hij bedoeld is en geef hem niet door aan anderen. Ben je je pas kwijt? Meld het direct bij het bestuur.</p>
+				}
+			</div>
+		}
+
+		@components.PageSection("Verenigingshuis of ambassadeurshuis?", "Een ambassadeurshuis is een stap bovenop een verenigingshuis. Dit zijn de verschillen.") {
+			<div class="grid gap-4 md:grid-cols-2">
+				@components.InfoCard("icon-[material-symbols-light--home-outline]", "Verenigingshuis") {
+					<p>Ten minste <strong>3 bewoners</strong>, waarvan minimaal <strong>51% lid</strong> is van Sint Jansbrug. Je krijgt een huisbordje en kunt een huispas aanvragen.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--verified-outline]", "Ambassadeurshuis") {
+					<p>Ten minste <strong>4 bewoners</strong> die allemaal lid zijn (met uitzondering van onderhuurders). Daarnaast: vlag, gratis huispas, schildje, BEER, een jaarlijkse activiteit en Sleep-Inners tijdens de OWee.</p>
+				}
+			</div>
+			@components.ArrowLink("Lees meer over de huizen van Sint Jansbrug", "/huizen", true, templ.Attributes{})
+		}
+
+		@components.Callout("Aanvragen of vragen?", "icon-[material-symbols-light--mail-outline]") {
+			<p>
+				Wil je dat je huis een verenigingshuis of ambassadeurshuis wordt, of heb je vragen over BEER of je huispas? Mail het bestuur via <a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a>. Als je huis aan de voorwaarden voldoet, komt het bestuur langs voor een ontbijtje, koffietje of borreltje.
+			</p>
+		}
+
+		@components.CTASection("Op zoek naar een kamer of huis?", "Lees alles over verenigingshuizen, ambassadeurshuizen en Fort Fox aan de Oude Delft.", "Bekijk de huizen", "/huizen", "Stel een vraag", "/contact")
+	}
+}
+
+templ MemberWebshopPage() {
+	@ContentLayout("Webshop", "Laat zien dat je bij de brug hoort! In de webshop van Sint Jansbrug vind je verenigingsmerch, van shirts en truien tot glazen en accessoires.", "/static/img/commissie.jpg") {
+		<div>
+			@components.Pill("Op bestelling")
+		</div>
+
+		@components.PageSection("Onze merch", "De collectie wisselt per jaar en per lustrum. Dit zijn de klassiekers die regelmatig te bestellen zijn.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--checkroom-outline]", "Verenigingsshirt en polo") {
+					<p>Het klassieke SJB-shirt of een nette polo voor borrels, reizen en activiteiten. Vaak verkrijgbaar in meerdere maten en kleuren.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--dry-cleaning-outline]", "Trui of hoodie") {
+					<p>Voor koude dagen in Delft of een weekend weg met je jaarclub of gilde. Houd de aankondigingen in de gaten voor de actuele bestelronde.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--local-drink-outline]", "Glaswerk") {
+					<p>Een eigen SJB-glas of speciaalbierglas voor thuis, je huis of als cadeau voor een medelid.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--workspace-premium-outline]", "Lustrum- en evenementenmerch") {
+					<p>Bij lustra, het festival Aangeschoten Wild en andere bijzondere gelegenheden verschijnen vaak limited editions. Die wil je niet missen.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--inventory-2-outline]", "Accessoires") {
+					<p>Denk aan stickers, sleutelhangers, dasspelden, petten of andere kleine hebbedingetjes met het logo van de brug.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--sell-outline]", "Tweedehands of ruilen") {
+					<p>Heb je een shirt of trui die je niet meer past? Vraag via je jaarclub, gilde of de mededelingenmail of iemand anders er blij mee is.</p>
+				}
+			</div>
+		}
+
+		@components.PageSection("Zo bestel je", "De webshop opent periodiek met een bestelronde. De precieze link en deadline worden aangekondigd via de vereniging.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+				@components.InfoCard("icon-[material-symbols-light--campaign-outline]", "1. Houd aankondigingen in de gaten") {
+					<p>Bestelrondes worden gedeeld via de mededelingenmail, het prikbord, posts en de socials van Sint Jansbrug.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--straighten-outline]", "2. Kies je item en maat") {
+					<p>Bekijk de maattabel goed voordat je bestelt. Twijfel je over je maat? Vraag het even aan iemand die het item al heeft.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--edit-document-outline]", "3. Bestel en betaal") {
+					<p>Vul het bestelformulier uit de aankondiging in en betaal volgens de instructies. Zonder betaling is je bestelling niet definitief.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--inventory-2-outline]", "4. Haal je bestelling op") {
+					<p>Zodra de bestelling binnen is, hoor je wanneer en waar je hem kunt ophalen, meestal bij de brug of via de organiserende commissie.</p>
+				}
+			</div>
+		}
+
+		@components.Callout("Niets kunnen vinden of een vraag over je bestelling?", "icon-[material-symbols-light--mail-outline]") {
+			<p>
+				Mail het bestuur via <a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a>. Zij weten welke bestelronde op dit moment loopt en bij wie je terechtkunt met vragen over je bestelling.
+			</p>
+		}
+
+		@components.CTASection("Meer SJB-gevoel", "Lees over de tradities van de brug of bekijk welke commissies er achter de evenementen zitten.", "Lees over tradities", "/leden/tradities", "Bekijk commissies", "/commissies")
+	}
+}
+
+templ MemberBromtolPage() {
+	@ContentLayout("Bromtol Kroegentocht", "Elk voorjaar trekt de jaarlijkse Bromtol Kroegentocht door de kroegen van Delft. Hét moment om met je jaarclub, gilde, commissie of eigen team de stad te veroveren.", "/static/img/178155_3864228971980_1032291266_o.jpg") {
+		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+			@components.StatCard("Jaarlijks", "Terugkerend evenement")
+			@components.StatCard("Voorjaar", "Meestal in mei")
+			@components.StatCard("Delft", "Langs de kroegen")
+			@components.StatCard("Team", "Met je groep")
+		</div>
+
+		@components.PageSection("Wat is de Bromtol?", "") {
+			@components.Prose() {
+				<p>
+					De Bromtol Kroegentocht is de jaarlijkse kroegentocht van Sint Jansbrug. In het voorjaar, meestal in mei, gaan leden in teams langs verschillende kroegen in Delft. De datum staat ieder jaar in de agenda en wordt daarnaast aangekondigd via de vereniging.
+				</p>
+				<p>
+					Je doet mee met je jaarclub, gilde, commissie of een zelf samengesteld team. De nadruk ligt op gezelligheid, samenwerking en de stad ontdekken. Een echte bromtol meenemen is niet nodig — je eigen benen en een goede voorbereiding brengen je een heel eind.
+				</p>
+			}
+		}
+
+		@components.PageSection("Zo doe je mee", "") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--groups-outline]", "Stel een team samen") {
+					<p>Vraag je jaarclub, gilde of commissie mee, of vorm een team met vrienden uit verschillende groepen. Spreek van tevoren een teamnaam en verzamelpunt af.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--theater-comedy-outline]", "Bedenk een thema") {
+					<p>Een thema, outfit of ludieke opdracht maakt de tocht extra leuk. Houd het praktisch: je moet er de hele tocht mee kunnen lopen.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--edit-document-outline]", "Schrijf je in") {
+					<p>Houd de agenda, mededelingenmail en aankondigingen in de gaten voor de inschrijving. Daar staat ook hoe je team zich aanmeldt en wat er van je wordt verwacht.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--map-outline]", "Bekijk de route") {
+					<p>De route voert langs kroegen in Delft. Spreek met je team af hoe jullie van kroeg naar kroeg gaan en houd rekening met drukte in het centrum.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--local-drink-outline]", "Drink verantwoord") {
+					<p>Gezelligheid staat voorop. Zorg dat je genoeg water drinkt, eet en op elkaar let. Niemand hoeft iets te drinken wat hij of zij niet wil.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--favorite-outline]", "Zorg voor elkaar") {
+					<p>Ga je met een groep op pad, spreek dan af dat iedereen veilig thuiskomt. Voel je je niet goed of moet je eerder weg? Zeg het tegen je teamgenoten.</p>
+				}
+			</div>
+		}
+
+		@components.Callout("Staat de volgende editie al in je agenda?", "icon-[material-symbols-light--calendar-month-outline]") {
+			<p>
+				De datum van de Bromtol Kroegentocht en andere activiteiten vind je in de agenda. Neem bij twijfel of vragen contact op met het bestuur via <a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a>.
+			</p>
+			@components.ArrowLink("Bekijk de agenda", "/agenda", true, templ.Attributes{})
+		}
+
+		@components.CTASection("Klaar voor de kroegentocht?", "Bekijk de agenda voor de eerstvolgende editie en lees alles over de tradities van Sint Jansbrug.", "Bekijk de agenda", "/agenda", "Lees over tradities", "/leden/tradities")
+	}
+}
+
+templ AgendaPage() {
+	@ContentLayout("Agenda", "Alle aankomende activiteiten, borrels, feesten, vergaderingen en evenementen van Sint Jansbrug op een rij.", "/static/img/bestuur.jpg") {
+		@components.PageSection("Aankomende activiteiten", "Klik op een activiteit voor meer informatie over tijd, locatie en omschrijving.") {
+			<div class="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
+				<div id="agenda-page" class="divide-y divide-stone-200" hx-get="/agenda/0" hx-swap="innerHTML" hx-trigger="load">
+					<div class="flex items-center justify-center p-8 text-neutral-500">
+						<span class="size-8 icon-[line-md--loading-loop]"></span>
+						<span class="ml-2">Agenda laden...</span>
+					</div>
+				</div>
+			</div>
+		}
+
+		@components.Callout("Zelf iets in de agenda?", "icon-[material-symbols-light--campaign-outline]") {
+			<p>
+				Organiseer je een activiteit met je jaarclub, gilde, ondervereniging of commissie? Zorg dat de activiteit tijdig bekend is en overleg met het bestuur of de activiteit in de agenda en via de aankondigingen kan worden geplaatst.
+			</p>
+		}
+
+		@components.CTASection("Mis niets", "De agenda op de homepagina laat de eerstvolgende activiteiten zien. Op deze pagina vind je het volledige overzicht.", "Terug naar home", "/", "Terug naar het ledenportaal", "/leden")
+	}
+}

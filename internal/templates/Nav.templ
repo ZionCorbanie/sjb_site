@@ -1,223 +1,270 @@
 package templates
 
-import "sjb_site/internal/middleware"
-import "fmt"
-import "sjb_site/internal/store"
+import (
+	"sjb_site/internal/middleware"
+	"sjb_site/internal/store"
+)
 
-type dropDownItem struct{
-    name string
-    link string
+type dropDownItem struct {
+	name string
+	link string
 }
 
 var verenigingDrop = []dropDownItem{
-    { name: "Structuur", link: "/webalmanak/jaarclubs" },
-    { name: "Pand", link: "/webalmanak/gilde" },
-    { name: "Geschiedenis", link: "/webalmanak/leden" },
+	{name: "Over de vereniging", link: "/about"},
+	{name: "Geschiedenis", link: "/geschiedenis"},
+	{name: "Pand", link: "/pand"},
+	{name: "Structuur", link: "/structuur"},
+	{name: "Jaarclubs", link: "/jaarclubs"},
+	{name: "Gilden", link: "/gilden"},
+	{name: "Onderverenigingen", link: "/onderverenigingen"},
+	{name: "Commissies", link: "/commissies"},
+	{name: "Huizen", link: "/huizen"},
+	{name: "Studie & carrière", link: "/studie-carriere"},
 }
 
 var webalmanakDrop = []dropDownItem{
-    { name: "Leden", link: "/webalmanak/leden" },
-    { name: "Jaarclubs", link: "/webalmanak/jaarclubs" },
-    { name: "Gilden", link: "/webalmanak/gilde" },
-    { name: "Commissies", link: "/webalmanak/commissies" },
-    { name: "Besturen", link: "/webalmanak/bestuur" },
-    { name: "Werkgroepen", link: "/webalmanak/werkgroep" },
-    { name: "Huizen", link: "/webalmanak/huis" },
+	{name: "Leden", link: "/webalmanak/leden"},
+	{name: "Jaarclubs", link: "/webalmanak/jaarclubs"},
+	{name: "Gilden", link: "/webalmanak/gilde"},
+	{name: "Commissies", link: "/webalmanak/commissies"},
+	{name: "Besturen", link: "/webalmanak/bestuur"},
+	{name: "Werkgroepen", link: "/webalmanak/werkgroep"},
+	{name: "Huizen", link: "/webalmanak/huis"},
 }
 
-var extraDrop = []dropDownItem{
-    { name: "Help", link: "/webalmanak/leden" },
-    { name: "Downloads", link: "/webalmanak/jaarclubs" },
-    { name: "Bromtol", link: "/webalmanak/gilde" },
-    { name: "Afschrijfmap", link: "/webalmanak/commissie" },
-    { name: "Beer en pas", link: "/webalmanak/bestuur" },
-    { name: "Webshop", link: "/webalmanak/werkgroep" },
+var ledenDrop = []dropDownItem{
+	{name: "Ledenportaal", link: "/leden"},
+	{name: "Agenda", link: "/agenda"},
+	{name: "Help", link: "/leden/help"},
+	{name: "Woordenboek", link: "/leden/woordenboek"},
+	{name: "Tradities", link: "/leden/tradities"},
+	{name: "Downloads", link: "/leden/downloads"},
+	{name: "Afschrijfmap", link: "/leden/afschrijfmap"},
+	{name: "Beer en pas", link: "/leden/beer-en-pas"},
+	{name: "Webshop", link: "/leden/webshop"},
+	{name: "Bromtol", link: "/leden/bromtol"},
 }
 
+var meerDrop = []dropDownItem{
+	{name: "Extern en partners", link: "/extern"},
+	{name: "Oud-leden", link: "/oud-leden"},
+	{name: "Ruimteverhuur", link: "/ruimteverhuur"},
+	{name: "Privacy en cookies", link: "/privacy"},
+}
 
 templ nav() {
-    {{ user := middleware.GetUser(ctx) }}
-	<nav class="px-4 lg:pb-2 border-t-4 border-red-600 mt-4 flex justify-between lg:justify-center">
-		<div class="flex justify-between lg:py-4 w-full max-w-6xl">
-            <a class="static lg:ml-5 z-100" href="/">
-                <img class="transition-transform duration-300 transform hover:scale-120 hover:translate-y-2 h-26 absolute top-2 hidden lg:block" src="/static/img/logo.png" alt="logo"/>
-                <img class="h-18 absolute top-2 lg:hidden" src="/static/img/logo-small.png" alt="logo"/>
-                <div class="ml-14 lg:ml-22 px-2 font-serif text-xl lg:text-3xl font-weight-medium">D.S.V. Sint Jansbrug</div>
-            </a>
-			<ol class="hidden lg:flex space-x-4 items-center">
-                @dropDown("Vereniging", "/", &verenigingDrop)
-				<li class="relative">
-					<a class="flex items-center gap-2 px-2 link" href="/eettafel">
-                        <div class="-ml-1">Eettafel</div>
-                    </a>
-				</li>
-				if user != nil {
-                    @dropDown("Webalmanak", "/webalmanak/leden", &webalmanakDrop)
-                } else {
-                    <li class="relative">
-                        <a class="group flex items-center gap-2 pl-5 pr-3 py-1 transition-color duration-150 ease-in-out rounded-full bg-red-600 border-1 border-transparent hover:border-red-500 text-white hover:bg-white hover:text-red-600 hover:underline" href="https://owee.sintjansbrug.nl/2025/inschrijven/">
-                            <div class="-ml-1">Lid worden</div>
-                            <span class="-rotate-45 group-hover:rotate-0 size-6 transition-transform duration-150 ease-in-out icon-[line-md--arrow-right]"></span>
-                        </a>
-                    </li>
-                }
-				<li class="relative">
-					<a class="flex gap-2 px-2 items-center link" href="/eettafel">
-                        <div class="-ml-1">Contact</div>
-                    </a>
-				</li>
-                @dropDown("Extra", "/", &extraDrop)
-			</ol>
-			<ol class="hidden lg:flex space-x-4">
-				if user != nil {
-                    <li class="relative group">
-                        <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-100 delay-300 ease-in absolute pointer-events-none -top-5 -left-3">Account</span>
-                        <a class="flex text-red-600 items-center hover:bg-stone-200 rounded-full" href={ templ.URL(fmt.Sprintf("/webalmanak/leden/%d", user.ID)) }><span class="icon-[material-symbols-light--account-circle]"></span></a>
-                    </li>
-                    if middleware.IsAdmin(ctx) {
-                        <li class="relative group">
-                            <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-100 delay-300 ease-in absolute pointer-events-none -top-5 -left-7">Instellingen</span>
-                            <a class="flex text-red-600 items-center hover:bg-stone-200 rounded-full" href="/admin"><span class="icon-[material-symbols-light--settings-outline-rounded]"></span></a>
-                        </li>
-                    }
-                    <li class="relative group">
-                        <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-100 delay-300 ease-in absolute pointer-events-none -top-5 -left-3">Uitloggen</span>
-                        <button class="cursor-pointer flex text-red-600 items-center hover:bg-stone-200 rounded-full" hx-post="/logout"><span class="icon-[material-symbols-light--logout-rounded]"></span></button>
-                    </li>
-				} else {
-					<li class="relative group">
-                        <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-100 delay-300 ease-in absolute pointer-events-none -top-5 -left-3">Inloggen</span>
-						<a class="flex text-red-600 items-center hover:bg-stone-200 rounded-full" href="/login"><span class="icon-[material-symbols-light--login-rounded]"></span></a>
+	{{ user := middleware.GetUser(ctx) }}
+	<div x-data="{ mobileOpen: false }">
+		<nav class="mt-4 flex justify-between border-t-4 border-red-600 px-4 lg:justify-center lg:pb-2">
+			<div class="flex w-full max-w-6xl justify-between lg:py-4">
+				<a class="static z-100 lg:ml-5" href="/">
+					<img class="absolute top-2 hidden h-26 transform transition-transform duration-300 hover:translate-y-2 hover:scale-120 lg:block" src="/static/img/logo.png" alt="Sint Jansbrug logo"/>
+					<img class="absolute top-2 h-18 lg:hidden" src="/static/img/logo-small.png" alt="Sint Jansbrug logo"/>
+					<div class="ml-14 px-2 font-serif text-xl font-weight-medium lg:ml-22 lg:text-3xl">D.S.V. Sint Jansbrug</div>
+				</a>
+				<ol class="hidden items-center space-x-4 lg:flex">
+					@dropDown("Vereniging", "/about", &verenigingDrop)
+					<li class="relative">
+						<a class="flex items-center gap-2 px-2 link" href="/eettafel">
+							<div class="-ml-1">Eettafel</div>
+						</a>
 					</li>
-				}
-			</ol>
-            <button class="lg:hidden text-red-600" onclick="toggleMenu()">
-                <span class="icon-[material-symbols-light--menu]"></span>
-            </button>
-		</div>
-	</nav>
-    @mobile(user)
-    <script>
-        function toggleMenu() {
-            let el = document.getElementById('mobileList')
-            let mobile = document.getElementById('mobile')
-
-            if (mobile.classList.contains('hidden')) {
-                mobile.classList.remove('hidden');
-                el.classList.add('right-0');
-                requestAnimationFrame(() => {
-                    el.classList.remove('-right-60');
-                });
-            }else {
-                el.classList.add('-right-60');
-                el.classList.remove('right-0');
-                mobile.classList.add('hidden');
-            }
-        }
-    </script>
+					if user != nil {
+						@dropDown("Webalmanak", "/webalmanak/leden", &webalmanakDrop)
+						@dropDown("Leden", "/leden", &ledenDrop)
+					} else {
+						@dropDown("Meer", "/about", &meerDrop)
+						<li class="relative">
+							<a class="group flex items-center gap-2 rounded-full border border-transparent bg-red-600 py-1 pl-5 pr-3 text-white transition-colors duration-150 ease-in-out hover:border-red-500 hover:bg-white hover:text-red-600 hover:underline" href="/lid-worden">
+								<div class="-ml-1">Lid worden</div>
+								<span class="size-6 -rotate-45 transition-transform duration-150 ease-in-out group-hover:rotate-0 icon-[line-md--arrow-right]"></span>
+							</a>
+						</li>
+					}
+					<li class="relative">
+						<a class="flex items-center gap-2 px-2 link" href="/contact">
+							<div class="-ml-1">Contact</div>
+						</a>
+					</li>
+				</ol>
+				<ol class="hidden space-x-4 lg:flex">
+					if user != nil {
+						<li class="group relative">
+							<span class="pointer-events-none absolute -left-3 -top-5 opacity-0 transition-opacity delay-300 duration-100 ease-in group-hover:opacity-100">Account</span>
+							<a class="flex items-center rounded-full text-red-600 hover:bg-stone-200" href={ templ.URL(userLink("/webalmanak/leden/", user.ID)) }><span class="icon-[material-symbols-light--account-circle]"></span></a>
+						</li>
+						if middleware.IsAdmin(ctx) {
+							<li class="group relative">
+								<span class="pointer-events-none absolute -left-7 -top-5 opacity-0 transition-opacity delay-300 duration-100 ease-in group-hover:opacity-100">Instellingen</span>
+								<a class="flex items-center rounded-full text-red-600 hover:bg-stone-200" href="/admin"><span class="icon-[material-symbols-light--settings-outline-rounded]"></span></a>
+							</li>
+						}
+						<li class="group relative">
+							<span class="pointer-events-none absolute -left-3 -top-5 opacity-0 transition-opacity delay-300 duration-100 ease-in group-hover:opacity-100">Uitloggen</span>
+							<button type="button" class="flex cursor-pointer items-center rounded-full text-red-600 hover:bg-stone-200" hx-post="/logout" aria-label="Uitloggen"><span class="icon-[material-symbols-light--logout-rounded]"></span></button>
+						</li>
+					} else {
+						<li class="group relative">
+							<span class="pointer-events-none absolute -left-3 -top-5 opacity-0 transition-opacity delay-300 duration-100 ease-in group-hover:opacity-100">Inloggen</span>
+							<a class="flex items-center rounded-full text-red-600 hover:bg-stone-200" href="/login" aria-label="Inloggen"><span class="icon-[material-symbols-light--login-rounded]"></span></a>
+						</li>
+					}
+				</ol>
+				<button type="button" class="cursor-pointer text-red-600 lg:hidden" aria-label="Menu openen" @click="mobileOpen = true">
+					<span class="icon-[material-symbols-light--menu]"></span>
+				</button>
+			</div>
+		</nav>
+		@mobile(user)
+	</div>
 }
 
 templ dropDown(title string, link string, items *[]dropDownItem) {
-    <li x-data="{
-        open: false,
-        toggle() {
-            if (this.open) {
-                return this.close()
-            }
-            this.$refs.button.focus()
-            this.open = true
-        },
-        close() {
-            if (! this.open) return
-            this.open = false
-        }
-        }"
-        x-on:keydown.escape.prevent.stop="close()"
-        x-on:focusin.window="! $refs.panel.contains($event.target) && close()"
-        x-id="['dropdown-button']"
-        @mouseleave="close()"
-        class="relative"
-        >
-        <a
-            href={ templ.URL(link) }    
-            x-ref="button"
-            x-on:click="toggle()"
-            @mouseover="open = true"
-            :aria-expanded="open"
-            :aria-controls="$id('dropdown-button')"
-            type="button"
-            class="flex items-center gap-2 px-2 link"
-            >
-            { title }<span class="-ml-4 icon-[material-symbols-light--arrow-drop-down-rounded]"></span>
-        </a>
-        <ol x-ref="panel"
-            x-show="open"
-            x-transition.origin.top.left
-            x-on:click.outside="close()"
-            :id="$id('dropdown-button')"
-            @mouseleave="close()"
-            style="display: none;"
-            class="absolute left-0 w-40 rounded-md bg-white shadow-md"
-        >
-            for _, item := range *items {
-                <li class="">
-                    <a href={ templ.URL(item.link) } class="flex items-center gap-2 w-full first-of-type:rounded-t-md last-of-type:rounded-b-md px-4 py-2.5 text-left text-sm hover:bg-gray-50 disabled:text-gray-500" >
-                        <div class="">{ item.name }</div>
-                    </a>
-                </li>
-            }
-        </ol>
-    </li>
+	<li
+		class="relative"
+		x-data="{
+			open: false,
+			toggle() {
+				if (this.open) {
+					return this.close()
+				}
+				this.$refs.button.focus()
+				this.open = true
+			},
+			close() {
+				if (!this.open) return
+				this.open = false
+			}
+		}"
+		x-on:keydown.escape.prevent.stop="close()"
+		x-on:focusin.window="! $refs.panel.contains($event.target) && close()"
+		x-id="['dropdown-button']"
+		x-on:mouseleave="close()"
+	>
+		<a
+			href={ templ.URL(link) }
+			x-ref="button"
+			x-on:click="toggle()"
+			x-on:mouseover="open = true"
+			:aria-expanded="open"
+			:aria-controls="$id('dropdown-button')"
+			class="flex items-center gap-2 px-2 link"
+		>
+			{ title }<span class="-ml-4 icon-[material-symbols-light--arrow-drop-down-rounded]"></span>
+		</a>
+		<ol
+			x-ref="panel"
+			x-show="open"
+			x-cloak
+			x-transition.origin.top.left
+			x-on:click.outside="close()"
+			:id="$id('dropdown-button')"
+			class="absolute left-0 z-50 w-56 rounded-md bg-white py-1 shadow-md"
+		>
+			for _, item := range *items {
+				<li>
+					<a href={ templ.URL(item.link) } class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm first-of-type:rounded-t-md last-of-type:rounded-b-md hover:bg-gray-50 disabled:text-gray-500">
+						<div>{ item.name }</div>
+					</a>
+				</li>
+			}
+		</ol>
+	</li>
 }
 
 templ mobile(user *store.User) {
-    <div class="w-screen static shadow-xl">
-        <button id="mobile" onclick="toggleMenu()" class="absolute hidden lg:hidden bg-black/30 w-screen h-screen z-50"></button>
-        <div class="absolute w-screen overflow-x-clip z-50">
-            <div id="mobileList" class="w-60 h-dvh absolute top-0 bg-white -right-60 transition-all ease-in-out duration-100 overflow-y-scroll overflow-x-clip">
-                <div class="flex flex-col justify-between w-full min-h-dvh ml-2 pl-1 border-l-2 border-red-400">
-                    <ol class="flex flex-col pt-4">
-                        @mobileDropDown("Vereniging", "/", &verenigingDrop)
-                        if user != nil{
-                            @mobileDropDown("Webalmanak", "/webalmanak/leden", &webalmanakDrop)
-                            @mobileDropDown("Oud-leden", "/webalmanak/leden", &webalmanakDrop)
-                        }
-                        @mobileDropDown("Media", "/webalmanak/leden", &webalmanakDrop)
-                        @mobileDropDown("Extra", "/extra", &extraDrop)
-                    </ol>
-                    <ol class="relative group pb-20">
-                        if user != nil{
-                            <button class="cursor-pointer flex text-red-600 items-center hover:bg-stone-200 rounded-full" 
-                                hx-target="body" 
-                                hx-swap="innerHTML" 
-                                hx-post="/logout">
-                                <span class="icon-[material-symbols-light--logout-rounded]"></span>Uitloggen 
-                            </button>
-                        }else {
-                            <a class="flex text-red-600 items-center hover:bg-stone-200 rounded-full" href="/login"><span class="icon-[material-symbols-light--login-rounded]"></span> Inloggen</a>
-                        }
-                    </ol>
-                </div>
-            </div>
-        </div>
-    </div>
+	<button type="button" x-show="mobileOpen" x-cloak x-transition.opacity class="fixed inset-0 z-50 bg-black/30 lg:hidden" aria-label="Menu sluiten" @click="mobileOpen = false"></button>
+	<aside
+		x-show="mobileOpen"
+		x-cloak
+		x-transition:enter="transition ease-out duration-150"
+		x-transition:enter-start="translate-x-full"
+		x-transition:enter-end="translate-x-0"
+		x-transition:leave="transition ease-in duration-100"
+		x-transition:leave-start="translate-x-0"
+		x-transition:leave-end="translate-x-full"
+		class="fixed right-0 top-0 z-50 flex h-dvh w-72 flex-col justify-between overflow-y-auto bg-white shadow-xl lg:hidden"
+	>
+		<div>
+			<div class="flex items-center justify-between border-b border-stone-200 px-4 py-3">
+				<span class="font-serif text-lg font-medium text-red-700">Menu</span>
+				<button type="button" class="cursor-pointer text-red-600" aria-label="Menu sluiten" @click="mobileOpen = false">
+					<span class="icon-[material-symbols--close-rounded]"></span>
+				</button>
+			</div>
+			<nav class="px-4 py-3">
+				<ol class="flex flex-col gap-1">
+					@mobileDropDown("Vereniging", &verenigingDrop)
+					<li>
+						<a class="flex w-full items-center rounded-md px-2 py-2 text-left hover:bg-stone-100 hover:text-red-700" href="/eettafel">Eettafel</a>
+					</li>
+					if user != nil {
+						@mobileDropDown("Webalmanak", &webalmanakDrop)
+						@mobileDropDown("Leden", &ledenDrop)
+					} else {
+						@mobileDropDown("Meer", &meerDrop)
+						<li class="mt-3 px-2">
+							<a class="group flex w-full items-center justify-between gap-2 rounded-full border border-transparent bg-red-600 py-2 pl-5 pr-4 text-white transition-colors duration-150 ease-in-out hover:border-red-500 hover:bg-white hover:text-red-600" href="/lid-worden">
+								<span>Lid worden</span>
+								<span class="size-6 -rotate-45 transition-transform duration-150 ease-in-out group-hover:rotate-0 icon-[line-md--arrow-right]"></span>
+							</a>
+						</li>
+					}
+					<li>
+						<a class="flex w-full items-center rounded-md px-2 py-2 text-left hover:bg-stone-100 hover:text-red-700" href="/contact">Contact</a>
+					</li>
+				</ol>
+			</nav>
+		</div>
+		<div class="border-t border-stone-200 px-4 py-4">
+			if user != nil {
+				<ol class="space-y-1">
+					<li>
+						<a class="flex items-center gap-2 rounded-md px-2 py-2 text-red-700 hover:bg-stone-100" href={ templ.URL(userLink("/webalmanak/leden/", user.ID)) }>
+							<span class="icon-[material-symbols-light--account-circle]"></span>
+							<span>Mijn profiel</span>
+						</a>
+					</li>
+					if middleware.IsAdmin(ctx) {
+						<li>
+							<a class="flex items-center gap-2 rounded-md px-2 py-2 text-red-700 hover:bg-stone-100" href="/admin">
+								<span class="icon-[material-symbols-light--settings-outline-rounded]"></span>
+								<span>Instellingen</span>
+							</a>
+						</li>
+					}
+					<li>
+						<button type="button" class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-red-700 hover:bg-stone-100" hx-post="/logout">
+							<span class="icon-[material-symbols-light--logout-rounded]"></span>
+							<span>Uitloggen</span>
+						</button>
+					</li>
+				</ol>
+			} else {
+				<a class="flex items-center gap-2 rounded-md px-2 py-2 text-red-700 hover:bg-stone-100" href="/login">
+					<span class="icon-[material-symbols-light--login-rounded]"></span>
+					<span>Inloggen</span>
+				</a>
+			}
+		</div>
+	</aside>
 }
 
-templ mobileDropDown(title string, link string, items *[]dropDownItem) {
-    <li class="mb-4 group">
-        {{ script := templ.JSUnsafeFuncCall(fmt.Sprintf("document.getElementById('dropDown_%s').classList.toggle('hidden'); document.getElementById('dropIcon_%s').classList.toggle('-rotate-90')", title, title)) }}
-        <button class="hover:underline flex items-center w-full" onclick={script}>
-            <span id={"dropIcon_"+title} class="transition-transform duration-250 ease-in-out -rotate-90 icon-[material-symbols-light--arrow-drop-down-rounded]"></span>
-            <span class="-ml-1">{title}</span>
-        </button>
-        <ol id={"dropDown_"+title} class="ml-12 hidden mt-1 space-y-2">
-        for _, item := range *items {
-            <li class="">
-                <a class="hover:underline" href={templ.URL(item.link)}>
-                    <div class="-ml-1">{item.name}</div>
-                </a>
-            </li>
-        }
-        </ol>
-    </li>
+templ mobileDropDown(title string, items *[]dropDownItem) {
+	<li x-data="{ open: false }">
+		<button type="button" class="flex w-full cursor-pointer items-center gap-1 rounded-md px-2 py-2 text-left hover:bg-stone-100 hover:text-red-700" @click="open = !open" :aria-expanded="open">
+			<span class="transition-transform duration-200 ease-in-out icon-[material-symbols-light--arrow-drop-down-rounded]" :class="open ? 'rotate-0' : '-rotate-90'"></span>
+			<span>{ title }</span>
+		</button>
+		<ol x-show="open" x-cloak x-transition.opacity class="ml-7 mt-1 space-y-1 border-l border-stone-200 pl-3">
+			for _, item := range *items {
+				<li>
+					<a class="block rounded-md px-2 py-1.5 text-sm text-neutral-700 hover:bg-stone-100 hover:text-red-700" href={ templ.URL(item.link) }>
+						{ item.name }
+					</a>
+				</li>
+			}
+		</ol>
+	</li>
 }

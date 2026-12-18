@@ -6,6 +6,9 @@ cd /app
 if [ "$ENVIRONMENT" = "development" ]; then
     echo "Starting in development mode..."
 
+    echo "Generating templates..."
+    make templ-generate
+
     echo "Starting dev server..."
     air &
 

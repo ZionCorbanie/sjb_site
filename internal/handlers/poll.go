@@ -1,93 +1,138 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"sjb_site/internal/middleware"
+	"sjb_site/internal/store"
 	"sjb_site/internal/store/dbstore"
 	"sjb_site/internal/templates"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	"gorm.io/gorm"
 )
 
-type PollHandler struct{
-    pollStore *dbstore.PollStore
+type PollHandler struct {
+	pollStore *dbstore.PollStore
 }
 
 type PollHandlerParams struct {
-    PollStore *dbstore.PollStore
+	PollStore *dbstore.PollStore
 }
 
 func NewPollHandler(params PollHandlerParams) *PollHandler {
-    return &PollHandler{
-        pollStore: params.PollStore,
-    }
+	return &PollHandler{
+		pollStore: params.PollStore,
+	}
+}
+
+func totalVotes(poll *store.Poll) int {
+	total := 0
+	for _, option := range poll.Options {
+		total += option.VoteCount
+	}
+	return total
+}
+
+func (h *PollHandler) renderPoll(w http.ResponseWriter, r *http.Request, poll *store.Poll, voted bool) {
+	RenderTemplate(w, r, templates.Poll(poll, voted, totalVotes(poll)))
+}
+
+func (h *PollHandler) renderPollByID(w http.ResponseWriter, r *http.Request, pollID uint, user *store.User) {
+	var userID uint
+	if user != nil {
+		userID = user.ID
+	}
+
+	poll, voted := h.pollStore.GetPollVotes(pollID, userID)
+	if poll == nil || poll.ID == 0 {
+		http.Error(w, "Poll not found", http.StatusNotFound)
+		return
+	}
+
+	h.renderPoll(w, r, poll, voted)
 }
 
 func (h *PollHandler) Show(w http.ResponseWriter, r *http.Request) {
-    active, err := h.pollStore.GetActivePoll()
-    if err != nil {
-        http.Error(w, "Error getting active poll", http.StatusInternalServerError)
-        return
-    }
+	active, err := h.pollStore.GetActivePoll()
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			RenderTemplate(w, r, templates.PollEmpty())
+			return
+		}
+		http.Error(w, "Error getting active poll", http.StatusInternalServerError)
+		return
+	}
+	if active == nil || active.ID == 0 {
+		RenderTemplate(w, r, templates.PollEmpty())
+		return
+	}
 
-    user := middleware.GetUser(r.Context())
-    poll, voted := h.pollStore.GetPollVotes(active.ID, user.ID)
-    if poll == nil {
-        http.Error(w, "Poll not found", http.StatusNotFound)
-        return
-    }
+	user := middleware.GetUser(r.Context())
+	var userID uint
+	if user != nil {
+		userID = user.ID
+	}
 
-    totalVotes := 0
-    for _, option := range poll.Options {
-        totalVotes += option.VoteCount
-    }
+	poll, voted := h.pollStore.GetPollVotes(active.ID, userID)
+	if poll == nil || poll.ID == 0 {
+		RenderTemplate(w, r, templates.PollEmpty())
+		return
+	}
 
-    templates.Poll(poll, voted, totalVotes).Render(r.Context(), w)
+	h.renderPoll(w, r, poll, voted)
 }
 
 func (h *PollHandler) Vote(w http.ResponseWriter, r *http.Request) {
+	pollID, err := strconv.ParseUint(chi.URLParam(r, "pollId"), 10, 64)
+	if err != nil {
+		http.Error(w, "Invalid poll id", http.StatusBadRequest)
+		return
+	}
 
-    pollId, err := strconv.ParseInt(chi.URLParam(r, "pollId"), 10, 64)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Invalid form", http.StatusBadRequest)
+		return
+	}
 
-    r.ParseForm()
-    option, err := strconv.ParseInt(r.Form.Get("option"), 10, 64)
-    if err != nil {
-        http.Error(w, "Invalid option id", http.StatusBadRequest)
-        return
-    }
+	optionID, err := strconv.ParseUint(r.Form.Get("option"), 10, 64)
+	if err != nil {
+		http.Error(w, "Invalid option id", http.StatusBadRequest)
+		return
+	}
 
-    user := middleware.GetUser(r.Context())
+	user := middleware.GetUser(r.Context())
+	if user == nil {
+		http.Error(w, "Not authorized", http.StatusUnauthorized)
+		return
+	}
 
-    if user == nil {
-        http.Error(w, "Not authorized", http.StatusUnauthorized)
-        return
-    }
+	if err := h.pollStore.Vote(uint(pollID), uint(optionID), user.ID); err != nil {
+		http.Error(w, "Error voting", http.StatusInternalServerError)
+		return
+	}
 
-    err = h.pollStore.Vote(uint(pollId), uint(option), user.ID)
-    if err != nil {
-        http.Error(w, "Error voting", http.StatusInternalServerError)
-        return
-    }
-
-    http.Redirect(w, r, "/poll", http.StatusSeeOther)
+	h.renderPollByID(w, r, uint(pollID), user)
 }
 
 func (h *PollHandler) RemoveVote(w http.ResponseWriter, r *http.Request) {
-    pollId, err := strconv.ParseInt(chi.URLParam(r, "pollId"), 10, 64)
+	pollID, err := strconv.ParseUint(chi.URLParam(r, "pollId"), 10, 64)
+	if err != nil {
+		http.Error(w, "Invalid poll id", http.StatusBadRequest)
+		return
+	}
 
-    user := middleware.GetUser(r.Context())
+	user := middleware.GetUser(r.Context())
+	if user == nil {
+		http.Error(w, "Not authorized", http.StatusUnauthorized)
+		return
+	}
 
-    if user == nil {
-        http.Error(w, "Not authorized", http.StatusUnauthorized)
-        return
-    }
+	if err := h.pollStore.DeleteVote(uint(pollID), user.ID); err != nil {
+		http.Error(w, "Error deleting vote", http.StatusInternalServerError)
+		return
+	}
 
-    err = h.pollStore.DeleteVote(uint(pollId), user.ID)
-    if err != nil {
-        http.Error(w, "Error deleting vote", http.StatusInternalServerError)
-        return
-    }
-
-    http.Redirect(w, r, "/poll", http.StatusSeeOther)
+	h.renderPollByID(w, r, uint(pollID), user)
 }

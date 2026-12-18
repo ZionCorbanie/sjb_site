@@ -7,37 +7,37 @@ import (
 )
 
 type CommentStore struct {
-    db *gorm.DB
+	db *gorm.DB
 }
 
 type NewCommentStoreParams struct {
-    DB *gorm.DB
+	DB *gorm.DB
 }
 
 func NewCommentStore(params NewCommentStoreParams) *CommentStore {
-    return &CommentStore{
-        db: params.DB,
-    }
+	return &CommentStore{
+		db: params.DB,
+	}
 }
 
 func (s *CommentStore) CreateComment(comment *store.Comment) error {
-    return s.db.Create(comment).Error
+	return s.db.Create(comment).Error
 }
 
 func (s *CommentStore) GetComment(commentId string) (*store.Comment, error) {
-    var comment store.Comment
-    err := s.db.Preload("Author").First(&comment, commentId).Error
+	var comment store.Comment
+	err := s.db.Preload("Author").First(&comment, commentId).Error
 
-    return &comment, err
+	return &comment, err
 }
 
 func (s *CommentStore) GetCommentsByPost(postId string) (*[]store.Comment, error) {
-    var comments []store.Comment
-    err := s.db.Preload("Author").Where("post_id = ?", postId).Find(&comments).Error
+	var comments []store.Comment
+	err := s.db.Preload("Author").Where("post_id = ?", postId).Find(&comments).Error
 
-    return &comments, err
+	return &comments, err
 }
 
 func (s *CommentStore) DeleteComment(commentId string) error {
-    return s.db.Delete(&store.Comment{}, commentId).Error
+	return s.db.Delete(&store.Comment{}, commentId).Error
 }

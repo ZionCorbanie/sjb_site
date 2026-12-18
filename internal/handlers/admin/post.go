@@ -2,27 +2,24 @@ package admin
 
 import (
 	"fmt"
-	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 )
 
-type PostHandler struct{
-    postStore store.PostStore
+type PostHandler struct {
+	postStore store.PostStore
 }
 
-type PostHandlerParam struct{
+type PostHandlerParam struct {
 	PostStore store.PostStore
 }
 
@@ -33,82 +30,56 @@ func NewPostHandler(params PostHandlerParam) *PostHandler {
 }
 
 func (h *PostHandler) New(w http.ResponseWriter, r *http.Request) {
-    c := templates.CreatePost()
-	err := templates.Layout(templates.Card(c), "Post toevoegen").Render(r.Context(), w)
-
-	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
-		return
-	}
+	handlers.RenderCardPage(w, r, "Post toevoegen", templates.PostForm(nil))
 }
 
 func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
-	author, _ := r.Context().Value(middleware.UserKey).(*store.User)
-    date := time.Now()
+	author := middleware.GetUser(r.Context())
+	if author == nil {
+		http.Error(w, "Not authorized", http.StatusUnauthorized)
+		return
+	}
 
-    err := r.ParseMultipartForm(10 << 20)
-    if err != nil {
-        http.Error(w, "Unable to parse form", http.StatusBadRequest)
-        return
-    }
+	if err := r.ParseMultipartForm(10 << 20); err != nil {
+		http.Error(w, "Unable to parse form", http.StatusBadRequest)
+		return
+	}
 
+	title := strings.TrimSpace(r.FormValue("title"))
+	content := r.FormValue("content")
+	published := r.FormValue("publiek") == "on"
+	external := r.FormValue("extern") == "on"
 
-    title := r.FormValue("title")
-    content := r.FormValue("content")
-    published := r.FormValue("publiek") == "on"
-    external := r.FormValue("extern") == "on"
+	if title == "" || content == "" {
+		http.Error(w, "Title and content are required", http.StatusBadRequest)
+		return
+	}
 
-    if title == "" || content == "" {
-        http.Error(w, "Title and content are required", http.StatusBadRequest)
-        return
-    }
+	post := &store.Post{
+		Author:    *author,
+		AuthorID:  author.ID,
+		Title:     title,
+		Content:   content,
+		Date:      time.Now(),
+		Published: published,
+		External:  external,
+	}
 
-    post := &store.Post{
-        Author: *author,
-        Title: title,
-        Content: content,
-        Date: date,
-        Published: published,
-        External: external,
-    }
+	imagePath, uploaded, err := handlers.SaveUploadedImage(r, "image", "static/uploads/posts", "")
+	if err != nil {
+		http.Error(w, "Unable to save image", http.StatusInternalServerError)
+		return
+	}
+	if uploaded {
+		post.Image = imagePath
+	} else {
+		post.Image = "/static/img/placeholder-group.png"
+	}
 
-    file, header, err := r.FormFile("image")
-    if err == nil {
-        defer file.Close()
-        
-        fileName := fmt.Sprintf("%d%s",uuid.New().ID(),filepath.Ext(header.Filename))
-        uploadDir := "static/uploads/posts"
-        os.MkdirAll(uploadDir, os.ModePerm)
-        filePath := filepath.Join(uploadDir, fileName)
-
-        dst, err := os.Create(filePath)
-        if err != nil {
-            http.Error(w, "Unable to save file", http.StatusInternalServerError)
-            return
-        }
-        defer dst.Close()
-
-        _, err = io.Copy(dst, file)
-        if err != nil {
-            http.Error(w, "Error saving file", http.StatusInternalServerError)
-            return
-        }
-
-        post.Image = "/"+filePath
-    }else {
-        post.Image = "/static/img/placeholder-group.png"
-    }
-
-    err = h.postStore.CreatePost(post)
-    if err != nil {
-        http.Error(w, "Error creating post", http.StatusInternalServerError)
-        return
-    }
-
-    if r.Method != http.MethodPost {
-        http.Error(w, "Invalid request method", http.StatusMethodNotAllowed)
-        return
-    }
+	if err := h.postStore.CreatePost(post); err != nil {
+		http.Error(w, "Error creating post", http.StatusInternalServerError)
+		return
+	}
 
 	handlers.SendPopup(w, "Post aangemaakt")
 	w.Header().Set("HX-Redirect", fmt.Sprintf("/post/%d", post.ID))
@@ -116,118 +87,100 @@ func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *PostHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	postId := chi.URLParam(r, "postId")
+	postID := chi.URLParam(r, "postId")
 
 	if !middleware.IsAdmin(r.Context()) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
 
-    post, err := h.postStore.GetPost(chi.URLParam(r, "postId"))
-    if strings.Contains(post.Image, "uploads/posts") {
-        err = os.Remove(post.Image[1:])
-        if err != nil {
-            fmt.Printf("Error deleting file: %s\n", post.Image)
-        }
-    }
-
-    err = h.postStore.DeletePost(postId)
-
+	post, err := h.postStore.GetPost(postID)
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
+		http.Error(w, "Post not found", http.StatusNotFound)
+		return
+	}
+
+	handlers.RemoveUploadedImage(post.Image, "static/uploads/posts")
+
+	if err := h.postStore.DeletePost(postID); err != nil {
+		http.Error(w, "Error deleting post", http.StatusInternalServerError)
 		return
 	}
 
 	handlers.SendPopup(w, "Post verwijderd")
-	w.Header().Add("Hx-Redirect", "/posts")
+	w.Header().Set("HX-Redirect", "/posts")
+	w.WriteHeader(http.StatusOK)
 }
 
 func (h *PostHandler) Edit(w http.ResponseWriter, r *http.Request) {
-	postId := chi.URLParam(r, "postId")
-	post, err := h.postStore.GetPost(postId)
-
+	postID := chi.URLParam(r, "postId")
+	post, err := h.postStore.GetPost(postID)
 	if err != nil {
-		err = templates.NotFound().Render(r.Context(), w)
-		if err != nil {
-			http.Error(w, "Error rendering template", http.StatusInternalServerError)
-			return
-		}
+		handlers.RenderStatusCardPage(w, r, http.StatusNotFound, "Not Found", templates.NotFound())
 		return
 	}
 
-	c := templates.EditPost(post)
-	err = templates.NoFooter(templates.Card(c), "Sint Jansbrug - post maken").Render(r.Context(), w)
-
-	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
-		return
-	}
+	c := templates.PostForm(post)
+	handlers.RenderTemplate(w, r, templates.NoFooter(components.Card(c), "Sint Jansbrug - post maken"))
 }
 
 func (h *PostHandler) Patch(w http.ResponseWriter, r *http.Request) {
-	postId, _ := strconv.ParseUint(chi.URLParam(r, "postId"), 10, 64)
+	postID, err := strconv.ParseUint(chi.URLParam(r, "postId"), 10, 64)
+	if err != nil {
+		http.Error(w, "Invalid post id", http.StatusBadRequest)
+		return
+	}
 
 	if !middleware.IsAdmin(r.Context()) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
 
-    title := r.FormValue("title")
-    content := r.FormValue("content")
-    published := r.FormValue("publiek") == "on"
-    external := r.FormValue("extern") == "on"
+	if err := r.ParseMultipartForm(10 << 20); err != nil {
+		http.Error(w, "Unable to parse form", http.StatusBadRequest)
+		return
+	}
 
-    oldPost, err := h.postStore.GetPost(chi.URLParam(r, "postId"))
-    postPatch := store.Post{
-        ID: uint(postId),
-        Title: title,
-        Content: content,
-        Image: oldPost.Image,
-        Published: published,
-        External: external,
-    }
+	title := strings.TrimSpace(r.FormValue("title"))
+	content := r.FormValue("content")
+	published := r.FormValue("publiek") == "on"
+	external := r.FormValue("extern") == "on"
 
-    file, header, err := r.FormFile("image")
-    if err == nil {
-        defer file.Close()
+	if title == "" || content == "" {
+		http.Error(w, "Title and content are required", http.StatusBadRequest)
+		return
+	}
 
-        if strings.Contains(oldPost.Image, "uploads/posts") {
-            err = os.Remove(oldPost.Image[1:])
-            if err != nil {
-                fmt.Printf("Error deleting file: %s\n", oldPost.Image)
-            }
-        }
-
-        fileName := fmt.Sprintf("%d%s",uuid.New().ID(),filepath.Ext(header.Filename))
-        uploadDir := "static/uploads/posts"
-        os.MkdirAll(uploadDir, os.ModePerm)
-        filePath := filepath.Join(uploadDir, fileName)
-
-        dst, err := os.Create(filePath)
-        if err != nil {
-            http.Error(w, "Unable to save file", http.StatusInternalServerError)
-            return
-        }
-        defer dst.Close()
-
-        _, err = io.Copy(dst, file)
-        if err != nil {
-            http.Error(w, "Error saving file", http.StatusInternalServerError)
-            return
-        }
-
-        postPatch.Image = "/"+filePath
-    }
-
-    err = h.postStore.PatchPost(postPatch)
-
+	oldPost, err := h.postStore.GetPost(chi.URLParam(r, "postId"))
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		c := templates.RegisterError()
-		c.Render(r.Context(), w)
+		http.Error(w, "Post not found", http.StatusNotFound)
+		return
+	}
+
+	postPatch := store.Post{
+		ID:        uint(postID),
+		Title:     title,
+		Content:   content,
+		Image:     oldPost.Image,
+		Published: published,
+		External:  external,
+	}
+
+	imagePath, uploaded, err := handlers.SaveUploadedImage(r, "image", "static/uploads/posts", oldPost.Image)
+	if err != nil {
+		http.Error(w, "Unable to save image", http.StatusInternalServerError)
+		return
+	}
+	if uploaded {
+		postPatch.Image = imagePath
+	}
+
+	if err := h.postStore.PatchPost(postPatch); err != nil {
+		http.Error(w, "Error updating post", http.StatusInternalServerError)
 		return
 	}
 
 	handlers.SendPopup(w, "Post aangepast")
-	w.Header().Add("Hx-Redirect", fmt.Sprintf("/post/%d", postId))
+	w.Header().Set("HX-Redirect", fmt.Sprintf("/post/%d", postID))
+	w.WriteHeader(http.StatusOK)
 }

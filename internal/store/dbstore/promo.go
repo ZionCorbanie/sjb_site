@@ -8,11 +8,11 @@ import (
 )
 
 type PromoStore struct {
-	db           *gorm.DB
+	db *gorm.DB
 }
 
 type NewPromoStoreParams struct {
-	DB           *gorm.DB
+	DB *gorm.DB
 }
 
 func NewPromoStore(params NewPromoStoreParams) *PromoStore {

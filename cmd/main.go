@@ -14,6 +14,7 @@ import (
 	"sjb_site/internal/hash/passwordhash"
 	database "sjb_site/internal/store/db"
 	"sjb_site/internal/store/dbstore"
+	"sjb_site/internal/templates"
 	"syscall"
 	"time"
 
@@ -42,6 +43,12 @@ func main() {
 
 	db := database.MustOpen(cfg.DatabaseName)
 	passwordhash := passwordhash.NewHPasswordHash()
+
+	if os.Getenv("ENVIRONMENT") == "development" {
+		if err := database.SeedDev(db, passwordhash); err != nil {
+			logger.Error("Failed to seed development database", slog.Any("err", err))
+		}
+	}
 
 	userStore := dbstore.NewUserStore(
 		dbstore.NewUserStoreParams{
@@ -74,23 +81,23 @@ func main() {
 		},
 	)
 
-    postStore := dbstore.NewPostStore(
-        dbstore.NewPostStoreParams{
-            DB: db,
-        },
-    )
+	postStore := dbstore.NewPostStore(
+		dbstore.NewPostStoreParams{
+			DB: db,
+		},
+	)
 
-    commentStore := dbstore.NewCommentStore(
-        dbstore.NewCommentStoreParams{
-            DB: db,
-        },
-    )
+	commentStore := dbstore.NewCommentStore(
+		dbstore.NewCommentStoreParams{
+			DB: db,
+		},
+	)
 
-    pollStore := dbstore.NewPollStore(
-        dbstore.NewPollStoreParams{
-            DB: db,
-        },
-    )
+	pollStore := dbstore.NewPollStore(
+		dbstore.NewPollStoreParams{
+			DB: db,
+		},
+	)
 
 	calendarStore := dbstore.NewCalendarStore(
 		dbstore.NewCalendarStoreParams{
@@ -121,18 +128,35 @@ func main() {
 		r.NotFound(handlers.NewNotFoundHandler().ServeHTTP)
 
 		r.Get("/", handlers.NewHomeHandler(&handlers.HomeHandlerParams{
-            PostStore: postStore,
-            MenuStore: menuStore,
-        }).ServeHTTP)
+			PostStore: postStore,
+			MenuStore: menuStore,
+		}).ServeHTTP)
 
 		r.Get("/about", handlers.NewAboutHandler().ServeHTTP)
 		r.Get("/info", handlers.NewInfoHandler().ServeHTTP)
+
+		r.Get("/geschiedenis", handlers.StaticPage(templates.GeschiedenisPage()))
+		r.Get("/pand", handlers.StaticPage(templates.PandPage()))
+		r.Get("/structuur", handlers.StaticPage(templates.StructuurPage()))
+		r.Get("/jaarclubs", handlers.StaticPage(templates.JaarclubsPage()))
+		r.Get("/gilden", handlers.StaticPage(templates.GildenPage()))
+		r.Get("/onderverenigingen", handlers.StaticPage(templates.OnderverenigingenPage()))
+		r.Get("/commissies", handlers.StaticPage(templates.CommissiesPage()))
+		r.Get("/huizen", handlers.StaticPage(templates.HuizenPage()))
+		r.Get("/lid-worden", handlers.StaticPage(templates.LidWordenPage()))
+		r.Get("/studie-carriere", handlers.StaticPage(templates.StudieCarrierePage()))
+		r.Get("/extern", handlers.StaticPage(templates.ExternPage()))
+		r.Get("/oud-leden", handlers.StaticPage(templates.OudLedenPage()))
+		r.Get("/contact", handlers.StaticPage(templates.ContactPage()))
+		r.Get("/ruimteverhuur", handlers.StaticPage(templates.RuimteverhuurPage()))
+		r.Get("/privacy", handlers.StaticPage(templates.PrivacyPage()))
+		r.Get("/wachtwoord-vergeten", handlers.StaticPage(templates.WachtwoordVergetenPage()))
 
 		r.Get("/post/{postId}", handlers.NewPostHandler(handlers.PostHandlerParams{
 			PostStore: postStore,
 		}).Show)
 
-		r.Route("/posts", func(r chi.Router){
+		r.Route("/posts", func(r chi.Router) {
 			handler := handlers.NewPostHandler(handlers.PostHandlerParams{
 				PostStore: postStore,
 			})
@@ -141,16 +165,16 @@ func main() {
 			//r.Get("/{page}", handler.List)
 		})
 
-        r.Get("/menu/{menuId}", handlers.NewMenuHandler(handlers.MenuHandlerParams{
-            MenuStore: menuStore,
-        }).Day)
+		r.Get("/menu/{menuId}", handlers.NewMenuHandler(handlers.MenuHandlerParams{
+			MenuStore: menuStore,
+		}).Day)
 
-        r.Get("/eettafel", handlers.NewMenuHandler(handlers.MenuHandlerParams{
+		r.Get("/eettafel", handlers.NewMenuHandler(handlers.MenuHandlerParams{
 			MenuStore: menuStore,
 		}).Eettafel)
-        r.Get("/eettafel/{pageId}", handlers.NewMenuHandler(handlers.MenuHandlerParams{
-            MenuStore: menuStore,
-        }).Week)
+		r.Get("/eettafel/{pageId}", handlers.NewMenuHandler(handlers.MenuHandlerParams{
+			MenuStore: menuStore,
+		}).Week)
 
 		//Need to be logged in to access these routes
 		r.Group(func(r chi.Router) {
@@ -165,7 +189,7 @@ func main() {
 				r.Delete("/{commentId}", handler.Delete)
 			})
 
-            r.Route("/poll", func(r chi.Router) {
+			r.Route("/poll", func(r chi.Router) {
 				handler := handlers.NewPollHandler(handlers.PollHandlerParams{
 					PollStore: pollStore,
 				})
@@ -185,10 +209,23 @@ func main() {
 				r.Get("/{promoId}", handler.Popup)
 			})
 
+			r.Route("/leden", func(r chi.Router) {
+				r.Get("/", handlers.StaticPage(templates.MemberHubPage()))
+				r.Get("/help", handlers.StaticPage(templates.MemberHelpPage()))
+				r.Get("/woordenboek", handlers.StaticPage(templates.MemberWoordenboekPage()))
+				r.Get("/tradities", handlers.StaticPage(templates.MemberTraditiesPage()))
+				r.Get("/downloads", handlers.StaticPage(templates.MemberDownloadsPage()))
+				r.Get("/afschrijfmap", handlers.StaticPage(templates.MemberAfschrijfmapPage()))
+				r.Get("/beer-en-pas", handlers.StaticPage(templates.MemberBeerEnPasPage()))
+				r.Get("/webshop", handlers.StaticPage(templates.MemberWebshopPage()))
+				r.Get("/bromtol", handlers.StaticPage(templates.MemberBromtolPage()))
+			})
+
 			r.Route("/agenda", func(r chi.Router) {
 				handler := handlers.NewCalendarHandler(handlers.CalendarHandlerParams{
 					CalendarStore: calendarStore,
 				})
+				r.Get("/", handler.Show)
 				r.Get("/{day}", handler.Day)
 				r.Get("/{eventId}/popup", handler.Popup)
 			})
@@ -196,7 +233,7 @@ func main() {
 			r.Route("/webalmanak", func(r chi.Router) {
 				r.Route("/leden", func(r chi.Router) {
 					handler := handlers.NewUserHandler(handlers.UserHandlerParams{
-						UserStore: userStore,
+						UserStore:      userStore,
 						GroupUserStore: groupUserStore,
 					})
 					r.Get("/", handler.List)
@@ -208,21 +245,21 @@ func main() {
 				})
 
 				handler := handlers.NewGroupHandler(handlers.GroupHandlerParams{
-					GroupStore: groupStore,
+					GroupStore:     groupStore,
 					GroupUserStore: groupUserStore,
 				})
-                r.Route("/jaarclubs", func(r chi.Router) {
-                    r.Get("/", handlers.NewJaarclubsHandler(handlers.GetJaarclubsHandlerParams{
-                        GroupStore: groupStore,
-                    }).ServeHTTP)
-                    r.Get("/{jaarlaag}", handlers.NewJaarclubsHandler(handlers.GetJaarclubsHandlerParams{
-                        GroupStore: groupStore,
-                    }).ServeHTTP)
-                })
-                r.Route("/commissies", func(r chi.Router) {
-                    r.Get("/", handlers.NewCommissiesHandler(handlers.GetCommissiesHandlerParams{
-                        GroupStore: groupStore,
-                    }).ServeHTTP)
+				r.Route("/jaarclubs", func(r chi.Router) {
+					r.Get("/", handlers.NewJaarclubsHandler(handlers.GetJaarclubsHandlerParams{
+						GroupStore: groupStore,
+					}).ServeHTTP)
+					r.Get("/{jaarlaag}", handlers.NewJaarclubsHandler(handlers.GetJaarclubsHandlerParams{
+						GroupStore: groupStore,
+					}).ServeHTTP)
+				})
+				r.Route("/commissies", func(r chi.Router) {
+					r.Get("/", handlers.NewCommissiesHandler(handlers.GetCommissiesHandlerParams{
+						GroupStore: groupStore,
+					}).ServeHTTP)
 				})
 				r.Route("/{groupType}", func(r chi.Router) {
 					r.Get("/", handler.List)
@@ -242,17 +279,17 @@ func main() {
 				r.Post("/", handler.Create)
 			})
 
-            r.Route("/post", func(r chi.Router) {
+			r.Route("/post", func(r chi.Router) {
 				handler := admin.NewPostHandler(admin.PostHandlerParam{
 					PostStore: postStore,
 				})
-                r.Get("/", handler.New)
-                r.Post("/", handler.Create) 
-                r.Get("/{postId}", handler.Edit)
-                r.Patch("/{postId}", handler.Patch)
-                r.Delete("/{postId}", handler.Delete)
-            })
-            r.Post("/upload", admin.NewPostUploadHandler().Upload)
+				r.Get("/", handler.New)
+				r.Post("/", handler.Create)
+				r.Get("/{postId}", handler.Edit)
+				r.Patch("/{postId}", handler.Patch)
+				r.Delete("/{postId}", handler.Delete)
+			})
+			r.Post("/upload", admin.NewPostUploadHandler().Upload)
 			r.Route("/promo", func(r chi.Router) {
 				handler := admin.NewPromoHandler(admin.PromoHandlerParams{
 					PromoStore: promoStore,
@@ -268,7 +305,7 @@ func main() {
 			r.Route("/leden", func(r chi.Router) {
 				handler := admin.NewUserHandler(admin.UserHandlerParams{
 					UserStore: userStore,
-				})				
+				})
 				r.Get("/", handler.List)
 				r.Post("/", handler.Search)
 				r.Route("/{userId}", func(r chi.Router) {
@@ -277,20 +314,20 @@ func main() {
 					r.Delete("/", handler.Delete)
 				})
 			})
-            r.Route("/poll", func(r chi.Router) {
+			r.Route("/poll", func(r chi.Router) {
 				handler := admin.NewPollHandler(admin.PollHandlerParams{
-                    PollStore: pollStore,
-                })
-                r.Get("/", handler.New)
-                r.Post("/", handler.Create)
-                r.Route("/{pollId}", func(r chi.Router) {
-                    r.Get("/", handler.Edit)
-                    r.Put("/", handler.Put)
-                    r.Delete("/", handler.Delete)
-                    r.Post("/activate", handler.Activate)
-                })
-            })
-        })
+					PollStore: pollStore,
+				})
+				r.Get("/", handler.New)
+				r.Post("/", handler.Create)
+				r.Route("/{pollId}", func(r chi.Router) {
+					r.Get("/", handler.Edit)
+					r.Put("/", handler.Put)
+					r.Delete("/", handler.Delete)
+					r.Post("/activate", handler.Activate)
+				})
+			})
+		})
 
 		r.Route("/register", func(r chi.Router) {
 			handler := handlers.NewRegisterHandler(handlers.RegisterHandlerParams{
@@ -351,12 +388,12 @@ func main() {
 
 func startMetricsServer() {
 
-    mux := http.NewServeMux()
-    mux.Handle("/metrics", promhttp.Handler())
+	mux := http.NewServeMux()
+	mux.Handle("/metrics", promhttp.Handler())
 
-    addr := ":9091"
-    fmt.Printf("Metrics server listening on %s\n", addr)
-    if err := http.ListenAndServe(addr, mux); err != nil {
-        fmt.Printf("Metrics server failed: %v\n", err)
-    }
+	addr := ":9091"
+	fmt.Printf("Metrics server listening on %s\n", addr)
+	if err := http.ListenAndServe(addr, mux); err != nil {
+		fmt.Printf("Metrics server failed: %v\n", err)
+	}
 }

@@ -6,7 +6,6 @@ import (
 	"gorm.io/gorm"
 )
 
-
 type PostStore struct {
 	db *gorm.DB
 }
@@ -21,11 +20,11 @@ func NewPostStore(params NewPostStoreParams) *PostStore {
 	}
 }
 
-func (s *PostStore) CreatePost(post *store.Post) error{
-    return s.db.Save(post).Error
+func (s *PostStore) CreatePost(post *store.Post) error {
+	return s.db.Save(post).Error
 }
 
-func (s *PostStore) GetPost(postId string) (*store.Post, error){
+func (s *PostStore) GetPost(postId string) (*store.Post, error) {
 	var post store.Post
 	err := s.db.Preload("Author").Where("id = ?", postId).First(&post).Error
 
@@ -35,20 +34,20 @@ func (s *PostStore) GetPost(postId string) (*store.Post, error){
 	return &post, err
 }
 
-func (s *PostStore) GetPostsRange(start int, length int, admin bool, external bool) (*[]store.Post, error){
-    var posts []store.Post
-    db := s.db.Preload("Author")
+func (s *PostStore) GetPostsRange(start int, length int, admin bool, external bool) (*[]store.Post, error) {
+	var posts []store.Post
+	db := s.db.Preload("Author")
 
-    if !admin{
-        if external{
-            db = db.Where("external = True")
-        }
-        db = db.Where("published = True")
-    }
+	if !admin {
+		if external {
+			db = db.Where("external = True")
+		}
+		db = db.Where("published = True")
+	}
 
-    err := db.Order("date desc").Offset(start).Limit(length).Find(&posts).Error
+	err := db.Order("date desc").Offset(start).Limit(length).Find(&posts).Error
 
-    return &posts, err
+	return &posts, err
 }
 
 func (s *PostStore) PatchPost(post store.Post) error {

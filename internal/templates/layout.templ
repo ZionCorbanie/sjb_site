@@ -2,106 +2,113 @@ package templates
 
 import (
 	"os"
+	"sjb_site/internal/templates/components"
 )
 
-templ header(title string) {
-    <!DOCTYPE html>
+templ documentHead(title string) {
+	<!DOCTYPE html>
 	<head>
 		<title>{ title }</title>
 		<meta charset="UTF-8"/>
 		<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 		<script src="/static/script/htmx.min.js"></script>
-        <script src="/static/script/response-targets.min.js"></script>
-		<!--<link rel="stylesheet" href="/static/css/style.min.css" nonce={ middleware.GetTwNonce(ctx) }/>-->
-        <link rel="icon" type="image/x-icon" href="/static/img/favicon.ico"/>
-        <script defer src="/static/script/alpine.min.js"></script>
-        <script src="/static/script/popup.js"></script>
-        <script src="/static/script/sweetalert2.min.js"></script>
-        <script src="/static/script/alert.js"></script>
+		<script src="/static/script/response-targets.min.js"></script>
+		<link rel="icon" type="image/x-icon" href="/static/img/favicon.ico"/>
+		<script defer src="/static/script/alpine.min.js"></script>
+		<script src="/static/script/popup.js"></script>
+		<script src="/static/script/sweetalert2.min.js"></script>
+		<script src="/static/script/alert.js"></script>
+		<link rel="stylesheet" href="/static/css/sweetalert2.min.css"/>
 
-        if os.Getenv("env") == "production" {
+		if os.Getenv("env") == "production" {
 			<link rel="stylesheet" href="/static/css/style.min.css"/>
 		} else {
 			<link rel="stylesheet" href="/static/css/style.css"/>
-        }
-		
+		}
 	</head>
 }
 
-templ Layout(contents templ.Component, title string) {
-	@header(title)
-	<body class="min-h-screen flex flex-col items-center justify-center bg-stone-100">
-        <div class="flex flex-col justify-center items-center min-h-screen w-full mx-auto">
-            <header class="sticky top-0 bg-primary shadow-xl z-50 lg:rounded-b-lg w-full">
-                @nav()
-            </header>
-            <div class="flex flex-grow flex-col items-center w-full h-full">
-                @contents
-            </div>
-            <footer class="w-full text-center">
-                @footer()
-            </footer>
-        </div>
+templ pageChrome(title string, bodyClass string, contents templ.Component, showFooter bool) {
+	@documentHead(title)
+	<body class={ bodyClass }>
+		<div class="flex min-h-screen w-full mx-auto flex-col items-center justify-center">
+			<header class="sticky top-0 z-50 w-full bg-primary shadow-xl lg:rounded-b-lg">
+				@nav()
+			</header>
+			<div class="flex h-full w-full flex-grow flex-col items-center">
+				@contents
+			</div>
+			if showFooter {
+				<div class="mt-6 w-full">
+					@footer()
+				</div>
+			}
+		</div>
 	</body>
+}
+
+templ Layout(contents templ.Component, title string) {
+	@pageChrome(title, "min-h-screen flex flex-col items-center justify-center bg-stone-100", contents, true)
 }
 
 templ NoFooter(contents templ.Component, title string) {
-    @header(title)
-    <body class="bg-fixed bg-radial-[at_0%_0%] from-stone-100 from-25% to-stone-200 to-75% min-h-screen flex flex-col items-center justify-center">
-        <div class="flex flex-col justify-center items-center min-h-screen w-full mx-auto">
-            <header class="sticky top-0 bg-primary shadow-xl z-50 lg:rounded-b-lg w-full">
-                @nav()
-            </header>
-            <div class="flex flex-grow flex-col items-center w-full h-full">
-                @contents
-            </div>
-        </div>
-    </body>
+	@pageChrome(title, "bg-fixed bg-radial-[at_0%_0%] from-stone-100 from-25% to-stone-200 to-75% min-h-screen flex flex-col items-center justify-center", contents, false)
 }
 
-templ BannerLayout(contents templ.Component, banner string, title string) {
-	@header(title)
-    <body class="bg-fixed bg-radial-[at_0%_0%] from-stone-100 from-25% to-stone-200 to-75% min-h-screen flex flex-col items-center justify-center">
-        <div class="flex flex-col justify-center items-center min-h-screen w-full mx-auto">
-            <header class="sticky top-0 bg-primary shadow-md z-50 lg:rounded-b-lg w-full">
-                @nav()
-            </header>
-            <div class="flex-grow flex flex-col justify-between overflow-y-auto no-scrollbar w-full max-w-6xl">
-                <div class="lg:rounded-b-lg bg-primary shadow-xl">
-                    <div class="w-full h-80">
-                        <image class="w-full h-full object-cover" src={ banner } alt="banner"/>
-                    </div>
-                    <h1 class="text-secondary-600 text-2xl p-3 pl-5">{ title }</h1>
-                </div>
-                <main class="flex-grow">
-                    @contents
-                </main>
-                @footer()
-            </div>
-        </div>
+templ ContentLayout(title string, subtitle string, banner string) {
+	@documentHead(title)
+	<body class="bg-fixed bg-radial-[at_0%_0%] from-stone-100 from-25% to-stone-200 to-75% min-h-screen flex flex-col items-center">
+		<div class="flex min-h-screen w-full mx-auto flex-col items-center">
+			<header class="sticky top-0 z-50 w-full bg-primary shadow-md lg:rounded-b-lg">
+				@nav()
+			</header>
+			<div class="flex w-full max-w-6xl flex-grow flex-col lg:mt-4">
+				<div class="bg-primary shadow-xl lg:rounded-b-lg">
+					<div class="relative h-56 w-full overflow-hidden md:h-72">
+						<img class="h-full w-full object-cover" src={ banner } alt={ title }/>
+						<div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
+						<div class="absolute bottom-0 left-0 p-5 md:p-7">
+							<h1 class="text-3xl font-bold text-white drop-shadow md:text-4xl">{ title }</h1>
+						</div>
+					</div>
+				</div>
+				<main class="flex-grow bg-white px-5 py-8 shadow-xl lg:rounded-b-xl lg:px-10 lg:py-10">
+					if subtitle != "" {
+						<div class="mb-8">
+							@components.Lead(subtitle)
+						</div>
+					}
+					<div class="space-y-10">
+						{ children... }
+					</div>
+				</main>
+				<div class="mt-6 w-full">
+					@footer()
+				</div>
+			</div>
+		</div>
 	</body>
 }
 
-
-templ Popup(contents templ.Component) {
-    <div id="popup" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-        @contents
-    </div>
-}
-
-templ Card(contents templ.Component) {
-    <div class="bg-white h-full shadow-xl lg:rounded-t-xl p-8 mt-5 w-full max-w-6xl grow flex flex-col ">
-        @contents
-    </div>
-}
-
-templ Sidebar(main templ.Component, sidebar templ.Component) {
-    <div class="flex-1 lg:h-full flex flex-col lg:flex-row w-full max-w-6xl">
-        <div class="w-full lg:min-h-full lg:w-3/4 border-red-600">
-            @main
-        </div>
-        <div id="sidebar" class="w-full lg:min-h-full lg:w-1/4 max-md:pt-2 lg:pl-5">
-            @sidebar
-        </div>
-    </div>
+templ BannerLayout(contents templ.Component, banner string, title string) {
+	@documentHead(title)
+	<body class="bg-fixed bg-radial-[at_0%_0%] from-stone-100 from-25% to-stone-200 to-75% min-h-screen flex flex-col items-center justify-center">
+		<div class="flex min-h-screen w-full mx-auto flex-col items-center justify-center">
+			<header class="sticky top-0 z-50 w-full bg-primary shadow-md lg:rounded-b-lg">
+				@nav()
+			</header>
+			<div class="no-scrollbar flex w-full max-w-6xl flex-grow flex-col justify-between overflow-y-auto">
+				<div class="bg-primary shadow-xl lg:rounded-b-lg">
+					<div class="h-80 w-full">
+						<img class="h-full w-full object-cover" src={ banner } alt="banner"/>
+					</div>
+					<h1 class="p-3 pl-5 text-2xl text-secondary-600">{ title }</h1>
+				</div>
+				<main class="flex-grow">
+					@contents
+				</main>
+				@footer()
+			</div>
+		</div>
+	</body>
 }

@@ -11,6 +11,7 @@ services:
       dockerfile: dev/Dockerfile
     volumes:
       - ..:/app
+      - /app/node_modules
     environment:
       - ENVIRONMENT=development
       - TZ=Europe/Amsterdam
@@ -31,7 +32,7 @@ services:
     tty: true
 
   db:
-    image: mariadb
+    image: mariadb:12.3.4
     container_name: sjb_site_db
     environment:
       MYSQL_ROOT_PASSWORD: password
@@ -51,7 +52,7 @@ services:
       retries: 50
 
   phpmyadmin:
-    image: phpmyadmin/phpmyadmin
+    image: phpmyadmin/phpmyadmin:5.2.3
     depends_on:
       - db
     ports:
@@ -60,10 +61,10 @@ services:
       - db
     environment:
       PMA_HOST: db
-      MYSQL_ROOT_PASSWORT: password
+      MYSQL_ROOT_PASSWORD: password
 
   prometheus:
-    image: prom/prometheus
+    image: prom/prometheus:v3.17.0
     volumes:
       - "./prometheus.yml:/etc/prometheus/prometheus.yml"
     networks:

@@ -22,15 +22,9 @@ func NewCommissiesHandler(params GetCommissiesHandlerParams) *GetCommissiesHandl
 
 func (h *GetCommissiesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	groups, err := h.GroupStore.GetCommissies()
-	if err != nil || len(*groups) == 0 {
-        w.WriteHeader(http.StatusOK)
-		return
-	}
-
-	err = templates.Layout(templates.Card(templates.Groups(groups)), "Commissies").Render(r.Context(), w)
-
 	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
+		http.Error(w, "Error getting commissies", http.StatusInternalServerError)
 		return
 	}
+	RenderCardPage(w, r, "Commissies", templates.Groups(groups))
 }

@@ -11,73 +11,62 @@ import (
 )
 
 type MenuHandler struct {
-	menuStore     store.MenuStore
+	menuStore store.MenuStore
 }
 
 type MenuHandlerParams struct {
-	MenuStore     store.MenuStore
+	MenuStore store.MenuStore
 }
 
 func NewMenuHandler(params MenuHandlerParams) *MenuHandler {
 	return &MenuHandler{
-        menuStore:     params.MenuStore,
+		menuStore: params.MenuStore,
 	}
 }
 
 func (h *MenuHandler) Day(w http.ResponseWriter, r *http.Request) {
-	menuId := chi.URLParam(r, "menuId")
-	menu := h.menuStore.GetMenu(menuId)
-
-    err := templates.MenuDay(menu).Render(r.Context(), w)
-
-	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
-		return
-	}
+	menuID := chi.URLParam(r, "menuId")
+	menu := h.menuStore.GetMenu(menuID)
+	RenderTemplate(w, r, templates.MenuDay(menu))
 }
 
 func (h *MenuHandler) Week(w http.ResponseWriter, r *http.Request) {
 	page := chi.URLParam(r, "pageId")
-    pageInt, err := strconv.Atoi(page)
-    if err != nil {
-    }
-
-	menus, err := h.menuStore.GetMenuRange(pageInt, 5)
-    for i, menu := range *menus {
-        if menu.ID == 0 {
-            menu.ID = uint(pageInt+i)
-            menu.Name = "Onbekend"
-            menu.Date = time.Unix(int64((pageInt+i)*60*60*24), 0)
-        }
-    }
-
-	err = templates.WeekMenu(menus).Render(r.Context(), w)
-
+	pageInt, err := strconv.Atoi(page)
 	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
+		http.Error(w, "Invalid page", http.StatusBadRequest)
 		return
 	}
+
+	menus, err := h.menuStore.GetMenuRange(pageInt, 5)
+	if err != nil {
+		http.Error(w, "Error getting menu", http.StatusInternalServerError)
+		return
+	}
+
+	for i := range *menus {
+		if (*menus)[i].ID == 0 {
+			(*menus)[i].ID = uint(pageInt + i)
+			(*menus)[i].Name = "Onbekend"
+			(*menus)[i].Date = time.Unix(int64((pageInt+i)*60*60*24), 0)
+		}
+	}
+
+	RenderTemplate(w, r, templates.WeekMenu(menus))
 }
 
 func (h *MenuHandler) Eettafel(w http.ResponseWriter, r *http.Request) {
-    pageInt := int(time.Now().Unix() / 60 / 60 / 24)
+	pageInt := int(time.Now().Unix() / 60 / 60 / 24)
 
-    //Get maandag of week or next week if saterday or sunday
-    weekDay := int(time.Now().Weekday())
-    offset := 1-weekDay
+	// Get monday of the week, or next week if it is saturday or sunday.
+	weekDay := int(time.Now().Weekday())
+	offset := 1 - weekDay
 
-
-    if weekDay == 6 {
-        offset += 7
-    }
-
-    pageInt += offset
-
-    c := templates.Eettafel(pageInt)
-    err := templates.Layout(templates.Card(c), "Eettafel").Render(r.Context(), w)
-
-	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
-		return
+	if weekDay == 6 {
+		offset += 7
 	}
+
+	pageInt += offset
+
+	RenderTemplate(w, r, templates.Eettafel(pageInt))
 }

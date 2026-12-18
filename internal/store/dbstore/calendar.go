@@ -8,21 +8,21 @@ import (
 )
 
 type CalendarStore struct {
-    db *gorm.DB
+	db *gorm.DB
 }
 
 type NewCalendarStoreParams struct {
-    DB *gorm.DB
+	DB *gorm.DB
 }
 
 func NewCalendarStore(params NewCalendarStoreParams) *CalendarStore {
-    return &CalendarStore{
-        db: params.DB,
-    }
+	return &CalendarStore{
+		db: params.DB,
+	}
 }
 
 func (s *CalendarStore) CreateCalendarItem(event *store.CalendarItem) error {
-    return s.db.Create(event).Error
+	return s.db.Create(event).Error
 }
 
 func (s *CalendarStore) GetCalendarItems(day int) (*[]store.CalendarItem, error) {

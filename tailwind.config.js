@@ -1,7 +1,7 @@
 const colors = require("tailwindcss/colors");
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ["internal/templates/*.templ", "internal/templates/*.go"],
+  content: ["internal/templates/**/*.templ", "internal/templates/**/*.go"],
   theme: {
     container: {
       center: true,

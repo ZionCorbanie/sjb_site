@@ -1,0 +1,119 @@
+package components
+
+// Shared UI primitives used across the site.
+
+templ Icon(classes string) {
+	<span class={ "inline-block align-middle shrink-0", classes }></span>
+}
+
+templ Avatar(src string, alt string, class string) {
+	<img class={ "rounded-full object-cover object-center", class } src={ src } alt={ alt }/>
+}
+
+templ Button(label string, attrs templ.Attributes) {
+	<button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-md bg-red-600 px-3 py-1.5 text-sm/6 font-semibold text-white shadow-xs transition-colors hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-50" { attrs... }>
+		{ label }
+	</button>
+}
+
+templ SubmitButton(label string, attrs templ.Attributes) {
+	<button type="submit" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-md bg-red-600 px-3 py-1.5 text-sm/6 font-semibold text-white shadow-xs transition-colors hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-50" { attrs... }>
+		{ label }
+	</button>
+}
+
+templ ButtonLink(label string, href string, attrs templ.Attributes) {
+	<a href={ templ.URL(href) } class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-md bg-red-600 px-3 py-1.5 text-sm/6 font-semibold text-white shadow-xs transition-colors hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600" { attrs... }>
+		{ label }
+	</a>
+}
+
+templ ArrowLink(label string, href string, underline bool, attrs templ.Attributes) {
+	<a href={ templ.URL(href) } class={ "group inline-flex w-fit cursor-pointer items-center gap-1", templ.KV("underline", underline) } { attrs... }>
+		<span>{ label }</span>
+		<span class="-rotate-45 transition-transform duration-150 ease-in-out group-hover:rotate-0 icon-[line-md--arrow-right]"></span>
+	</a>
+}
+
+templ InputField(label string, name string, id string, value string, inputType string, placeholder string, attrs templ.Attributes) {
+	<div>
+		<label for={ id } class="block text-sm/6 font-medium text-gray-900">{ label }</label>
+		<input
+			type={ inputType }
+			name={ name }
+			id={ id }
+			value={ value }
+			placeholder={ placeholder }
+			class="mt-1 block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300 placeholder:text-gray-400 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600 sm:text-sm/6"
+			{ attrs... }
+		/>
+	</div>
+}
+
+templ TextareaField(label string, name string, id string, value string, placeholder string, rows int, attrs templ.Attributes) {
+	<div>
+		<label for={ id } class="block text-sm/6 font-medium text-gray-900">{ label }</label>
+		<textarea
+			name={ name }
+			id={ id }
+			placeholder={ placeholder }
+			rows={ rows }
+			class="mt-1 block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300 placeholder:text-gray-400 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600 sm:text-sm/6"
+			{ attrs... }
+		>{ value }</textarea>
+	</div>
+}
+
+templ CheckboxField(label string, name string, id string, checked bool, attrs templ.Attributes) {
+	<label for={ id } class="inline-flex cursor-pointer items-center gap-2">
+		<input
+			type="checkbox"
+			name={ name }
+			id={ id }
+			checked?={ checked }
+			class="size-4 rounded border-gray-300 text-red-600 focus:ring-red-600"
+			{ attrs... }
+		/>
+		<span class="text-sm/6 font-medium text-gray-900">{ label }</span>
+	</label>
+}
+
+templ SectionTitle(title string) {
+	<h2 class="text-2xl text-secondary-600">{ title }</h2>
+}
+
+templ DetailText(iconClass string, text string) {
+	<div class="flex items-center space-x-4">
+		@Icon(iconClass)
+		<div>{ text }</div>
+	</div>
+}
+
+templ DetailLink(iconClass string, href string, label string) {
+	<div class="flex items-center space-x-4">
+		@Icon(iconClass)
+		<a class="link break-all" href={ templ.URL(href) }>{ label }</a>
+	</div>
+}
+
+templ StatusMessage(err error, success string) {
+	if err != nil {
+		<div class="mt-4 text-red-600" role="alert">{ err.Error() }</div>
+	} else if success != "" {
+		<div class="mt-4 text-green-600" role="status">{ success }</div>
+	}
+}
+
+templ Popup(title string, contents templ.Component) {
+	<div id="popup" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+		<div id="popupContent" class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg bg-white p-4 shadow-lg">
+			<div class="mb-4 flex flex-nowrap items-start justify-between gap-4">
+				<h2 class="text-xl font-bold text-red-700">{ title }</h2>
+				<button id="closePopup" type="button" class="cursor-pointer text-red-700 hover:text-red-500">
+					<span class="icon-[material-symbols--close-rounded]"></span>
+				</button>
+			</div>
+			@contents
+		</div>
+	</div>
+}

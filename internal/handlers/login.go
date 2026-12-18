@@ -7,6 +7,7 @@ import (
 	"sjb_site/internal/hash"
 	"sjb_site/internal/store"
 	"sjb_site/internal/templates"
+	"strings"
 	"time"
 )
 
@@ -33,78 +34,59 @@ func NewLoginHandler(params LoginHandlerParams) *LoginHandler {
 	}
 }
 
-func (h *LoginHandler) Show(w http.ResponseWriter, r *http.Request) {
-    target := r.URL.Query().Get("redirect")
-
-    if target == "" {
-        target = "/"
-    }
-
-	c := templates.Login("Login", target)
-	err := templates.Layout(c, "Sint Jansbrug - Login").Render(r.Context(), w)
-
-	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
-		return
+func safeRedirectTarget(target string) string {
+	if target == "" || !strings.HasPrefix(target, "/") || strings.HasPrefix(target, "//") {
+		return "/"
 	}
+	return target
+}
+
+func (h *LoginHandler) Show(w http.ResponseWriter, r *http.Request) {
+	target := safeRedirectTarget(r.URL.Query().Get("redirect"))
+	RenderPage(w, r, "Sint Jansbrug - Login", templates.Login(target))
 }
 
 func (h *LoginHandler) Login(w http.ResponseWriter, r *http.Request) {
-
 	username := r.FormValue("username")
 	password := r.FormValue("password")
 
 	user, err := h.userStore.GetUser(username)
-
 	if err != nil {
-		w.WriteHeader(http.StatusUnauthorized)
-		c := templates.LoginError()
-		c.Render(r.Context(), w)
+		RenderStatusTemplate(w, r, http.StatusUnauthorized, templates.LoginError())
 		return
 	}
 
 	passwordIsValid, err := h.passwordhash.ComparePasswordAndHash(password, user.Password)
-
 	if err != nil || !passwordIsValid {
-		w.WriteHeader(http.StatusUnauthorized)
-		c := templates.LoginError()
-		c.Render(r.Context(), w)
+		RenderStatusTemplate(w, r, http.StatusUnauthorized, templates.LoginError())
 		return
 	}
 
 	session, err := h.sessionStore.CreateSession(&store.Session{
 		UserID: user.ID,
 	})
-
 	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
+		http.Error(w, "Error creating session", http.StatusInternalServerError)
 		return
 	}
 
-	userID := user.ID
-	sessionID := session.SessionID
+	cookieValue := b64.StdEncoding.EncodeToString(fmt.Appendf(nil, "%s:%d", session.SessionID, user.ID))
 
-	cookieValue := b64.StdEncoding.EncodeToString(fmt.Appendf(nil, "%s:%d", sessionID, userID))
-
-	expiration := time.Now().Add(365 * 24 * time.Hour)
 	cookie := http.Cookie{
 		Name:     h.sessionCookieName,
 		Value:    cookieValue,
-		Expires:  expiration,
+		Expires:  time.Now().Add(365 * 24 * time.Hour),
 		Path:     "/",
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
 	}
 	http.SetCookie(w, &cookie)
 
-    target := r.URL.Query().Get("redirect")
-
-	w.Header().Set("HX-Redirect", target)
+	w.Header().Set("HX-Redirect", safeRedirectTarget(r.URL.Query().Get("redirect")))
 	w.WriteHeader(http.StatusOK)
 }
 
 func (h *LoginHandler) Logout(w http.ResponseWriter, r *http.Request) {
-
 	http.SetCookie(w, &http.Cookie{
 		Name:    h.sessionCookieName,
 		MaxAge:  -1,

@@ -1,0 +1,29 @@
+package components
+
+templ Card(contents templ.Component) {
+	<div class="mt-5 flex h-full w-full max-w-6xl grow flex-col bg-white p-8 shadow-xl lg:rounded-t-xl">
+		@contents
+	</div>
+}
+
+templ Sidebar(main templ.Component, sidebar templ.Component) {
+	<div class="flex w-full max-w-6xl flex-1 flex-col lg:h-full lg:flex-row">
+		<div class="w-full border-red-600 lg:min-h-full lg:w-3/4">
+			@main
+		</div>
+		<div id="sidebar" class="w-full max-md:pt-2 lg:min-h-full lg:w-1/4 lg:pl-5">
+			@sidebar
+		</div>
+	</div>
+}
+
+templ AdminSplitLayout(rootID string, mainID string, listID string, main templ.Component, list templ.Component) {
+	<div id={ rootID } class="flex h-full w-full flex-col lg:flex-row">
+		<div id={ mainID } class="w-full border-black pb-4 max-md:border-b-1 lg:w-3/5">
+			@main
+		</div>
+		<div id={ listID } class="w-full lg:w-2/5">
+			@list
+		</div>
+	</div>
+}

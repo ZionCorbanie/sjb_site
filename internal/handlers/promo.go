@@ -4,22 +4,23 @@ import (
 	"net/http"
 	"sjb_site/internal/store"
 	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
 
 	"github.com/go-chi/chi/v5"
 )
 
-type PromoHandler struct{
-    promoStore store.PromoStore
+type PromoHandler struct {
+	promoStore store.PromoStore
 }
 
 type PromoHandlerParams struct {
-    PromoStore store.PromoStore
+	PromoStore store.PromoStore
 }
 
 func NewPromoHandler(params PromoHandlerParams) *PromoHandler {
 	return &PromoHandler{
-        promoStore: params.PromoStore,
-    }
+		promoStore: params.PromoStore,
+	}
 }
 
 func (h *PromoHandler) Show(w http.ResponseWriter, r *http.Request) {
@@ -29,25 +30,16 @@ func (h *PromoHandler) Show(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = templates.Prikbord(promos).Render(r.Context(), w)
-
-	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
-		return
-	}
+	RenderTemplate(w, r, templates.Prikbord(promos))
 }
 
 func (h *PromoHandler) Popup(w http.ResponseWriter, r *http.Request) {
-	promoId := chi.URLParam(r, "promoId")
-	promo, err := h.promoStore.GetPromo(promoId)
-	if err != nil{
+	promoID := chi.URLParam(r, "promoId")
+	promo, err := h.promoStore.GetPromo(promoID)
+	if err != nil {
 		http.Error(w, "Promo not found", http.StatusNotFound)
 		return
 	}
 
-	err = templates.Popup(templates.PromoPopup(promo)).Render(r.Context(), w)
-	if err != nil {
-		http.Error(w, "Failed to render template", http.StatusInternalServerError)
-		return
-	}
+	RenderTemplate(w, r, components.Popup(promo.Title, templates.PromoContent(promo)))
 }

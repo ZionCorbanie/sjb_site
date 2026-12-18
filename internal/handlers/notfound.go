@@ -12,11 +12,5 @@ func NewNotFoundHandler() *NotFoundHandler {
 }
 
 func (h *NotFoundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	c := templates.NotFound()
-	err := templates.Layout(templates.Card(c), "Not Found").Render(r.Context(), w)
-
-	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
-		return
-	}
+	RenderStatusCardPage(w, r, http.StatusNotFound, "Not Found", templates.NotFound())
 }

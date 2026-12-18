@@ -1,33 +1,29 @@
 package admin
 
 import (
-	"fmt"
-	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/store"
 	"sjb_site/internal/templates"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 )
 
-type PromoHandler struct{
-    promoStore store.PromoStore
+type PromoHandler struct {
+	promoStore store.PromoStore
 }
 
 type PromoHandlerParams struct {
-    PromoStore store.PromoStore
+	PromoStore store.PromoStore
 }
 
 func NewPromoHandler(params PromoHandlerParams) *PromoHandler {
 	return &PromoHandler{
-        promoStore: params.PromoStore,
-    }
+		promoStore: params.PromoStore,
+	}
 }
 
 func (h *PromoHandler) New(w http.ResponseWriter, r *http.Request) {
@@ -37,101 +33,86 @@ func (h *PromoHandler) New(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = templates.Layout(templates.Card(templates.Promos(promos)), "Promo maken").Render(r.Context(), w)
-
-	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
-		return
-	}
+	handlers.RenderCardPage(w, r, "Promo maken", templates.Promos(promos))
 }
 
-
 func (h *PromoHandler) Edit(w http.ResponseWriter, r *http.Request) {
-	promoId := chi.URLParam(r, "promoId")
+	promoID := chi.URLParam(r, "promoId")
 
-	promo, err := h.promoStore.GetPromo(promoId)
+	promo, err := h.promoStore.GetPromo(promoID)
 	if err != nil {
-		http.Error(w, "Error getting promos", http.StatusInternalServerError)
+		http.Error(w, "Promo not found", http.StatusNotFound)
 		return
 	}
 
-	err = templates.EditPromo(promo).Render(r.Context(), w)
-
-	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
-		return
-	}
+	handlers.RenderTemplate(w, r, templates.PromoForm(promo))
 }
 
 func (h *PromoHandler) Put(w http.ResponseWriter, r *http.Request) {
-    promoId, err := strconv.ParseInt(chi.URLParam(r, "promoId"), 10, 64)
+	promoID, err := strconv.ParseUint(chi.URLParam(r, "promoId"), 10, 64)
 	if err != nil {
-		promoId = 0
+		if r.Method != http.MethodPost {
+			http.Error(w, "Invalid promo id", http.StatusBadRequest)
+			return
+		}
+		promoID = 0
 	}
 
-    err = r.ParseMultipartForm(10 << 20)
-    if err != nil {
-        http.Error(w, "Unable to parse form", http.StatusBadRequest)
-        return
-    }
+	if err := r.ParseMultipartForm(10 << 20); err != nil {
+		http.Error(w, "Unable to parse form", http.StatusBadRequest)
+		return
+	}
 
-    title := r.FormValue("title")
-    content := r.FormValue("content")
-    startDate, err := time.Parse("2006-01-02", r.Form.Get("startDate"))
+	title := strings.TrimSpace(r.FormValue("title"))
+	content := strings.TrimSpace(r.FormValue("content"))
+	startDate, err := time.Parse("2006-01-02", r.Form.Get("startDate"))
 	if err != nil {
 		http.Error(w, "Invalid start date", http.StatusBadRequest)
 		return
 	}
-    endDate, err := time.Parse("2006-01-02", r.Form.Get("endDate"))
+	endDate, err := time.Parse("2006-01-02", r.Form.Get("endDate"))
 	if err != nil {
 		http.Error(w, "Invalid end date", http.StatusBadRequest)
 		return
 	}
 
-    if title == "" || content == "" {
-        http.Error(w, "Promo heeft titel en content nodig", http.StatusBadRequest)
-        return
-    }
-
-    promo := &store.Promo{
-		ID: uint(promoId),
-		Title: title,
-		Description: content,
-		StartDate: startDate,
-		EndDate: endDate,
+	if title == "" || content == "" {
+		http.Error(w, "Promo heeft titel en content nodig", http.StatusBadRequest)
+		return
 	}
-    file, header, err := r.FormFile("image")
-    if err == nil {
-        defer file.Close()
-        
-        fileName := fmt.Sprintf("%d%s",uuid.New().ID(),filepath.Ext(header.Filename))
-        uploadDir := "static/uploads/promo"
-        os.MkdirAll(uploadDir, os.ModePerm)
-        filePath := filepath.Join(uploadDir, fileName)
 
-        dst, err := os.Create(filePath)
-        if err != nil {
-            http.Error(w, "Unable to save file", http.StatusInternalServerError)
-            return
-        }
-        defer dst.Close()
+	image := "/static/img/placeholder-group.png"
+	if promoID != 0 {
+		oldPromo, err := h.promoStore.GetPromo(strconv.FormatUint(promoID, 10))
+		if err != nil {
+			http.Error(w, "Promo not found", http.StatusNotFound)
+			return
+		}
+		image = oldPromo.Image
+	}
 
-        _, err = io.Copy(dst, file)
-        if err != nil {
-            http.Error(w, "Error saving file", http.StatusInternalServerError)
-            return
-        }
+	promo := &store.Promo{
+		ID:          uint(promoID),
+		Title:       title,
+		Description: content,
+		StartDate:   startDate,
+		EndDate:     endDate,
+		Image:       image,
+	}
 
-        promo.Image = "/"+filePath
-    }else {
-        promo.Image = "/static/img/placeholder-group.png"
-    }
+	newImage, uploaded, err := handlers.SaveUploadedImage(r, "image", "static/uploads/promo", image)
+	if err != nil {
+		http.Error(w, "Unable to save image", http.StatusInternalServerError)
+		return
+	}
+	if uploaded {
+		promo.Image = newImage
+	}
 
-    err = h.promoStore.SavePromo(promo)
-    if err != nil {
-        http.Error(w, "Error creating post", http.StatusInternalServerError)
-        return
-    }
+	if err := h.promoStore.SavePromo(promo); err != nil {
+		http.Error(w, "Error saving promo", http.StatusInternalServerError)
+		return
+	}
 
 	promos, err := h.promoStore.GetAllPromos()
 	if err != nil {
@@ -139,45 +120,44 @@ func (h *PromoHandler) Put(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if r.Method == "POST"{
+	if promoID == 0 {
 		handlers.SendPopup(w, "Promo aangemaakt")
-	}else{
+	} else {
 		handlers.SendPopup(w, "Promo aangepast")
 	}
-	templates.Promos(promos).Render(r.Context(), w)
+	handlers.RenderTemplate(w, r, templates.Promos(promos))
 }
 
 func (h *PromoHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	promoId := chi.URLParam(r, "promoId")
-    
-    err := h.promoStore.DeletePromo(promoId)
-	if err != nil {
-		http.Error(w, "Error deleting promos", http.StatusInternalServerError)
+	promoID := chi.URLParam(r, "promoId")
+
+	if err := h.promoStore.DeletePromo(promoID); err != nil {
+		http.Error(w, "Error deleting promo", http.StatusInternalServerError)
 		return
 	}
 
-    promos, err := h.promoStore.GetAllPromos()
-    err = templates.Promos(promos).Render(r.Context(), w)
+	promos, err := h.promoStore.GetAllPromos()
 	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
+		http.Error(w, "Error getting promos", http.StatusInternalServerError)
 		return
 	}
+
 	handlers.SendPopup(w, "Promo verwijderd")
+	handlers.RenderTemplate(w, r, templates.Promos(promos))
 }
 
 func (h *PromoHandler) DeleteInactive(w http.ResponseWriter, r *http.Request) {
-	err := h.promoStore.DeleteInactivePromos()
-	if err != nil {
+	if err := h.promoStore.DeleteInactivePromos(); err != nil {
 		http.Error(w, "Error deleting inactive promos", http.StatusInternalServerError)
 		return
 	}
 
 	promos, err := h.promoStore.GetAllPromos()
-	err = templates.Promos(promos).Render(r.Context(), w)
 	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
+		http.Error(w, "Error getting promos", http.StatusInternalServerError)
 		return
 	}
 
-	handlers.SendPopup(w, "Alle inactieve posts verwijderd")
+	handlers.SendPopup(w, "Alle inactieve promos verwijderd")
+	handlers.RenderTemplate(w, r, templates.Promos(promos))
 }

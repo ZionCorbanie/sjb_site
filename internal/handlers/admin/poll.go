@@ -7,160 +7,167 @@ import (
 	"sjb_site/internal/store/dbstore"
 	"sjb_site/internal/templates"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 )
 
-type PollHandler struct{
-    store *dbstore.PollStore
+type PollHandler struct {
+	store *dbstore.PollStore
 }
 
 type PollHandlerParams struct {
-    PollStore *dbstore.PollStore
+	PollStore *dbstore.PollStore
 }
 
 func NewPollHandler(params PollHandlerParams) *PollHandler {
-    return &PollHandler{
-        store: params.PollStore,
-    }
+	return &PollHandler{
+		store: params.PollStore,
+	}
+}
+
+func pollOptionsFromForm(r *http.Request) []store.PollOption {
+	values := r.Form["option"]
+	options := make([]store.PollOption, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		options = append(options, store.PollOption{Option: value})
+	}
+	return options
 }
 
 func (h *PollHandler) New(w http.ResponseWriter, r *http.Request) {
-    polls, err := h.store.GetPolls()
+	polls, err := h.store.GetPolls()
 	if err != nil {
 		http.Error(w, "Error getting polls", http.StatusInternalServerError)
 		return
 	}
-    c := templates.Polls(polls)
-	err = templates.Layout(templates.Card(c), "Poll maken").Render(r.Context(), w)
 
-	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
-		return
-	}
+	handlers.RenderCardPage(w, r, "Poll maken", templates.Polls(polls))
 }
 
 func (h *PollHandler) Create(w http.ResponseWriter, r *http.Request) {
-    r.ParseForm()
-    size := len(r.Form)-1
-
-    options := make([]store.PollOption, size)
-
-	for i := range size{
-        options[i] = store.PollOption{
-            Option: r.Form.Get(strconv.FormatInt(int64(i), 10)),
-        }
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Invalid form", http.StatusBadRequest)
+		return
 	}
 
-    poll := &store.Poll{
-        Title: r.Form.Get("title"),
-        Options: options,
-    }
+	title := strings.TrimSpace(r.Form.Get("title"))
+	options := pollOptionsFromForm(r)
+	if title == "" || len(options) == 0 {
+		http.Error(w, "Titel en minimaal één antwoord zijn verplicht", http.StatusBadRequest)
+		return
+	}
 
-    err := h.store.CreatePoll(poll)
-    if err != nil {
-        templates.PollError(err).Render(r.Context(), w)
-        return
-    }
+	poll := &store.Poll{
+		Title:   title,
+		Options: options,
+	}
 
-    polls, err := h.store.GetPolls()
-    if err != nil {
-        templates.PollError(err).Render(r.Context(), w)
-        return
-    }
+	if err := h.store.CreatePoll(poll); err != nil {
+		http.Error(w, "Error creating poll", http.StatusInternalServerError)
+		return
+	}
 
-	handlers.SendPopup(w, "Poll aangemaakt")
-    templates.Polls(polls).Render(r.Context(), w)
-}
-
-
-func (h *PollHandler) Edit(w http.ResponseWriter, r *http.Request) {
-	pollId := chi.URLParam(r, "pollId")
-    poll, err := h.store.GetPoll(pollId)
+	polls, err := h.store.GetPolls()
 	if err != nil {
 		http.Error(w, "Error getting polls", http.StatusInternalServerError)
 		return
 	}
 
-    err = templates.EditPoll(poll).Render(r.Context(), w)
+	handlers.SendPopup(w, "Poll aangemaakt")
+	handlers.RenderTemplate(w, r, templates.Polls(polls))
+}
+
+func (h *PollHandler) Edit(w http.ResponseWriter, r *http.Request) {
+	pollID := chi.URLParam(r, "pollId")
+	poll, err := h.store.GetPoll(pollID)
 	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
+		http.Error(w, "Poll not found", http.StatusNotFound)
 		return
 	}
+
+	handlers.RenderTemplate(w, r, templates.PollForm(poll))
 }
 
 func (h *PollHandler) Put(w http.ResponseWriter, r *http.Request) {
-    pollId, err := strconv.ParseInt(chi.URLParam(r, "pollId"), 10, 64)
-    if err != nil {
-        templates.PollError(err).Render(r.Context(), w)
-        return
-    }
-    r.ParseForm()
-    size := len(r.Form)-1
-    options := make([]store.PollOption, size)
+	pollID, err := strconv.ParseUint(chi.URLParam(r, "pollId"), 10, 64)
+	if err != nil {
+		http.Error(w, "Invalid poll id", http.StatusBadRequest)
+		return
+	}
 
-	for i := range size{
-        options[i] = store.PollOption{
-            PollID: uint(pollId),
-            Option: r.Form.Get(strconv.FormatInt(int64(i), 10)),
-        }
-    }
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Invalid form", http.StatusBadRequest)
+		return
+	}
 
-    poll := store.Poll{
-        ID: uint(pollId),
-        Title: r.Form.Get("title"),
-        Options: options,
-    }
+	title := strings.TrimSpace(r.Form.Get("title"))
+	options := pollOptionsFromForm(r)
+	if title == "" || len(options) == 0 {
+		http.Error(w, "Titel en minimaal één antwoord zijn verplicht", http.StatusBadRequest)
+		return
+	}
 
-    err = h.store.PutPoll(poll)
-    if err != nil {
-        templates.PollError(err).Render(r.Context(), w)
-        return
-    }
+	for i := range options {
+		options[i].PollID = uint(pollID)
+	}
 
-    polls, err := h.store.GetPolls()
-    if err != nil {
-        templates.PollError(err).Render(r.Context(), w)
-        return
-    }
+	poll := store.Poll{
+		ID:      uint(pollID),
+		Title:   title,
+		Options: options,
+	}
+
+	if err := h.store.PutPoll(poll); err != nil {
+		http.Error(w, "Error updating poll", http.StatusInternalServerError)
+		return
+	}
+
+	polls, err := h.store.GetPolls()
+	if err != nil {
+		http.Error(w, "Error getting polls", http.StatusInternalServerError)
+		return
+	}
 
 	handlers.SendPopup(w, "Poll aangepast")
-    templates.Polls(polls).Render(r.Context(), w)
+	handlers.RenderTemplate(w, r, templates.Polls(polls))
 }
 
 func (h *PollHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	pollId := chi.URLParam(r, "pollId")
-    
-    err := h.store.DeletePoll(pollId)
-	if err != nil {
-		http.Error(w, "Error deleting polls", http.StatusInternalServerError)
+	pollID := chi.URLParam(r, "pollId")
+
+	if err := h.store.DeletePoll(pollID); err != nil {
+		http.Error(w, "Error deleting poll", http.StatusInternalServerError)
 		return
 	}
 
-    polls, err := h.store.GetPolls()
-    err = templates.Polls(polls).Render(r.Context(), w)
+	polls, err := h.store.GetPolls()
 	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
+		http.Error(w, "Error getting polls", http.StatusInternalServerError)
 		return
 	}
+
 	handlers.SendPopup(w, "Poll verwijderd")
+	handlers.RenderTemplate(w, r, templates.Polls(polls))
 }
 
 func (h *PollHandler) Activate(w http.ResponseWriter, r *http.Request) {
-	pollId := chi.URLParam(r, "pollId")
+	pollID := chi.URLParam(r, "pollId")
 
-    err := h.store.Activate(pollId)
-    if  err != nil {
-        http.Error(w, "Error making poll active", http.StatusInternalServerError)
-        return
-    }
+	if err := h.store.Activate(pollID); err != nil {
+		http.Error(w, "Error making poll active", http.StatusInternalServerError)
+		return
+	}
 
-    polls, err := h.store.GetPolls()
+	polls, err := h.store.GetPolls()
+	if err != nil {
+		http.Error(w, "Error getting polls", http.StatusInternalServerError)
+		return
+	}
 
-    if err != nil {
-        http.Error(w, "Error getting polls", http.StatusInternalServerError)
-        return
-    }
-
-    templates.Polls(polls).Render(r.Context(), w)
+	handlers.RenderTemplate(w, r, templates.Polls(polls))
 }

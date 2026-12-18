@@ -1,184 +1,141 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
 	"strconv"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 )
 
 type UserHandler struct {
-	userStore store.UserStore
+	userStore      store.UserStore
 	groupUserStore store.GroupUserStore
 }
 
 type UserHandlerParams struct {
-	UserStore store.UserStore
+	UserStore      store.UserStore
 	GroupUserStore store.GroupUserStore
 }
 
 func NewUserHandler(params UserHandlerParams) *UserHandler {
 	return &UserHandler{
-		userStore: params.UserStore,
-        groupUserStore: params.GroupUserStore,
+		userStore:      params.UserStore,
+		groupUserStore: params.GroupUserStore,
 	}
 }
 
 func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
-	c := templates.Users()
-	err := templates.Layout(templates.Card(c), "Sint Jansbrug").Render(r.Context(), w)
-
-	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
-		return
-	}
+	RenderCardPage(w, r, "Sint Jansbrug", templates.UserDirectory(true, "/webalmanak/leden", false))
 }
 
-//Search returns list of users from search
+// Search returns list of users from search.
 func (h *UserHandler) Search(w http.ResponseWriter, r *http.Request) {
 	search := r.FormValue("search")
 	users, err := h.userStore.SearchUsers(search)
-
 	if err != nil {
+		http.Error(w, "Error searching users", http.StatusInternalServerError)
 		return
 	}
 
-	c := templates.RenderUsers(users)
-	c.Render(r.Context(), w)
+	RenderTemplate(w, r, templates.UserCards(users, "/webalmanak/leden/"))
 }
 
 func (h *UserHandler) Show(w http.ResponseWriter, r *http.Request) {
-	userId := chi.URLParam(r, "userId")
-	user, err := h.userStore.GetUserById(userId)
+	userID := chi.URLParam(r, "userId")
+	user, err := h.userStore.GetUserById(userID)
 	if err != nil {
-		err = templates.NotFound().Render(r.Context(), w)
-		if err != nil {
-			http.Error(w, "Error rendering template", http.StatusInternalServerError)
-			return
-		}
+		RenderStatusCardPage(w, r, http.StatusNotFound, "Not Found", templates.NotFound())
 		return
 	}
 
-    groups, err:= h.groupUserStore.GetGroupUserByUser(userId)
+	groups, err := h.groupUserStore.GetGroupUserByUser(userID)
 	if err != nil {
-		err = templates.NotFound().Render(r.Context(), w)
-		if err != nil {
-			http.Error(w, "Error rendering template", http.StatusInternalServerError)
-			return
-		}
+		RenderStatusCardPage(w, r, http.StatusNotFound, "Not Found", templates.NotFound())
 		return
 	}
 
-	c := templates.User(user, groups)
-	s := templates.SidebarUser()
-	err = templates.Layout(templates.Sidebar(templates.Card(c), templates.Card(s)), "Sint Jansbrug").Render(r.Context(), w)
-
-	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
-		return
-	}
+	RenderPage(w, r, "Sint Jansbrug", components.Sidebar(
+		components.Card(templates.User(user, groups)),
+		components.Card(templates.SidebarUser()),
+	))
 }
 
 func (h *UserHandler) Edit(w http.ResponseWriter, r *http.Request) {
-	userId := chi.URLParam(r, "userId")
-	user, err := h.userStore.GetUserById(userId)
+	userID := chi.URLParam(r, "userId")
+	user, err := h.userStore.GetUserById(userID)
 	if err != nil {
-		err = templates.NotFound().Render(r.Context(), w)
-		if err != nil {
-			http.Error(w, "Error rendering template", http.StatusInternalServerError)
-			return
-		}
+		RenderStatusCardPage(w, r, http.StatusNotFound, "Not Found", templates.NotFound())
 		return
 	}
 
-	c := templates.UserEdit(user)
-	err = templates.Layout(templates.Card(c), "Sint Jansbrug").Render(r.Context(), w)
-
-	if err != nil {
-		http.Error(w, "Error rendering template", http.StatusInternalServerError)
-		return
-	}
+	RenderCardPage(w, r, "Sint Jansbrug", templates.UserEdit(user))
 }
 
 func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
-	userId, _ := strconv.ParseUint(chi.URLParam(r, "userId"), 10, 64)
+	userID, err := strconv.ParseUint(chi.URLParam(r, "userId"), 10, 64)
+	if err != nil {
+		RenderStatusTemplate(w, r, http.StatusBadRequest, components.StatusMessage(errors.New("Ongeldig lid"), ""))
+		return
+	}
 
-	if middleware.GetUser(r.Context()).ID != uint(userId) && !middleware.IsAdmin(r.Context()) {
+	currentUser := middleware.GetUser(r.Context())
+	if currentUser == nil {
+		http.Error(w, "Not authorized", http.StatusUnauthorized)
+		return
+	}
+	if currentUser.ID != uint(userID) && !middleware.IsAdmin(r.Context()) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
 
-    //parse form
-    err := r.ParseMultipartForm(10 << 20)
-    if err != nil {
-        http.Error(w, "Unable to parse form", http.StatusBadRequest)
-        return
-    }
+	if err := r.ParseMultipartForm(10 << 20); err != nil {
+		RenderStatusTemplate(w, r, http.StatusBadRequest, components.StatusMessage(errors.New("Formulier kon niet worden gelezen"), ""))
+		return
+	}
 
 	email := r.FormValue("email")
 	address := r.FormValue("address")
 	phone := r.FormValue("phone")
 
+	if email == "" || phone == "" {
+		RenderStatusTemplate(w, r, http.StatusBadRequest, components.StatusMessage(errors.New("Email en telefoon zijn verplicht"), ""))
+		return
+	}
+
+	oldUser, err := h.userStore.GetUserById(chi.URLParam(r, "userId"))
+	if err != nil {
+		RenderStatusTemplate(w, r, http.StatusNotFound, components.StatusMessage(errors.New("Lid niet gevonden"), ""))
+		return
+	}
+
 	userPatch := store.User{
-		ID:           uint(userId),
-		Email:        email,
-		Adres:        address,
+		ID:          uint(userID),
+		Email:       email,
+		Adres:       address,
 		PhoneNumber: phone,
 	}
 
-    //handle file upload
-    file, header, err := r.FormFile("image")
-    if err == nil {
-        defer file.Close()
-
-        oldUser, err := h.userStore.GetUserById(chi.URLParam(r, "userId"))
-        if strings.Contains(oldUser.Image, "uploads/user") {
-            err = os.Remove(oldUser.Image[1:])
-            if err != nil {
-                fmt.Printf("Error deleting file: %s\n", oldUser.Image)
-            }
-        }
-        
-
-        fileName := fmt.Sprintf("%d%s",userId,filepath.Ext(header.Filename))
-        uploadDir := "static/uploads/user"
-        os.MkdirAll(uploadDir, os.ModePerm)
-        filePath := filepath.Join(uploadDir, fileName)
-
-        dst, err := os.Create(filePath)
-        if err != nil {
-            http.Error(w, "Unable to save file", http.StatusInternalServerError)
-            return
-        }
-        defer dst.Close()
-
-        _, err = io.Copy(dst, file)
-        if err != nil {
-            http.Error(w, "Error saving file", http.StatusInternalServerError)
-            return
-        }
-
-        userPatch.Image = "/"+filePath
-    }
-
-
-	err = h.userStore.PatchUser(userPatch)
-
+	newImage, uploaded, err := SaveUploadedImage(r, "image", "static/uploads/user", oldUser.Image)
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		c := templates.RegisterError()
-		c.Render(r.Context(), w)
+		RenderStatusTemplate(w, r, http.StatusInternalServerError, components.StatusMessage(errors.New("Afbeelding opslaan mislukt"), ""))
+		return
+	}
+	if uploaded {
+		userPatch.Image = newImage
+	}
+
+	if err := h.userStore.PatchUser(userPatch); err != nil {
+		RenderStatusTemplate(w, r, http.StatusBadRequest, components.StatusMessage(err, ""))
 		return
 	}
 
 	SendPopup(w, "Profiel aangepast")
-	w.Header().Add("Hx-Redirect", fmt.Sprintf("/webalmanak/leden/%d", userId))
+	w.Header().Set("HX-Redirect", fmt.Sprintf("/webalmanak/leden/%d", userID))
+	w.WriteHeader(http.StatusOK)
 }

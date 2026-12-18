@@ -85,7 +85,7 @@ func TestLogin(t *testing.T) {
 				PasswordHash:      passwordHash,
 				SessionCookieName: "session",
 			})
-			body := bytes.NewBufferString("email=" + tc.email + "&password=" + tc.password)
+			body := bytes.NewBufferString("username=" + tc.email + "&password=" + tc.password)
 			req, _ := http.NewRequest("POST", "/", body)
 			req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 			rr := httptest.NewRecorder()

@@ -5,6 +5,12 @@
 }
 @config '../../tailwind.config.js';
 
+@layer base {
+  [x-cloak] {
+    display: none !important;
+  }
+}
+
 @layer utilities {
   /* Hide scrollbar for Chrome, Safari and Opera */
   .no-scrollbar::-webkit-scrollbar {
