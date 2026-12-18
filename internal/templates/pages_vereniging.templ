@@ -4,10 +4,6 @@ import "sjb_site/internal/templates/components"
 
 templ GeschiedenisPage() {
 	@ContentLayout("Geschiedenis", "Van een studentenhuis aan de Oude Delft 89 tot een vereniging met ruim 650 leden: de geschiedenis van Sint Jansbrug is er een van vriendschap, lef en een frisse blik.", "/static/img/pand.jpg") {
-		<div>
-			@components.Pill("Sinds 15 oktober 1947")
-		</div>
-
 		@components.PageSection("Ontstaan na de oorlog", "") {
 			@components.Prose() {
 				<p>
@@ -392,17 +388,9 @@ templ HuizenPage() {
 			}
 			<div>
 				<h3 class="mb-2 font-semibold text-neutral-900">Bekende verenigingshuizen</h3>
-				<div class="flex flex-wrap gap-2">
-					@components.Pill("Maison Moonlight")
-					@components.Pill("Huize de Nulde")
-					@components.Pill("Huize Friso")
-					@components.Pill("Huize Kwak V")
-					@components.Pill("Huisje Boompje Adtje")
-					@components.Pill("Maison Revolution")
-					@components.Pill("Huize Halve Hendrick")
-					@components.Pill("Huize Muize")
-					@components.Pill("Huize de Breuk")
-				</div>
+				<p class="text-neutral-700">
+					Maison Moonlight, Huize de Nulde, Huize Friso, Huize Kwak V, Huisje Boompje Adtje, Maison Revolution, Huize Halve Hendrick, Huize Muize en Huize de Breuk.
+				</p>
 			</div>
 			<p class="text-sm text-neutral-600">Aanvragen? Mail het bestuur via bestuur@sintjansbrug.nl.</p>
 		}
@@ -419,13 +407,9 @@ templ HuizenPage() {
 			}
 			<div>
 				<h3 class="mb-2 font-semibold text-neutral-900">De vijf ambassadeurshuizen</h3>
-				<div class="flex flex-wrap gap-2">
-					@components.Pill("Casa Royale")
-					@components.Pill("Villa Verheven")
-					@components.Pill("Fort Fox")
-					@components.Pill("Huize HooggeAcht")
-					@components.Pill("Huize Koala")
-				</div>
+				<p class="text-neutral-700">
+					Casa Royale, Villa Verheven, Fort Fox, Huize HooggeAcht en Huize Koala.
+				</p>
 			</div>
 		}
 

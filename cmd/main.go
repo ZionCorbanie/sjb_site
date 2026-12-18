@@ -212,7 +212,6 @@ func main() {
 			r.Route("/leden", func(r chi.Router) {
 				r.Get("/", handlers.StaticPage(templates.MemberHubPage()))
 				r.Get("/help", handlers.StaticPage(templates.MemberHelpPage()))
-				r.Get("/woordenboek", handlers.StaticPage(templates.MemberWoordenboekPage()))
 				r.Get("/tradities", handlers.StaticPage(templates.MemberTraditiesPage()))
 				r.Get("/downloads", handlers.StaticPage(templates.MemberDownloadsPage()))
 				r.Get("/afschrijfmap", handlers.StaticPage(templates.MemberAfschrijfmapPage()))

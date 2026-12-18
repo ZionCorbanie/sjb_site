@@ -7,7 +7,7 @@ import (
 
 templ MemberHubPage() {
 	{{ user := middleware.GetUser(ctx) }}
-	@ContentLayout("Ledenportaal", "Alles wat je als lid van Sint Jansbrug nodig hebt op één plek: van de Webalmanak en de agenda tot het woordenboek, de afschrijfmap en de nieuwste tradities.", "/static/img/soosieteit.jpg") {
+	@ContentLayout("Ledenportaal", "Alles wat je als lid van Sint Jansbrug nodig hebt op één plek: van de Webalmanak en de agenda tot de afschrijfmap en de tradities.", "/static/img/soosieteit.jpg") {
 		if user != nil {
 			@components.Callout("Welkom terug, "+user.FirstName+"!", "icon-[material-symbols-light--waving-hand-outline]") {
 				<p>
@@ -24,18 +24,17 @@ templ MemberHubPage() {
 			@components.StatCard("5 dagen", "Open per week")
 		</div>
 
-		@components.PageSection("Snel aan de slag", "De meest gebruikte onderdelen van de ledenomgeving.") {
+		@components.PageSection("Veelgebruikt", "De meest gebruikte onderdelen van de ledenomgeving.") {
 			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
 				@components.LinkCard("icon-[material-symbols-light--menu-book-outline]", "Webalmanak", "Zoek leden, jaarclubs, gilden, commissies, besturen, werkgroepen en huizen op.", "/webalmanak/leden", "Open de Webalmanak")
 				@components.LinkCard("icon-[material-symbols-light--calendar-month-outline]", "Agenda", "Bekijk alle aankomende activiteiten, borrels, feesten en vergaderingen van de vereniging.", "/agenda", "Bekijk de agenda")
-				@components.LinkCard("icon-[material-symbols-light--restaurant-outline]", "Eettafel", "Bekijk het weekmenu en de openingstijden van de eettafel. Schuif gezellig aan!", "/eettafel", "Naar de eettafel")
+				@components.LinkCard("icon-[material-symbols-light--restaurant-outline]", "Eettafel", "Bekijk het weekmenu en de openingstijden van de eettafel.", "/eettafel", "Naar de eettafel")
 				@components.LinkCard("icon-[material-symbols-light--help-outline]", "Help en FAQ", "Antwoorden op veelgestelde vragen over je account, de site, declaraties en het verenigingsleven.", "/leden/help", "Ga naar help")
-				@components.LinkCard("icon-[material-symbols-light--translate]", "SJB-woordenboek", "Niet zeker wat een sjaarsch, Oele, BEER of huispas is? In ons woordenboek staat het allemaal uitgelegd.", "/leden/woordenboek", "Open het woordenboek")
-				@components.LinkCard("icon-[material-symbols-light--star-outline]", "Tradities", "Van de kip op de brug tot de Bromtol en Festival Aangeschoten Wild: ontdek waar Sint Jansbrug om draait.", "/leden/tradities", "Lees over tradities")
+				@components.LinkCard("icon-[material-symbols-light--star-outline]", "Tradities", "Van de kip op de brug tot de Bromtol en Festival Aangeschoten Wild: waar Sint Jansbrug om draait.", "/leden/tradities", "Lees over tradities")
 			</div>
 		}
 
-		@components.PageSection("Regelen en ontdekken", "") {
+		@components.PageSection("Meer ledenpagina's", "") {
 			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
 				@components.LinkCard("icon-[material-symbols-light--download-outline]", "Downloads en documenten", "Handige links, formulieren en documenten die je als lid nodig kunt hebben.", "/leden/downloads", "Bekijk downloads")
 				@components.LinkCard("icon-[material-symbols-light--receipt-long-outline]", "Afschrijfmap", "Bonnetjes en declaraties indienen? Zo werkt het stap voor stap.", "/leden/afschrijfmap", "Naar de afschrijfmap")
@@ -73,7 +72,6 @@ templ MemberHubPage() {
 			</p>
 		}
 
-		@components.CTASection("Blijf op de hoogte", "Check de agenda voor de komende activiteiten en houd het prikbord en de posts op de homepagina in de gaten.", "Bekijk de agenda", "/agenda", "Terug naar home", "/")
 	}
 }
 
@@ -104,7 +102,7 @@ templ MemberHelpPage() {
 			<div class="grid gap-4 md:grid-cols-3">
 				@components.LinkCard("icon-[material-symbols-light--restaurant-outline]", "Eettafel en menu", "Openingstijden, prijzen en het actuele weekmenu.", "/eettafel", "Naar de eettafel")
 				@components.LinkCard("icon-[material-symbols-light--receipt-long-outline]", "Afschrijfmap", "Zo dien je een declaratie in en krijg je je geld terug.", "/leden/afschrijfmap", "Bekijk de uitleg")
-				@components.LinkCard("icon-[material-symbols-light--translate]", "SJB-woordenboek", "Alle begrippen van de brug op een rij.", "/leden/woordenboek", "Open het woordenboek")
+				@components.LinkCard("icon-[material-symbols-light--download-outline]", "Downloads en documenten", "Handige links, formulieren en documenten voor leden.", "/leden/downloads", "Bekijk downloads")
 			</div>
 		}
 
@@ -114,37 +112,12 @@ templ MemberHelpPage() {
 			</p>
 		}
 
-		@components.CTASection("Terug naar het ledenportaal", "Alle handige links en openingstijden op één plek.", "Naar het ledenportaal", "/leden", "Bekijk de agenda", "/agenda")
-	}
-}
-
-templ MemberWoordenboekPage() {
-	@ContentLayout("SJB-woordenboek", "Van sjaarsch tot huispas en van Oele tot Bromtol: het eigen jargon van Sint Jansbrug helder uitgelegd.", "/static/img/pand.jpg") {
-		<div>
-			@components.Pill("Van A tot Z")
-		</div>
-
-		@components.PageSection("Ken je de taal van de brug?", "Sint Jansbrug heeft een rijke eigen taal. Gebruik dit woordenboek als je ergens een term tegenkomt die je nog niet kent.") {
-			@components.Glossary(woordenboekEntries)
-		}
-
-		@components.Callout("Mis je een woord?", "icon-[material-symbols-light--lightbulb-outline]") {
-			<p>
-				Het woordenboek blijft groeien. Kom je een begrip tegen dat er nog niet in staat, of wil je een uitleg aanvullen? Mail dan naar <a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a>.
-			</p>
-		}
-
-		@components.CTASection("Meer over de cultuur van de brug", "Lees over de tradities die bij deze begrippen horen en ontdek hoe de vereniging in elkaar steekt.", "Lees over tradities", "/leden/tradities", "Bekijk de structuur", "/structuur")
 	}
 }
 
 templ MemberTraditiesPage() {
-	@ContentLayout("Tradities en legendes", "Sint Jansbrug is een vereniging met karakter. Tradities geven de brug haar kleur, verbinden jaarlagen en zorgen voor verhalen die nog lang worden doorverteld.", "/static/img/eettafelbord.jpg") {
-		<div>
-			@components.Pill("Door leden gedragen")
-		</div>
-
-		@components.PageSection("Waar de brug om draait", "Een greep uit de gewoontes, feesten en verhalen die Sint Jansbrug eigen maken.") {
+	@ContentLayout("Tradities en legendes", "Een greep uit de gewoontes, feesten en verhalen die Sint Jansbrug eigen maken.", "/static/img/eettafelbord.jpg") {
+		@components.PageSection("Waar de brug om draait", "") {
 			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
 				@components.InfoCard("icon-[material-symbols-light--flutter-dash-outline]", "De kip op de brug") {
 					<p>
@@ -215,7 +188,6 @@ templ MemberTraditiesPage() {
 			</p>
 		}
 
-		@components.CTASection("Snap je een woord niet?", "Het SJB-woordenboek legt alle begrippen uit. En staat de volgende activiteit al in je agenda?", "Open het woordenboek", "/leden/woordenboek", "Bekijk de agenda", "/agenda")
 	}
 }
 
@@ -278,7 +250,6 @@ templ MemberDownloadsPage() {
 			</p>
 		}
 
-		@components.CTASection("Iets nodig voor je commissie?", "Bespreek je plannen op tijd met het bestuur of de betrokken commissaris, zodat je weet welke formulieren en afspraken gelden.", "Mail het bestuur", "mailto:bestuur@sintjansbrug.nl", "Bekijk de afschrijfmap", "/leden/afschrijfmap")
 	}
 }
 
@@ -345,7 +316,6 @@ templ MemberAfschrijfmapPage() {
 			</p>
 		}
 
-		@components.CTASection("Hulp nodig bij je declaratie?", "Mail de thesaurier of het bestuur; samen zorgen we dat je declaratie snel en netjes wordt verwerkt.", "Mail de thesaurier vereniging", "mailto:theve@sintjansbrug.nl", "Bekijk downloads", "/leden/downloads")
 	}
 }
 
@@ -403,17 +373,12 @@ templ MemberBeerEnPasPage() {
 			</p>
 		}
 
-		@components.CTASection("Op zoek naar een kamer of huis?", "Lees alles over verenigingshuizen, ambassadeurshuizen en Fort Fox aan de Oude Delft.", "Bekijk de huizen", "/huizen", "Stel een vraag", "/contact")
 	}
 }
 
 templ MemberWebshopPage() {
-	@ContentLayout("Webshop", "Laat zien dat je bij de brug hoort! In de webshop van Sint Jansbrug vind je verenigingsmerch, van shirts en truien tot glazen en accessoires.", "/static/img/commissie.jpg") {
-		<div>
-			@components.Pill("Op bestelling")
-		</div>
-
-		@components.PageSection("Onze merch", "De collectie wisselt per jaar en per lustrum. Dit zijn de klassiekers die regelmatig te bestellen zijn.") {
+	@ContentLayout("Webshop", "Verenigingsmerch van Sint Jansbrug: van shirts en truien tot glazen en accessoires.", "/static/img/commissie.jpg") {
+		@components.PageSection("Merch", "De collectie wisselt per jaar en per lustrum. Dit zijn de klassiekers die regelmatig te bestellen zijn.") {
 			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
 				@components.InfoCard("icon-[material-symbols-light--checkroom-outline]", "Verenigingsshirt en polo") {
 					<p>Het klassieke SJB-shirt of een nette polo voor borrels, reizen en activiteiten. Vaak verkrijgbaar in meerdere maten en kleuren.</p>
@@ -425,7 +390,7 @@ templ MemberWebshopPage() {
 					<p>Een eigen SJB-glas of speciaalbierglas voor thuis, je huis of als cadeau voor een medelid.</p>
 				}
 				@components.InfoCard("icon-[material-symbols-light--workspace-premium-outline]", "Lustrum- en evenementenmerch") {
-					<p>Bij lustra, het festival Aangeschoten Wild en andere bijzondere gelegenheden verschijnen vaak limited editions. Die wil je niet missen.</p>
+					<p>Bij lustra, het festival Aangeschoten Wild en andere bijzondere gelegenheden verschijnen vaak limited editions.</p>
 				}
 				@components.InfoCard("icon-[material-symbols-light--inventory-2-outline]", "Accessoires") {
 					<p>Denk aan stickers, sleutelhangers, dasspelden, petten of andere kleine hebbedingetjes met het logo van de brug.</p>
@@ -459,12 +424,11 @@ templ MemberWebshopPage() {
 			</p>
 		}
 
-		@components.CTASection("Meer SJB-gevoel", "Lees over de tradities van de brug of bekijk welke commissies er achter de evenementen zitten.", "Lees over tradities", "/leden/tradities", "Bekijk commissies", "/commissies")
 	}
 }
 
 templ MemberBromtolPage() {
-	@ContentLayout("Bromtol Kroegentocht", "Elk voorjaar trekt de jaarlijkse Bromtol Kroegentocht door de kroegen van Delft. Hét moment om met je jaarclub, gilde, commissie of eigen team de stad te veroveren.", "/static/img/178155_3864228971980_1032291266_o.jpg") {
+	@ContentLayout("Bromtol Kroegentocht", "Elk voorjaar trekt de jaarlijkse Bromtol Kroegentocht door de kroegen van Delft, met je jaarclub, gilde, commissie of een eigen team.", "/static/img/178155_3864228971980_1032291266_o.jpg") {
 		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
 			@components.StatCard("Jaarlijks", "Terugkerend evenement")
 			@components.StatCard("Voorjaar", "Meestal in mei")
@@ -491,8 +455,8 @@ templ MemberBromtolPage() {
 				@components.InfoCard("icon-[material-symbols-light--theater-comedy-outline]", "Bedenk een thema") {
 					<p>Een thema, outfit of ludieke opdracht maakt de tocht extra leuk. Houd het praktisch: je moet er de hele tocht mee kunnen lopen.</p>
 				}
-				@components.InfoCard("icon-[material-symbols-light--edit-document-outline]", "Schrijf je in") {
-					<p>Houd de agenda, mededelingenmail en aankondigingen in de gaten voor de inschrijving. Daar staat ook hoe je team zich aanmeldt en wat er van je wordt verwacht.</p>
+				@components.InfoCard("icon-[material-symbols-light--edit-document-outline]", "Meld je team aan") {
+					<p>Houd de agenda, mededelingenmail en aankondigingen in de gaten voor de aanmelding. Daar staat ook hoe je team zich opgeeft en wat er van je wordt verwacht.</p>
 				}
 				@components.InfoCard("icon-[material-symbols-light--map-outline]", "Bekijk de route") {
 					<p>De route voert langs kroegen in Delft. Spreek met je team af hoe jullie van kroeg naar kroeg gaan en houd rekening met drukte in het centrum.</p>
@@ -513,7 +477,6 @@ templ MemberBromtolPage() {
 			@components.ArrowLink("Bekijk de agenda", "/agenda", true, templ.Attributes{})
 		}
 
-		@components.CTASection("Klaar voor de kroegentocht?", "Bekijk de agenda voor de eerstvolgende editie en lees alles over de tradities van Sint Jansbrug.", "Bekijk de agenda", "/agenda", "Lees over tradities", "/leden/tradities")
 	}
 }
 
@@ -536,6 +499,5 @@ templ AgendaPage() {
 			</p>
 		}
 
-		@components.CTASection("Mis niets", "De agenda op de homepagina laat de eerstvolgende activiteiten zien. Op deze pagina vind je het volledige overzicht.", "Terug naar home", "/", "Terug naar het ledenportaal", "/leden")
 	}
 }

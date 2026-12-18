@@ -1,5 +1,7 @@
 package components
 
+import "sjb_site/internal/middleware"
+
 // Shared building blocks for the informational content pages.
 
 templ Prose() {
@@ -71,10 +73,6 @@ templ StatCard(value string, label string) {
 	</div>
 }
 
-templ Pill(label string) {
-	<span class="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-xs font-semibold tracking-wide text-red-700 uppercase">{ label }</span>
-}
-
 templ Timeline(entries []TimelineEntry) {
 	<ol class="space-y-4">
 		for _, entry := range entries {
@@ -87,17 +85,6 @@ templ Timeline(entries []TimelineEntry) {
 			</li>
 		}
 	</ol>
-}
-
-templ Glossary(entries []GlossaryEntry) {
-	<dl class="grid gap-4 md:grid-cols-2">
-		for _, entry := range entries {
-			<div class="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
-				<dt class="text-lg font-semibold text-red-700">{ entry.Term }</dt>
-				<dd class="mt-1 text-sm/6 text-neutral-600">{ entry.Definition }</dd>
-			</div>
-		}
-	</dl>
 }
 
 templ FAQ(entries []FAQEntry) {
@@ -115,21 +102,23 @@ templ FAQ(entries []FAQEntry) {
 }
 
 templ CTASection(title string, text string, primaryLabel string, primaryHref string, secondaryLabel string, secondaryHref string) {
-	<section class="rounded-2xl bg-red-700 p-6 text-white shadow-lg md:p-8">
-		<div class="max-w-3xl space-y-2">
-			<h2 class="text-2xl font-semibold">{ title }</h2>
-			<p class="text-red-50">{ text }</p>
-		</div>
-		<div class="mt-5 flex flex-wrap gap-3">
-			<a href={ templ.URL(primaryHref) } class="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-red-700 shadow-sm transition-colors hover:bg-red-50">
-				{ primaryLabel }
-				@Icon("size-5 -rotate-45 icon-[line-md--arrow-right]")
-			</a>
-			if secondaryLabel != "" {
-				<a href={ templ.URL(secondaryHref) } class="inline-flex items-center gap-2 rounded-full border border-red-200/70 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-600">
-					{ secondaryLabel }
+	if middleware.GetUser(ctx) == nil {
+		<section class="rounded-2xl bg-red-700 p-6 text-white shadow-lg md:p-8">
+			<div class="max-w-3xl space-y-2">
+				<h2 class="text-2xl font-semibold">{ title }</h2>
+				<p class="text-red-50">{ text }</p>
+			</div>
+			<div class="mt-5 flex flex-wrap gap-3">
+				<a href={ templ.URL(primaryHref) } class="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-red-700 shadow-sm transition-colors hover:bg-red-50">
+					{ primaryLabel }
+					@Icon("size-5 -rotate-45 icon-[line-md--arrow-right]")
 				</a>
-			}
-		</div>
-	</section>
+				if secondaryLabel != "" {
+					<a href={ templ.URL(secondaryHref) } class="inline-flex items-center gap-2 rounded-full border border-red-200/70 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-600">
+						{ secondaryLabel }
+					</a>
+				}
+			</div>
+		</section>
+	}
 }

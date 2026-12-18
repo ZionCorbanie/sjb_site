@@ -10,8 +10,3 @@ type TimelineEntry struct {
 	Title string
 	Text  string
 }
-
-type GlossaryEntry struct {
-	Term       string
-	Definition string
-}

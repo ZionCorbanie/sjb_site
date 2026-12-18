@@ -49,10 +49,6 @@ templ MenuDay(menu *store.Menu) {
 
 templ Eettafel(page int) {
 	@ContentLayout("Eettafel", "Elke werkdag schuift Sint Jansbrug aan voor het avondeten. Onze open eettafel aan de Oude Delft is er al sinds 1972 voor leden én externe gasten.", "/static/img/eettafelbord.jpg") {
-		<div>
-			@components.Pill("Open sinds 1972")
-		</div>
-
 		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
 			@components.StatCard("17:45 – 19:30", "Maandag t/m vrijdag")
 			@components.StatCard("€ 5,60", "Hoofdgerecht externen")
