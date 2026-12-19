@@ -1,0 +1,79 @@
+package templates
+
+import (
+	"fmt"
+	"sjb_site/internal/store"
+	"sjb_site/internal/templates/components"
+)
+
+templ GroupEdit(group *store.Group) {
+	{{
+		image := group.Image
+		if image == "" {
+			image = "/static/img/placeholder-group.png"
+		}
+		startDate := ""
+		if !group.StartDate.IsZero() {
+			startDate = group.StartDate.Format("2006-01-02")
+		}
+		endDate := ""
+		if !group.EndDate.IsZero() {
+			endDate = group.EndDate.Format("2006-01-02")
+		}
+		previewJSON, _ := templ.JSONString(image)
+	}}
+	<div x-data={ "{ preview: " + previewJSON + " }" }>
+		<div class="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+			<div>
+				<h2 class="text-2xl text-secondary-600">Groep bewerken</h2>
+				<p class="mt-1 text-sm text-neutral-500">{ adminGroupTypeLabel(group.GroupType) } · { group.Name }</p>
+			</div>
+			<a href={ templ.URL(groupLink(group.ID)) } class="text-sm link">Terug naar groep</a>
+		</div>
+		<form
+			class="space-y-4"
+			enctype="multipart/form-data"
+			hx-patch={ fmt.Sprintf("/webalmanak/groep/%d/edit", group.ID) }
+			hx-trigger="submit"
+			hx-swap="outerHTML"
+			hx-target-error="#group-edit-error"
+			hx-ext="response-targets"
+		>
+			<div id="group-edit-error"></div>
+			<label for="group-edit-image" class="group block cursor-pointer">
+				<div class="aspect-[16/10] max-w-md overflow-hidden rounded-lg border border-stone-200 bg-stone-100">
+					<img
+						id="group-edit-image-preview"
+						src={ image }
+						:src="preview"
+						class="h-full w-full object-cover object-center transition-opacity group-hover:opacity-85"
+						alt={ fmt.Sprintf("Afbeelding van %s", group.Name) }
+					/>
+				</div>
+				<p class="mt-1 text-xs text-neutral-500">Klik om een afbeelding te kiezen.</p>
+			</label>
+			<input
+				id="group-edit-image"
+				type="file"
+				name="image"
+				accept="image/*"
+				class="hidden"
+				@change="if ($event.target.files.length) preview = URL.createObjectURL($event.target.files[0])"
+			/>
+			@components.InputField("Naam", "name", "group-edit-name", group.Name, "text", "Naam van de groep", templ.Attributes{"required": true, "autocomplete": "off", "maxlength": "255"})
+			<div class="grid gap-4 sm:grid-cols-2">
+				@components.InputField("Startdatum", "start_date", "group-edit-start-date", startDate, "date", "", templ.Attributes{"required": true})
+				@components.InputField("Einddatum", "end_date", "group-edit-end-date", endDate, "date", "", templ.Attributes{})
+			</div>
+			<p class="-mt-2 text-xs text-neutral-500">Laat de einddatum leeg zolang de groep actief is.</p>
+			<div class="grid gap-4 sm:grid-cols-2">
+				@components.InputField("E-mail", "email", "group-edit-email", group.Email, "email", "groep@sjb.nl", templ.Attributes{"maxlength": "255"})
+				@components.InputField("Website", "website", "group-edit-website", group.Website, "text", "https://...", templ.Attributes{"maxlength": "255"})
+			</div>
+			@components.TextareaField("Beschrijving", "description", "group-edit-description", group.Description, "Korte omschrijving van de groep", 4, templ.Attributes{"maxlength": "2048"})
+			<div class="pt-1">
+				@components.SubmitButton("Wijzigingen opslaan", templ.Attributes{})
+			</div>
+		</form>
+	</div>
+}

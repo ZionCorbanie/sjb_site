@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"fmt"
 	"net/http"
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/store"
@@ -13,16 +14,19 @@ import (
 )
 
 type PollHandler struct {
-	store *dbstore.PollStore
+	store         *dbstore.PollStore
+	activityStore store.ActivityStore
 }
 
 type PollHandlerParams struct {
-	PollStore *dbstore.PollStore
+	PollStore     *dbstore.PollStore
+	ActivityStore store.ActivityStore
 }
 
 func NewPollHandler(params PollHandlerParams) *PollHandler {
 	return &PollHandler{
-		store: params.PollStore,
+		store:         params.PollStore,
+		activityStore: params.ActivityStore,
 	}
 }
 
@@ -40,13 +44,18 @@ func pollOptionsFromForm(r *http.Request) []store.PollOption {
 }
 
 func (h *PollHandler) New(w http.ResponseWriter, r *http.Request) {
+	if handlers.IsHTMX(r) {
+		handlers.RenderTemplate(w, r, templates.AdminPollEditor(nil))
+		return
+	}
+
 	polls, err := h.store.GetPolls()
 	if err != nil {
 		http.Error(w, "Error getting polls", http.StatusInternalServerError)
 		return
 	}
 
-	handlers.RenderCardPage(w, r, "Poll maken", templates.Polls(polls))
+	handlers.RenderCardPage(w, r, "Sint Jansbrug - Polls beheren", templates.AdminPolls(polls))
 }
 
 func (h *PollHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -58,7 +67,7 @@ func (h *PollHandler) Create(w http.ResponseWriter, r *http.Request) {
 	title := strings.TrimSpace(r.Form.Get("title"))
 	options := pollOptionsFromForm(r)
 	if title == "" || len(options) == 0 {
-		http.Error(w, "Titel en minimaal één antwoord zijn verplicht", http.StatusBadRequest)
+		renderFormError(w, r, "poll-form-error", "Vul een vraag en minimaal één antwoord in.")
 		return
 	}
 
@@ -78,8 +87,9 @@ func (h *PollHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	handlers.RecordActivity(h.activityStore, r, "poll", "created", poll.ID, fmt.Sprintf("Poll “%s” aangemaakt", title))
 	handlers.SendPopup(w, "Poll aangemaakt")
-	handlers.RenderTemplate(w, r, templates.Polls(polls))
+	handlers.RenderTemplate(w, r, templates.AdminPolls(polls))
 }
 
 func (h *PollHandler) Edit(w http.ResponseWriter, r *http.Request) {
@@ -90,7 +100,7 @@ func (h *PollHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RenderTemplate(w, r, templates.PollForm(poll))
+	handlers.RenderTemplate(w, r, templates.AdminPollEditor(poll))
 }
 
 func (h *PollHandler) Put(w http.ResponseWriter, r *http.Request) {
@@ -108,7 +118,7 @@ func (h *PollHandler) Put(w http.ResponseWriter, r *http.Request) {
 	title := strings.TrimSpace(r.Form.Get("title"))
 	options := pollOptionsFromForm(r)
 	if title == "" || len(options) == 0 {
-		http.Error(w, "Titel en minimaal één antwoord zijn verplicht", http.StatusBadRequest)
+		renderFormError(w, r, "poll-form-error", "Vul een vraag en minimaal één antwoord in.")
 		return
 	}
 
@@ -133,12 +143,19 @@ func (h *PollHandler) Put(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	handlers.RecordActivity(h.activityStore, r, "poll", "updated", uint(pollID), fmt.Sprintf("Poll “%s” aangepast", title))
 	handlers.SendPopup(w, "Poll aangepast")
-	handlers.RenderTemplate(w, r, templates.Polls(polls))
+	handlers.RenderTemplate(w, r, templates.AdminPolls(polls))
 }
 
 func (h *PollHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	pollID := chi.URLParam(r, "pollId")
+
+	poll, err := h.store.GetPoll(pollID)
+	if err != nil {
+		http.Error(w, "Poll not found", http.StatusNotFound)
+		return
+	}
 
 	if err := h.store.DeletePoll(pollID); err != nil {
 		http.Error(w, "Error deleting poll", http.StatusInternalServerError)
@@ -151,12 +168,19 @@ func (h *PollHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	handlers.RecordActivity(h.activityStore, r, "poll", "deleted", poll.ID, fmt.Sprintf("Poll “%s” verwijderd", poll.Title))
 	handlers.SendPopup(w, "Poll verwijderd")
-	handlers.RenderTemplate(w, r, templates.Polls(polls))
+	handlers.RenderTemplate(w, r, templates.AdminPolls(polls))
 }
 
 func (h *PollHandler) Activate(w http.ResponseWriter, r *http.Request) {
 	pollID := chi.URLParam(r, "pollId")
+
+	poll, err := h.store.GetPoll(pollID)
+	if err != nil {
+		http.Error(w, "Poll not found", http.StatusNotFound)
+		return
+	}
 
 	if err := h.store.Activate(pollID); err != nil {
 		http.Error(w, "Error making poll active", http.StatusInternalServerError)
@@ -169,5 +193,7 @@ func (h *PollHandler) Activate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RenderTemplate(w, r, templates.Polls(polls))
+	handlers.RecordActivity(h.activityStore, r, "poll", "activated", poll.ID, fmt.Sprintf("Poll “%s” geactiveerd", poll.Title))
+	handlers.SendPopup(w, "Poll geactiveerd")
+	handlers.RenderTemplate(w, r, templates.AdminPollList(polls))
 }

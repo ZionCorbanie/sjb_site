@@ -65,9 +65,12 @@ func (s *UserStore) GetUserById(userId string) (*store.User, error) {
 }
 
 func (s *UserStore) SearchUsers(search string) (*[]store.User, error) {
-
+	pattern := fmt.Sprintf("%%%s%%", search)
 	var users []store.User
-	err := s.db.Where("username like ?", fmt.Sprintf("%%%s%%", search)).Find(&users).Error
+	err := s.db.
+		Where("username LIKE ? OR first_name LIKE ? OR last_name LIKE ? OR email LIKE ?", pattern, pattern, pattern, pattern).
+		Order("first_name ASC, last_name ASC, username ASC").
+		Find(&users).Error
 
 	if err != nil {
 		return nil, err

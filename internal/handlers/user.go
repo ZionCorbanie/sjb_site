@@ -17,17 +17,20 @@ import (
 type UserHandler struct {
 	userStore      store.UserStore
 	groupUserStore store.GroupUserStore
+	activityStore  store.ActivityStore
 }
 
 type UserHandlerParams struct {
 	UserStore      store.UserStore
 	GroupUserStore store.GroupUserStore
+	ActivityStore  store.ActivityStore
 }
 
 func NewUserHandler(params UserHandlerParams) *UserHandler {
 	return &UserHandler{
 		userStore:      params.UserStore,
 		groupUserStore: params.GroupUserStore,
+		activityStore:  params.ActivityStore,
 	}
 }
 
@@ -172,6 +175,14 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 	if err := h.userStore.PatchUser(userPatch); err != nil {
 		RenderStatusTemplate(w, r, http.StatusBadRequest, components.StatusMessage(err, ""))
 		return
+	}
+
+	if middleware.IsAdmin(r.Context()) {
+		name := strings.TrimSpace(oldUser.FirstName + " " + oldUser.LastName)
+		if name == "" {
+			name = oldUser.Username
+		}
+		RecordActivity(h.activityStore, r, "user", "updated", uint(userID), fmt.Sprintf("Lid “%s” aangepast", name))
 	}
 
 	SendPopup(w, "Profiel aangepast")

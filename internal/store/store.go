@@ -84,6 +84,42 @@ type Post struct {
 	Comments  []Comment `gorm:"foreignKey:PostID;constraint:OnDelete:CASCADE;" json:"comments"`
 }
 
+type PostFilter struct {
+	Search   string
+	DateMode string
+	Date     time.Time
+	Sort     string
+	Page     int
+	PerPage  int
+}
+
+type ActivityLog struct {
+	ID         uint      `gorm:"primaryKey" json:"id"`
+	CreatedAt  time.Time `gorm:"index" json:"created_at"`
+	ActorID    uint      `gorm:"index" json:"actor_id"`
+	ActorName  string    `gorm:"type:varchar(255);not null" json:"actor_name"`
+	EntityType string    `gorm:"type:varchar(32);index;not null" json:"entity_type"`
+	EntityID   uint      `json:"entity_id"`
+	Action     string    `gorm:"type:varchar(32);not null" json:"action"`
+	Summary    string    `gorm:"type:varchar(255);not null" json:"summary"`
+}
+
+type ActivityFilter struct {
+	Search     string
+	EntityType string
+	Page       int
+	PerPage    int
+}
+
+type AdminStats struct {
+	Users    int64
+	Groups   int64
+	Posts    int64
+	Comments int64
+	Polls    int64
+	Promos   int64
+}
+
 type Comment struct {
 	ID       uint      `gorm:"primaryKey" json:"id"`
 	Content  string    `json:"content" gorm:"type:varchar(255);not null"`
@@ -170,6 +206,12 @@ type GroupStore interface {
 	GetJaarclubs(jaarlaag int) (*[]Group, error)
 	GetCommissies() (*[]Group, error)
 	GetSimilarGroups(group *Group) (*[]Group, string, error)
+	GetAllGroups() (*[]Group, error)
+	GetParentGroups() (*[]ParentGroup, error)
+	GetParentGroup(childID uint) (*Group, error)
+	GetChildGroups(parentID uint) (*[]Group, error)
+	SaveGroup(group *Group, parentID uint) error
+	DeleteGroup(groupId string) error
 }
 
 type GroupUserStore interface {
@@ -178,6 +220,11 @@ type GroupUserStore interface {
 	GetGroupsByUser(userId string) (*[]Group, error)
 	GetGroupUserByUser(userId string) (*[]GroupUser, error)
 	GetGroupUserByGroup(groupId string) (*[]GroupUser, error)
+	GetGroupUser(groupID uint, userID uint) (*GroupUser, error)
+	CreateGroupUser(member *GroupUser) error
+	UpdateGroupUser(member *GroupUser) error
+	DeleteGroupUser(groupID uint, userID uint) error
+	IsGroupChair(groupID uint, userID uint) (bool, error)
 }
 
 type MenuStore interface {
@@ -190,13 +237,38 @@ type PostStore interface {
 	CreatePost(post *Post) error
 	GetPost(id string) (*Post, error)
 	GetPostsRange(start int, length int, admin bool, external bool) (*[]Post, error)
+	GetAdminPosts(filter PostFilter) (*[]Post, int64, error)
 	PatchPost(post Post) error
+	SetPostVisibility(postId string, published bool, external bool) error
 	DeletePost(postId string) error
+}
+
+type ActivityStore interface {
+	LogActivity(entry *ActivityLog) error
+	GetActivities(filter ActivityFilter) (*[]ActivityLog, int64, error)
+	GetRecentActivities(limit int) (*[]ActivityLog, error)
+}
+
+type StatsStore interface {
+	GetAdminStats() (AdminStats, error)
+}
+
+type RecentComment struct {
+	ID        uint      `json:"id"`
+	Content   string    `json:"content"`
+	Date      time.Time `json:"date"`
+	AuthorID  uint      `json:"author_id"`
+	FirstName string    `json:"first_name"`
+	LastName  string    `json:"last_name"`
+	Username  string    `json:"username"`
+	PostID    uint      `json:"post_id"`
+	PostTitle string    `json:"post_title"`
 }
 
 type CommentStore interface {
 	CreateComment(comment *Comment) error
 	GetCommentsByPost(postId string) (*[]Comment, error)
+	GetRecentComments(limit int) (*[]RecentComment, error)
 	GetComment(commentId string) (*Comment, error)
 	DeleteComment(commentId string) error
 }

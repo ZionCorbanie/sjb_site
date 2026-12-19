@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
@@ -13,16 +14,19 @@ import (
 )
 
 type CommentHandler struct {
-	commentStore store.CommentStore
+	commentStore  store.CommentStore
+	activityStore store.ActivityStore
 }
 
 type CommentHandlerParams struct {
-	CommentStore store.CommentStore
+	CommentStore  store.CommentStore
+	ActivityStore store.ActivityStore
 }
 
 func NewCommentHandler(params CommentHandlerParams) *CommentHandler {
 	return &CommentHandler{
-		commentStore: params.CommentStore,
+		commentStore:  params.CommentStore,
+		activityStore: params.ActivityStore,
 	}
 }
 
@@ -108,6 +112,14 @@ func (h *CommentHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	if err := h.commentStore.DeleteComment(commentID); err != nil {
 		http.Error(w, "Error deleting comment", http.StatusInternalServerError)
 		return
+	}
+
+	if middleware.IsAdmin(r.Context()) {
+		author := strings.TrimSpace(comment.Author.FirstName + " " + comment.Author.LastName)
+		if author == "" {
+			author = comment.Author.Username
+		}
+		RecordActivity(h.activityStore, r, "comment", "deleted", comment.ID, fmt.Sprintf("Reactie van “%s” verwijderd: “%s”", author, strings.TrimSpace(comment.Content)))
 	}
 
 	comments, err := h.commentStore.GetCommentsByPost(postID)

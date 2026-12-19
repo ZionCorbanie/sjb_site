@@ -1,11 +1,16 @@
 package handlers
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 	"sjb_site/internal/templates"
 	"sjb_site/internal/templates/components"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/go-chi/chi/v5"
@@ -14,18 +19,81 @@ import (
 type GroupHandler struct {
 	GroupStore     store.GroupStore
 	GroupUserStore store.GroupUserStore
+	ActivityStore  store.ActivityStore
 }
 
 type GroupHandlerParams struct {
 	GroupStore     store.GroupStore
 	GroupUserStore store.GroupUserStore
+	ActivityStore  store.ActivityStore
 }
 
 func NewGroupHandler(params GroupHandlerParams) *GroupHandler {
 	return &GroupHandler{
 		GroupStore:     params.GroupStore,
 		GroupUserStore: params.GroupUserStore,
+		ActivityStore:  params.ActivityStore,
 	}
+}
+
+type GroupDetails struct {
+	Name        string
+	Email       string
+	Website     string
+	Description string
+	StartDate   time.Time
+	EndDate     time.Time
+}
+
+func ParseGroupDetails(r *http.Request) (GroupDetails, error) {
+	name := strings.TrimSpace(r.FormValue("name"))
+	if name == "" {
+		return GroupDetails{}, errors.New("Vul een naam voor de groep in.")
+	}
+	if len([]rune(name)) > 255 {
+		return GroupDetails{}, errors.New("De naam mag maximaal 255 tekens bevatten.")
+	}
+
+	email := strings.TrimSpace(r.FormValue("email"))
+	if len([]rune(email)) > 255 {
+		return GroupDetails{}, errors.New("Het e-mailadres mag maximaal 255 tekens bevatten.")
+	}
+
+	website := strings.TrimSpace(r.FormValue("website"))
+	if len([]rune(website)) > 255 {
+		return GroupDetails{}, errors.New("De website mag maximaal 255 tekens bevatten.")
+	}
+
+	description := strings.TrimSpace(r.FormValue("description"))
+	if len([]rune(description)) > 2048 {
+		return GroupDetails{}, errors.New("De beschrijving mag maximaal 2048 tekens bevatten.")
+	}
+
+	startDate, err := time.ParseInLocation("2006-01-02", strings.TrimSpace(r.FormValue("start_date")), time.Local)
+	if err != nil {
+		return GroupDetails{}, errors.New("Kies een geldige startdatum.")
+	}
+
+	endDate := time.Time{}
+	if endRaw := strings.TrimSpace(r.FormValue("end_date")); endRaw != "" {
+		parsed, err := time.ParseInLocation("2006-01-02", endRaw, time.Local)
+		if err != nil {
+			return GroupDetails{}, errors.New("Kies een geldige einddatum.")
+		}
+		if parsed.Before(startDate) {
+			return GroupDetails{}, errors.New("De einddatum mag niet voor de startdatum liggen.")
+		}
+		endDate = parsed
+	}
+
+	return GroupDetails{
+		Name:        name,
+		Email:       email,
+		Website:     website,
+		Description: description,
+		StartDate:   startDate,
+		EndDate:     endDate,
+	}, nil
 }
 
 func (h *GroupHandler) Show(w http.ResponseWriter, r *http.Request) {
@@ -44,12 +112,10 @@ func (h *GroupHandler) Show(w http.ResponseWriter, r *http.Request) {
 
 	user := middleware.GetUser(r.Context())
 	isVoorzitter := false
-	if users != nil && user != nil {
-		for _, u := range *users {
-			if u.UserID == user.ID {
-				isVoorzitter = true
-				break
-			}
+	if user != nil {
+		chair, chairErr := h.GroupUserStore.IsGroupChair(group.ID, user.ID)
+		if chairErr == nil {
+			isVoorzitter = chair
 		}
 	}
 
@@ -79,4 +145,124 @@ func (h *GroupHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	RenderCardPage(w, r, "Sint Jansbrug", templates.Groups(groups))
+}
+
+func (h *GroupHandler) canEditGroup(r *http.Request, group *store.Group) (bool, error) {
+	if middleware.IsAdmin(r.Context()) {
+		return true, nil
+	}
+	user := middleware.GetUser(r.Context())
+	if user == nil {
+		return false, nil
+	}
+	return h.GroupUserStore.IsGroupChair(group.ID, user.ID)
+}
+
+func renderGroupEditError(w http.ResponseWriter, r *http.Request, message string) {
+	RenderStatusTemplate(w, r, http.StatusBadRequest, templates.AdminFormError("group-edit-error", message))
+}
+
+func (h *GroupHandler) Edit(w http.ResponseWriter, r *http.Request) {
+	groupID, err := strconv.ParseUint(chi.URLParam(r, "groupId"), 10, 64)
+	if err != nil {
+		http.Error(w, "Ongeldige groep", http.StatusBadRequest)
+		return
+	}
+
+	group, err := h.GroupStore.GetGroup(strconv.FormatUint(groupID, 10))
+	if err != nil {
+		RenderStatusCardPage(w, r, http.StatusNotFound, "Not Found", templates.NotFound())
+		return
+	}
+
+	allowed, err := h.canEditGroup(r, group)
+	if err != nil {
+		http.Error(w, "Error checking group permissions", http.StatusInternalServerError)
+		return
+	}
+	if !allowed {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
+	RenderCardPage(w, r, fmt.Sprintf("%s bewerken - Sint Jansbrug", group.Name), templates.GroupEdit(group))
+}
+
+func (h *GroupHandler) Update(w http.ResponseWriter, r *http.Request) {
+	groupID, err := strconv.ParseUint(chi.URLParam(r, "groupId"), 10, 64)
+	if err != nil {
+		http.Error(w, "Ongeldige groep", http.StatusBadRequest)
+		return
+	}
+
+	group, err := h.GroupStore.GetGroup(strconv.FormatUint(groupID, 10))
+	if err != nil {
+		RenderStatusCardPage(w, r, http.StatusNotFound, "Not Found", templates.NotFound())
+		return
+	}
+
+	allowed, err := h.canEditGroup(r, group)
+	if err != nil {
+		http.Error(w, "Error checking group permissions", http.StatusInternalServerError)
+		return
+	}
+	if !allowed {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
+	if err := r.ParseMultipartForm(10 << 20); err != nil {
+		renderGroupEditError(w, r, "Het formulier kon niet worden gelezen.")
+		return
+	}
+
+	details, err := ParseGroupDetails(r)
+	if err != nil {
+		renderGroupEditError(w, r, err.Error())
+		return
+	}
+
+	parent, err := h.GroupStore.GetParentGroup(group.ID)
+	if err != nil {
+		http.Error(w, "Error getting parent group", http.StatusInternalServerError)
+		return
+	}
+	parentID := uint(0)
+	if parent != nil {
+		parentID = parent.ID
+	}
+
+	image := group.Image
+	if image == "" {
+		image = "/static/img/placeholder-group.png"
+	}
+	newImage, uploaded, err := SaveUploadedImage(r, "image", "static/uploads/group", image)
+	if err != nil {
+		http.Error(w, "Unable to save image", http.StatusInternalServerError)
+		return
+	}
+	if uploaded {
+		image = newImage
+	}
+
+	updated := &store.Group{
+		ID:          group.ID,
+		Name:        details.Name,
+		Email:       details.Email,
+		Website:     details.Website,
+		GroupType:   group.GroupType,
+		StartDate:   details.StartDate,
+		EndDate:     details.EndDate,
+		Description: details.Description,
+		Image:       image,
+	}
+	if err := h.GroupStore.SaveGroup(updated, parentID); err != nil {
+		http.Error(w, "Error updating group", http.StatusInternalServerError)
+		return
+	}
+
+	RecordActivity(h.ActivityStore, r, "group", "updated", updated.ID, fmt.Sprintf("Groep “%s” aangepast", updated.Name))
+	SendPopup(w, "Groep aangepast")
+	w.Header().Set("HX-Redirect", fmt.Sprintf("/webalmanak/groep/%d", updated.ID))
+	w.WriteHeader(http.StatusOK)
 }

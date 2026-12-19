@@ -10,22 +10,34 @@ import (
 	"sjb_site/internal/templates"
 	"sjb_site/internal/templates/components"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 )
 
 type UserHandler struct {
-	userStore store.UserStore
+	userStore     store.UserStore
+	activityStore store.ActivityStore
 }
 
 type UserHandlerParams struct {
-	UserStore store.UserStore
+	UserStore     store.UserStore
+	ActivityStore store.ActivityStore
 }
 
 func NewUserHandler(params UserHandlerParams) *UserHandler {
 	return &UserHandler{
-		userStore: params.UserStore,
+		userStore:     params.UserStore,
+		activityStore: params.ActivityStore,
 	}
+}
+
+func userDisplayName(firstName, lastName, fallback string) string {
+	name := strings.TrimSpace(firstName + " " + lastName)
+	if name == "" {
+		return fallback
+	}
+	return name
 }
 
 func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -120,6 +132,8 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	name := userDisplayName(firstname, lastname, username)
+	handlers.RecordActivity(h.activityStore, r, "user", "updated", uint(userID), fmt.Sprintf("Lid “%s” aangepast", name))
 	handlers.SendPopup(w, fmt.Sprintf("Account van %s aangepast", firstname))
 	w.Header().Set("HX-Redirect", "/admin/leden/")
 	w.WriteHeader(http.StatusOK)
@@ -128,7 +142,8 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 func (h *UserHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID := chi.URLParam(r, "userId")
 
-	if oldUser, err := h.userStore.GetUserById(userID); err == nil {
+	oldUser, _ := h.userStore.GetUserById(userID)
+	if oldUser != nil {
 		handlers.RemoveUploadedImage(oldUser.Image, "static/uploads/user")
 	}
 
@@ -136,6 +151,16 @@ func (h *UserHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error deleting user", http.StatusInternalServerError)
 		return
 	}
+
+	var entityID uint
+	if parsedID, err := strconv.ParseUint(userID, 10, 64); err == nil {
+		entityID = uint(parsedID)
+	}
+	name := userID
+	if oldUser != nil {
+		name = userDisplayName(oldUser.FirstName, oldUser.LastName, oldUser.Username)
+	}
+	handlers.RecordActivity(h.activityStore, r, "user", "deleted", entityID, fmt.Sprintf("Lid “%s” verwijderd", name))
 
 	handlers.SendPopup(w, "Lid verwijderd")
 	w.Header().Set("HX-Redirect", "/admin/leden/")

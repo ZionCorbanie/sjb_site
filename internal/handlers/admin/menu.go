@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"fmt"
 	"net/http"
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/store"
@@ -11,16 +12,19 @@ import (
 )
 
 type MenuHandler struct {
-	store *dbstore.MenuStore
+	store         *dbstore.MenuStore
+	activityStore store.ActivityStore
 }
 
 type MenuHandlerParams struct {
-	MenuStore *dbstore.MenuStore
+	MenuStore     *dbstore.MenuStore
+	ActivityStore store.ActivityStore
 }
 
 func NewMenuHandler(params MenuHandlerParams) *MenuHandler {
 	return &MenuHandler{
-		store: params.MenuStore,
+		store:         params.MenuStore,
+		activityStore: params.ActivityStore,
 	}
 }
 
@@ -56,6 +60,7 @@ func (h *MenuHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	handlers.RecordActivity(h.activityStore, r, "menu", "created", menu.ID, fmt.Sprintf("Menu “%s” voor %s aangemaakt", menu.Name, date.Format("02-01-2006")))
 	handlers.SendPopup(w, "Menu toegevoegd")
 	handlers.RenderTemplate(w, r, components.StatusMessage(nil, "Gerecht toegevoegd"))
 }

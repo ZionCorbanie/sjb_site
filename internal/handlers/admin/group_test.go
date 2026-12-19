@@ -1,0 +1,735 @@
+package admin
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+
+	"sjb_site/internal/middleware"
+	"sjb_site/internal/store"
+
+	"github.com/go-chi/chi/v5"
+)
+
+type savedAdminGroup struct {
+	Group    store.Group
+	ParentID uint
+}
+
+type stubAdminGroupStore struct {
+	groups  []store.Group
+	parents []store.ParentGroup
+	saved   []savedAdminGroup
+	deleted []string
+	nextID  uint
+}
+
+func (s *stubAdminGroupStore) CreateGroup(group *store.Group) error {
+	return s.SaveGroup(group, 0)
+}
+
+func (s *stubAdminGroupStore) GetGroupsByType(groupType string) (*[]store.Group, error) {
+	var result []store.Group
+	for _, group := range s.groups {
+		if group.GroupType == groupType {
+			result = append(result, group)
+		}
+	}
+	return &result, nil
+}
+
+func (s *stubAdminGroupStore) GetGroup(groupId string) (*store.Group, error) {
+	for _, group := range s.groups {
+		if groupId == strconv.FormatUint(uint64(group.ID), 10) {
+			found := group
+			return &found, nil
+		}
+	}
+	return nil, errors.New("not found")
+}
+
+func (s *stubAdminGroupStore) GetJaarclubs(jaarlaag int) (*[]store.Group, error) {
+	return &[]store.Group{}, nil
+}
+
+func (s *stubAdminGroupStore) GetCommissies() (*[]store.Group, error) {
+	return &[]store.Group{}, nil
+}
+
+func (s *stubAdminGroupStore) GetSimilarGroups(group *store.Group) (*[]store.Group, string, error) {
+	return &[]store.Group{}, "", nil
+}
+
+func (s *stubAdminGroupStore) GetAllGroups() (*[]store.Group, error) {
+	result := append([]store.Group(nil), s.groups...)
+	return &result, nil
+}
+
+func (s *stubAdminGroupStore) GetParentGroups() (*[]store.ParentGroup, error) {
+	result := append([]store.ParentGroup(nil), s.parents...)
+	return &result, nil
+}
+
+func (s *stubAdminGroupStore) GetParentGroup(childID uint) (*store.Group, error) {
+	for _, link := range s.parents {
+		if link.ChildID != childID {
+			continue
+		}
+		for _, group := range s.groups {
+			if group.ID == link.ParentID {
+				parent := group
+				return &parent, nil
+			}
+		}
+	}
+	return nil, nil
+}
+
+func (s *stubAdminGroupStore) GetChildGroups(parentID uint) (*[]store.Group, error) {
+	result := []store.Group{}
+	for _, link := range s.parents {
+		if link.ParentID != parentID {
+			continue
+		}
+		for _, group := range s.groups {
+			if group.ID == link.ChildID {
+				result = append(result, group)
+			}
+		}
+	}
+	return &result, nil
+}
+
+func (s *stubAdminGroupStore) SaveGroup(group *store.Group, parentID uint) error {
+	if group.ID == 0 {
+		if s.nextID == 0 {
+			s.nextID = 40
+		}
+		s.nextID++
+		group.ID = s.nextID
+	}
+	found := false
+	for i := range s.groups {
+		if s.groups[i].ID == group.ID {
+			s.groups[i] = *group
+			found = true
+			break
+		}
+	}
+	if !found {
+		s.groups = append(s.groups, *group)
+	}
+	kept := []store.ParentGroup{}
+	for _, link := range s.parents {
+		if link.ChildID != group.ID {
+			kept = append(kept, link)
+		}
+	}
+	if parentID != 0 {
+		kept = append(kept, store.ParentGroup{ParentID: parentID, ChildID: group.ID})
+	}
+	s.parents = kept
+	s.saved = append(s.saved, savedAdminGroup{Group: *group, ParentID: parentID})
+	return nil
+}
+
+func (s *stubAdminGroupStore) DeleteGroup(groupId string) error {
+	s.deleted = append(s.deleted, groupId)
+	for i := range s.groups {
+		if groupId == strconv.FormatUint(uint64(s.groups[i].ID), 10) {
+			s.groups = append(s.groups[:i], s.groups[i+1:]...)
+			break
+		}
+	}
+	return nil
+}
+
+type stubAdminGroupUserStore struct {
+	members []store.GroupUser
+	created []store.GroupUser
+	updated []store.GroupUser
+	deleted []string
+}
+
+func (s *stubAdminGroupUserStore) AddUserToGroup(userId uint, groupId uint) error {
+	return s.CreateGroupUser(&store.GroupUser{GroupID: groupId, UserID: userId, Status: "lid"})
+}
+
+func (s *stubAdminGroupUserStore) GetUsersByGroup(groupId string) (*[]store.User, error) {
+	return &[]store.User{}, nil
+}
+
+func (s *stubAdminGroupUserStore) GetGroupsByUser(userId string) (*[]store.Group, error) {
+	return &[]store.Group{}, nil
+}
+
+func (s *stubAdminGroupUserStore) GetGroupUserByUser(userId string) (*[]store.GroupUser, error) {
+	return &[]store.GroupUser{}, nil
+}
+
+func (s *stubAdminGroupUserStore) GetGroupUserByGroup(groupId string) (*[]store.GroupUser, error) {
+	result := []store.GroupUser{}
+	for _, member := range s.members {
+		if groupId == strconv.FormatUint(uint64(member.GroupID), 10) {
+			result = append(result, member)
+		}
+	}
+	return &result, nil
+}
+
+func (s *stubAdminGroupUserStore) GetGroupUser(groupID uint, userID uint) (*store.GroupUser, error) {
+	for _, member := range s.members {
+		if member.GroupID == groupID && member.UserID == userID {
+			found := member
+			return &found, nil
+		}
+	}
+	return nil, errors.New("not found")
+}
+
+func (s *stubAdminGroupUserStore) CreateGroupUser(member *store.GroupUser) error {
+	copied := *member
+	s.members = append(s.members, copied)
+	s.created = append(s.created, copied)
+	return nil
+}
+
+func (s *stubAdminGroupUserStore) UpdateGroupUser(member *store.GroupUser) error {
+	for i := range s.members {
+		if s.members[i].GroupID == member.GroupID && s.members[i].UserID == member.UserID {
+			s.members[i].Status = member.Status
+			s.members[i].Title = member.Title
+			s.members[i].Function = member.Function
+			s.updated = append(s.updated, s.members[i])
+			return nil
+		}
+	}
+	return errors.New("not found")
+}
+
+func (s *stubAdminGroupUserStore) DeleteGroupUser(groupID uint, userID uint) error {
+	s.deleted = append(s.deleted, strconv.FormatUint(uint64(groupID), 10)+":"+strconv.FormatUint(uint64(userID), 10))
+	kept := []store.GroupUser{}
+	for _, member := range s.members {
+		if member.GroupID == groupID && member.UserID == userID {
+			continue
+		}
+		kept = append(kept, member)
+	}
+	s.members = kept
+	return nil
+}
+
+func (s *stubAdminGroupUserStore) IsGroupChair(groupID uint, userID uint) (bool, error) {
+	for _, member := range s.members {
+		if member.GroupID == groupID && member.UserID == userID && member.Function == "voorzitter" && member.Status == "lid" {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+type stubAdminUserStore struct {
+	users    []store.User
+	searches []string
+}
+
+func (s *stubAdminUserStore) CreateUser(email string, password string) error {
+	return nil
+}
+
+func (s *stubAdminUserStore) GetUser(username string) (*store.User, error) {
+	for _, user := range s.users {
+		if user.Username == username {
+			found := user
+			return &found, nil
+		}
+	}
+	return nil, errors.New("not found")
+}
+
+func (s *stubAdminUserStore) GetUserById(userId string) (*store.User, error) {
+	for _, user := range s.users {
+		if userId == strconv.FormatUint(uint64(user.ID), 10) {
+			found := user
+			return &found, nil
+		}
+	}
+	return nil, errors.New("not found")
+}
+
+func (s *stubAdminUserStore) SearchUsers(search string) (*[]store.User, error) {
+	s.searches = append(s.searches, search)
+	query := strings.ToLower(strings.TrimSpace(search))
+	result := []store.User{}
+	for _, user := range s.users {
+		haystack := strings.ToLower(strings.Join([]string{user.Username, user.FirstName, user.LastName, user.Email}, " "))
+		if strings.Contains(haystack, query) {
+			result = append(result, user)
+		}
+	}
+	return &result, nil
+}
+
+func (s *stubAdminUserStore) SearchDirectory(search string) (*[]store.DirectoryEntry, error) {
+	return &[]store.DirectoryEntry{}, nil
+}
+
+func (s *stubAdminUserStore) GetUsersByJaarlaag(index int) (*store.UserCohort, error) {
+	return &store.UserCohort{}, nil
+}
+
+func (s *stubAdminUserStore) PatchUser(user store.User) error {
+	return nil
+}
+
+func (s *stubAdminUserStore) DeleteUser(userId string) error {
+	return nil
+}
+
+func withAdminGroupUser(req *http.Request, user *store.User) *http.Request {
+	return req.WithContext(context.WithValue(req.Context(), middleware.UserKey, user))
+}
+
+func withChiParams(req *http.Request, params map[string]string) *http.Request {
+	rctx := chi.NewRouteContext()
+	for key, value := range params {
+		rctx.URLParams.Add(key, value)
+	}
+	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+}
+
+func newAdminGroupTestHandler(groupStore store.GroupStore, groupUserStore store.GroupUserStore, userStore store.UserStore, activityStore store.ActivityStore) *GroupHandler {
+	return NewGroupHandler(GroupHandlerParams{
+		GroupStore:     groupStore,
+		GroupUserStore: groupUserStore,
+		UserStore:      userStore,
+		ActivityStore:  activityStore,
+	})
+}
+
+func TestAdminGroupCreateUnderUmbrella(t *testing.T) {
+	groupStore := &stubAdminGroupStore{groups: []store.Group{
+		{ID: 1, Name: "Feestcommissie", GroupType: "overkoepelend"},
+	}}
+	groupUserStore := &stubAdminGroupUserStore{}
+	activityStore := &stubAdminActivityStore{}
+	handler := newAdminGroupTestHandler(groupStore, groupUserStore, &stubAdminUserStore{}, activityStore)
+
+	req := promoFormRequest(t, http.MethodPost, "/admin/groepen", map[string]string{
+		"name":        "Activiteitencommissie",
+		"group_type":  "commissie",
+		"parent_id":   "1",
+		"start_date":  "2026-09-01",
+		"end_date":    "",
+		"email":       "activiteiten@sjb.local",
+		"website":     "https://sjb.local/activiteiten",
+		"description": "Borrels en activiteiten organiseren.",
+	})
+	req = withAdminGroupUser(req, &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"})
+	rec := httptest.NewRecorder()
+	handler.Create(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(groupStore.saved) != 1 {
+		t.Fatalf("expected 1 saved group, got %d", len(groupStore.saved))
+	}
+	saved := groupStore.saved[0]
+	if saved.Group.ID == 0 || saved.Group.Name != "Activiteitencommissie" || saved.Group.GroupType != "commissie" {
+		t.Fatalf("unexpected saved group: %+v", saved)
+	}
+	if saved.ParentID != 1 {
+		t.Fatalf("expected parent 1, got %d", saved.ParentID)
+	}
+	if saved.Group.StartDate.Format("2006-01-02") != "2026-09-01" || !saved.Group.EndDate.IsZero() {
+		t.Fatalf("unexpected dates: start=%v end=%v", saved.Group.StartDate, saved.Group.EndDate)
+	}
+	if saved.Group.Email != "activiteiten@sjb.local" || saved.Group.Description != "Borrels en activiteiten organiseren." {
+		t.Fatalf("unexpected group details: %+v", saved.Group)
+	}
+	if saved.Group.Image != "/static/img/placeholder-group.png" {
+		t.Fatalf("unexpected default image: %q", saved.Group.Image)
+	}
+
+	body := rec.Body.String()
+	if !strings.Contains(body, `id="groups"`) || !strings.Contains(body, "Activiteitencommissie") {
+		t.Fatalf("expected saved group in admin groups response")
+	}
+	if !strings.Contains(body, "/admin/groepen/"+strconv.FormatUint(uint64(saved.Group.ID), 10)+"/leden/zoeken") {
+		t.Fatalf("expected member search endpoint for newly created group in response")
+	}
+	if trigger := rec.Header().Get("HX-Trigger"); !strings.Contains(trigger, "Groep aangemaakt") {
+		t.Fatalf("expected popup trigger, got %q", trigger)
+	}
+	if len(activityStore.entries) != 1 {
+		t.Fatalf("expected 1 activity entry, got %d", len(activityStore.entries))
+	}
+	entry := activityStore.entries[0]
+	if entry.EntityType != "group" || entry.Action != "created" || entry.EntityID != saved.Group.ID || !strings.Contains(entry.Summary, "Activiteitencommissie") {
+		t.Fatalf("unexpected activity entry: %+v", entry)
+	}
+}
+
+func TestAdminGroupCreateValidation(t *testing.T) {
+	cases := []struct {
+		name   string
+		fields map[string]string
+		want   string
+	}{
+		{
+			name:   "missing name",
+			fields: map[string]string{"name": "  ", "group_type": "commissie", "start_date": "2026-09-01"},
+			want:   "Vul een naam voor de groep in.",
+		},
+		{
+			name:   "invalid type",
+			fields: map[string]string{"name": "Testgroep", "group_type": "onbekend", "start_date": "2026-09-01"},
+			want:   "Kies een geldig groepstype.",
+		},
+		{
+			name:   "invalid start date",
+			fields: map[string]string{"name": "Testgroep", "group_type": "commissie", "start_date": "geen-datum"},
+			want:   "Kies een geldige startdatum.",
+		},
+		{
+			name:   "end before start",
+			fields: map[string]string{"name": "Testgroep", "group_type": "commissie", "start_date": "2026-09-10", "end_date": "2026-09-01"},
+			want:   "De einddatum mag niet voor de startdatum liggen.",
+		},
+		{
+			name:   "parent not umbrella",
+			fields: map[string]string{"name": "Testgroep", "group_type": "commissie", "parent_id": "2", "start_date": "2026-09-01"},
+			want:   "Kies een geldige overkoepelende groep.",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			groupStore := &stubAdminGroupStore{groups: []store.Group{
+				{ID: 1, Name: "Feestcommissie", GroupType: "overkoepelend"},
+				{ID: 2, Name: "Gewone groep", GroupType: "commissie"},
+			}}
+			activityStore := &stubAdminActivityStore{}
+			handler := newAdminGroupTestHandler(groupStore, &stubAdminGroupUserStore{}, &stubAdminUserStore{}, activityStore)
+
+			req := promoFormRequest(t, http.MethodPost, "/admin/groepen", tc.fields)
+			req = withAdminGroupUser(req, &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"})
+			rec := httptest.NewRecorder()
+			handler.Create(rec, req)
+
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+			}
+			body := rec.Body.String()
+			if !strings.Contains(body, tc.want) || !strings.Contains(body, `role="alert"`) || !strings.Contains(body, `id="group-form-error"`) {
+				t.Fatalf("expected validation message %q, got %q", tc.want, body)
+			}
+			if len(groupStore.saved) != 0 {
+				t.Fatalf("expected no group to be saved")
+			}
+			if len(activityStore.entries) != 0 {
+				t.Fatalf("expected no activity entry on validation error")
+			}
+		})
+	}
+}
+
+func TestAdminGroupUpdateReplacesHierarchyAndLogs(t *testing.T) {
+	groupStore := &stubAdminGroupStore{
+		groups: []store.Group{
+			{ID: 1, Name: "Feestcommissie", GroupType: "overkoepelend"},
+			{ID: 5, Name: "Oude naam", GroupType: "commissie", Email: "oud@sjb.local"},
+		},
+		parents: []store.ParentGroup{{ParentID: 1, ChildID: 5}},
+	}
+	activityStore := &stubAdminActivityStore{}
+	handler := newAdminGroupTestHandler(groupStore, &stubAdminGroupUserStore{}, &stubAdminUserStore{}, activityStore)
+
+	req := promoFormRequest(t, http.MethodPut, "/admin/groepen/5", map[string]string{
+		"name":        "Nieuwe naam",
+		"group_type":  "commissie",
+		"parent_id":   "0",
+		"start_date":  "2026-09-01",
+		"end_date":    "2027-09-01",
+		"email":       "nieuw@sjb.local",
+		"website":     "",
+		"description": "Bijgewerkt",
+	})
+	req = withChiParams(req, map[string]string{"groupId": "5"})
+	req = withAdminGroupUser(req, &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"})
+	rec := httptest.NewRecorder()
+	handler.Update(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(groupStore.saved) != 1 {
+		t.Fatalf("expected 1 saved group, got %d", len(groupStore.saved))
+	}
+	saved := groupStore.saved[0]
+	if saved.Group.ID != 5 || saved.Group.Name != "Nieuwe naam" || saved.ParentID != 0 {
+		t.Fatalf("unexpected saved group: %+v", saved)
+	}
+	if saved.Group.StartDate.Format("2006-01-02") != "2026-09-01" || saved.Group.EndDate.Format("2006-01-02") != "2027-09-01" {
+		t.Fatalf("unexpected dates: %+v", saved.Group)
+	}
+	if len(groupStore.parents) != 0 {
+		t.Fatalf("expected parent link to be cleared, got %+v", groupStore.parents)
+	}
+	if len(activityStore.entries) != 1 || activityStore.entries[0].Action != "updated" || !strings.Contains(activityStore.entries[0].Summary, "Nieuwe naam") {
+		t.Fatalf("unexpected activity entries: %+v", activityStore.entries)
+	}
+	if trigger := rec.Header().Get("HX-Trigger"); !strings.Contains(trigger, "Groep aangepast") {
+		t.Fatalf("expected popup trigger, got %q", trigger)
+	}
+}
+
+func TestAdminGroupMemberAddUpdateRoleAndDelete(t *testing.T) {
+	emma := store.User{ID: 7, FirstName: "Emma", LastName: "Smit", Username: "emma.smit", Email: "emma@sjb.local"}
+	daan := store.User{ID: 8, FirstName: "Daan", LastName: "Visser", Username: "daan.visser", Email: "daan@sjb.local"}
+	groupStore := &stubAdminGroupStore{groups: []store.Group{{ID: 5, Name: "Activiteitencommissie", GroupType: "commissie"}}}
+	groupUserStore := &stubAdminGroupUserStore{members: []store.GroupUser{{
+		GroupID: 5,
+		UserID:  7,
+		Status:  "lid",
+		Title:   "Lid",
+		User:    emma,
+	}}}
+	userStore := &stubAdminUserStore{users: []store.User{emma, daan}}
+	activityStore := &stubAdminActivityStore{}
+	handler := newAdminGroupTestHandler(groupStore, groupUserStore, userStore, activityStore)
+	actor := &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"}
+
+	// Update the existing member's role to chair.
+	form := url.Values{"status": {"lid"}, "function": {"voorzitter"}, "title": {"Voorzitter"}}
+	req := httptest.NewRequest(http.MethodPatch, "/admin/groepen/5/leden/7", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("HX-Request", "true")
+	req = withChiParams(req, map[string]string{"groupId": "5", "userId": "7"})
+	req = withAdminGroupUser(req, actor)
+	rec := httptest.NewRecorder()
+	handler.UpdateMember(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(groupUserStore.updated) != 1 {
+		t.Fatalf("expected 1 updated member, got %d", len(groupUserStore.updated))
+	}
+	updated := groupUserStore.updated[0]
+	if updated.Function != "voorzitter" || updated.Status != "lid" || updated.Title != "Voorzitter" {
+		t.Fatalf("unexpected updated member: %+v", updated)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `id="group-members"`) || !strings.Contains(body, `value="voorzitter"`) {
+		t.Fatalf("expected updated members partial, got %q", body)
+	}
+	if !strings.Contains(rec.Header().Get("HX-Trigger"), "Lid aangepast") {
+		t.Fatalf("expected member update popup")
+	}
+	if len(activityStore.entries) != 1 || activityStore.entries[0].Action != "member_updated" || !strings.Contains(activityStore.entries[0].Summary, "Emma Smit") {
+		t.Fatalf("unexpected member activity entries: %+v", activityStore.entries)
+	}
+	if chair, _ := groupUserStore.IsGroupChair(5, 7); !chair {
+		t.Fatalf("expected member to be chair after update")
+	}
+
+	// Invalid role is rejected.
+	badForm := url.Values{"status": {"lid"}, "function": {"koning"}, "title": {"Voorzitter"}}
+	badReq := httptest.NewRequest(http.MethodPatch, "/admin/groepen/5/leden/7", strings.NewReader(badForm.Encode()))
+	badReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	badReq = withChiParams(badReq, map[string]string{"groupId": "5", "userId": "7"})
+	badReq = withAdminGroupUser(badReq, actor)
+	badRec := httptest.NewRecorder()
+	handler.UpdateMember(badRec, badReq)
+	if badRec.Code != http.StatusBadRequest || !strings.Contains(badRec.Body.String(), "Kies een geldige rol.") {
+		t.Fatalf("expected invalid role error, got %d: %s", badRec.Code, badRec.Body.String())
+	}
+	if len(groupUserStore.updated) != 1 {
+		t.Fatalf("expected no additional update for invalid role")
+	}
+
+	// Add a new member.
+	addForm := url.Values{"user_id": {"8"}}
+	addReq := httptest.NewRequest(http.MethodPost, "/admin/groepen/5/leden", strings.NewReader(addForm.Encode()))
+	addReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	addReq = withChiParams(addReq, map[string]string{"groupId": "5"})
+	addReq = withAdminGroupUser(addReq, actor)
+	addRec := httptest.NewRecorder()
+	handler.AddMember(addRec, addReq)
+	if addRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 adding member, got %d: %s", addRec.Code, addRec.Body.String())
+	}
+	if len(groupUserStore.created) != 1 {
+		t.Fatalf("expected 1 created member, got %d", len(groupUserStore.created))
+	}
+	created := groupUserStore.created[0]
+	if created.GroupID != 5 || created.UserID != 8 || created.Status != "lid" || created.Title != "Lid" {
+		t.Fatalf("unexpected created member: %+v", created)
+	}
+	if !strings.Contains(addRec.Header().Get("HX-Trigger"), "Lid toegevoegd") {
+		t.Fatalf("expected add member popup")
+	}
+	if len(activityStore.entries) != 2 || activityStore.entries[1].Action != "member_added" || !strings.Contains(activityStore.entries[1].Summary, "Daan Visser") {
+		t.Fatalf("unexpected activity after adding member: %+v", activityStore.entries)
+	}
+	// Mimic GORM preloading the user when the membership is fetched later.
+	for i := range groupUserStore.members {
+		if groupUserStore.members[i].UserID == 8 {
+			groupUserStore.members[i].User = daan
+		}
+	}
+
+	// Adding the same member again is rejected.
+	dupReq := httptest.NewRequest(http.MethodPost, "/admin/groepen/5/leden", strings.NewReader(addForm.Encode()))
+	dupReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	dupReq = withChiParams(dupReq, map[string]string{"groupId": "5"})
+	dupReq = withAdminGroupUser(dupReq, actor)
+	dupRec := httptest.NewRecorder()
+	handler.AddMember(dupRec, dupReq)
+	if dupRec.Code != http.StatusBadRequest || !strings.Contains(dupRec.Body.String(), "Dit lid is al aan deze groep gekoppeld.") {
+		t.Fatalf("expected duplicate member error, got %d: %s", dupRec.Code, dupRec.Body.String())
+	}
+	if len(groupUserStore.created) != 1 {
+		t.Fatalf("expected duplicate add not to create another membership")
+	}
+
+	// Remove the new member.
+	delReq := httptest.NewRequest(http.MethodDelete, "/admin/groepen/5/leden/8", nil)
+	delReq = withChiParams(delReq, map[string]string{"groupId": "5", "userId": "8"})
+	delReq = withAdminGroupUser(delReq, actor)
+	delRec := httptest.NewRecorder()
+	handler.DeleteMember(delRec, delReq)
+	if delRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 removing member, got %d: %s", delRec.Code, delRec.Body.String())
+	}
+	if len(groupUserStore.deleted) != 1 || groupUserStore.deleted[0] != "5:8" {
+		t.Fatalf("unexpected deleted memberships: %+v", groupUserStore.deleted)
+	}
+	if strings.Contains(delRec.Body.String(), "Daan Visser") {
+		t.Fatalf("expected removed member not to appear in response")
+	}
+	if !strings.Contains(delRec.Header().Get("HX-Trigger"), "Lid verwijderd") {
+		t.Fatalf("expected remove member popup")
+	}
+	if len(activityStore.entries) != 3 || activityStore.entries[2].Action != "member_removed" || !strings.Contains(activityStore.entries[2].Summary, "Daan Visser") {
+		t.Fatalf("unexpected activity after removing member: %+v", activityStore.entries)
+	}
+}
+
+func TestAdminGroupSearchUsersExcludesExistingMembers(t *testing.T) {
+	emma := store.User{ID: 7, FirstName: "Emma", LastName: "Smit", Username: "emma.smit", Email: "emma@sjb.local"}
+	daan := store.User{ID: 8, FirstName: "Daan", LastName: "Visser", Username: "daan.visser", Email: "daan@sjb.local"}
+	groupStore := &stubAdminGroupStore{groups: []store.Group{{ID: 5, Name: "Activiteitencommissie", GroupType: "commissie"}}}
+	groupUserStore := &stubAdminGroupUserStore{members: []store.GroupUser{{GroupID: 5, UserID: 8}}}
+	userStore := &stubAdminUserStore{users: []store.User{emma, daan}}
+	handler := newAdminGroupTestHandler(groupStore, groupUserStore, userStore, &stubAdminActivityStore{})
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/groepen/5/leden/zoeken?q=daan", nil)
+	req = withChiParams(req, map[string]string{"groupId": "5"})
+	rec := httptest.NewRecorder()
+	handler.SearchUsers(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "Geen beschikbare leden gevonden.") || strings.Contains(body, "Daan Visser") {
+		t.Fatalf("expected existing member to be excluded, got %q", body)
+	}
+
+	emptyReq := httptest.NewRequest(http.MethodGet, "/admin/groepen/5/leden/zoeken?q=", nil)
+	emptyReq = withChiParams(emptyReq, map[string]string{"groupId": "5"})
+	emptyRec := httptest.NewRecorder()
+	handler.SearchUsers(emptyRec, emptyReq)
+	if !strings.Contains(emptyRec.Body.String(), "Typ om een lid te zoeken.") {
+		t.Fatalf("expected empty search hint, got %q", emptyRec.Body.String())
+	}
+
+	// Searching for a non-member returns the add action.
+	groupUserStore.members = nil
+	req = httptest.NewRequest(http.MethodGet, "/admin/groepen/5/leden/zoeken?q=daan", nil)
+	req = withChiParams(req, map[string]string{"groupId": "5"})
+	rec = httptest.NewRecorder()
+	handler.SearchUsers(rec, req)
+	body = rec.Body.String()
+	if !strings.Contains(body, "Daan Visser") || !strings.Contains(body, `hx-post="/admin/groepen/5/leden"`) {
+		t.Fatalf("expected matching non-member in results, got %q", body)
+	}
+}
+
+func TestAdminGroupDeleteAndFilteredList(t *testing.T) {
+	groupStore := &stubAdminGroupStore{groups: []store.Group{
+		{ID: 5, Name: "Activiteitencommissie", GroupType: "commissie", Image: "/static/img/placeholder-group.png"},
+		{ID: 6, Name: "Bestuur 2026", GroupType: "bestuur"},
+	}}
+	activityStore := &stubAdminActivityStore{}
+	handler := newAdminGroupTestHandler(groupStore, &stubAdminGroupUserStore{}, &stubAdminUserStore{}, activityStore)
+
+	// Partial list response for HTMX filtering.
+	req := httptest.NewRequest(http.MethodGet, "/admin/groepen?type=commissie", nil)
+	req.Header.Set("HX-Request", "true")
+	rec := httptest.NewRecorder()
+	handler.List(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if strings.Contains(body, "<!DOCTYPE html>") || !strings.Contains(body, "Commissies") || !strings.Contains(body, "Activiteitencommissie") || strings.Contains(body, "Bestuur 2026") {
+		t.Fatalf("unexpected filtered group list response: %q", body)
+	}
+
+	// Full page response includes the filters and editor.
+	fullReq := httptest.NewRequest(http.MethodGet, "/admin/groepen", nil)
+	fullRec := httptest.NewRecorder()
+	handler.List(fullRec, fullReq)
+	fullBody := fullRec.Body.String()
+	if !strings.Contains(fullBody, "Groepen beheren") || !strings.Contains(fullBody, `hx-get="/admin/groepen"`) || !strings.Contains(fullBody, "Nieuwe groep") {
+		t.Fatalf("expected full admin groups page")
+	}
+
+	// Delete the group.
+	deleteReq := httptest.NewRequest(http.MethodDelete, "/admin/groepen/5", nil)
+	deleteReq = withChiParams(deleteReq, map[string]string{"groupId": "5"})
+	deleteReq = withAdminGroupUser(deleteReq, &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"})
+	deleteRec := httptest.NewRecorder()
+	handler.Delete(deleteRec, deleteReq)
+	if deleteRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 deleting group, got %d: %s", deleteRec.Code, deleteRec.Body.String())
+	}
+	if len(groupStore.deleted) != 1 || groupStore.deleted[0] != "5" {
+		t.Fatalf("expected group 5 to be deleted, got %+v", groupStore.deleted)
+	}
+	if len(activityStore.entries) != 1 || activityStore.entries[0].Action != "deleted" || !strings.Contains(activityStore.entries[0].Summary, "Activiteitencommissie") {
+		t.Fatalf("unexpected delete activity: %+v", activityStore.entries)
+	}
+	if !strings.Contains(deleteRec.Header().Get("HX-Trigger"), "Groep verwijderd") {
+		t.Fatalf("expected delete popup")
+	}
+	if strings.Contains(deleteRec.Body.String(), "Activiteitencommissie") {
+		t.Fatalf("expected deleted group not to appear in response")
+	}
+}
+
+func TestAdminGroupValidateParentRejectsSelf(t *testing.T) {
+	groups := []store.Group{
+		{ID: 1, Name: "Feestcommissie", GroupType: "overkoepelend"},
+		{ID: 2, Name: "Activiteitencommissie", GroupType: "commissie"},
+	}
+	handler := &GroupHandler{}
+	if got, msg := handler.validateParent("commissie", 2, "2", &groups); got != 0 || msg == "" {
+		t.Fatalf("expected self-parent to be rejected, got %d %q", got, msg)
+	}
+	if got, msg := handler.validateParent("commissie", 2, "1", &groups); got != 1 || msg != "" {
+		t.Fatalf("expected valid umbrella parent, got %d %q", got, msg)
+	}
+	if got, msg := handler.validateParent("overkoepelend", 1, "1", &groups); got != 0 || msg != "" {
+		t.Fatalf("expected umbrella group to ignore parent, got %d %q", got, msg)
+	}
+}

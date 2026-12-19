@@ -16,16 +16,19 @@ import (
 )
 
 type PostHandler struct {
-	postStore store.PostStore
+	postStore     store.PostStore
+	activityStore store.ActivityStore
 }
 
 type PostHandlerParam struct {
-	PostStore store.PostStore
+	PostStore     store.PostStore
+	ActivityStore store.ActivityStore
 }
 
 func NewPostHandler(params PostHandlerParam) *PostHandler {
 	return &PostHandler{
-		postStore: params.PostStore,
+		postStore:     params.PostStore,
+		activityStore: params.ActivityStore,
 	}
 }
 
@@ -81,6 +84,7 @@ func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	handlers.RecordActivity(h.activityStore, r, "post", "created", post.ID, fmt.Sprintf("Post “%s” aangemaakt", post.Title))
 	handlers.SendPopup(w, "Post aangemaakt")
 	w.Header().Set("HX-Redirect", fmt.Sprintf("/post/%d", post.ID))
 	w.WriteHeader(http.StatusOK)
@@ -107,6 +111,7 @@ func (h *PostHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	handlers.RecordActivity(h.activityStore, r, "post", "deleted", post.ID, fmt.Sprintf("Post “%s” verwijderd", post.Title))
 	handlers.SendPopup(w, "Post verwijderd")
 	w.Header().Set("HX-Redirect", "/posts")
 	w.WriteHeader(http.StatusOK)
@@ -180,6 +185,7 @@ func (h *PostHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	handlers.RecordActivity(h.activityStore, r, "post", "updated", oldPost.ID, fmt.Sprintf("Post “%s” aangepast", title))
 	handlers.SendPopup(w, "Post aangepast")
 	w.Header().Set("HX-Redirect", fmt.Sprintf("/post/%d", postID))
 	w.WriteHeader(http.StatusOK)

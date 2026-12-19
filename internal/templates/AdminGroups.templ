@@ -1,0 +1,440 @@
+package templates
+
+import (
+	"fmt"
+	"sjb_site/internal/store"
+	"sjb_site/internal/templates/components"
+	"strings"
+)
+
+templ AdminGroups(list AdminGroupListView, editor AdminGroupEditorView) {
+	<div id="groups" class="space-y-6" hx-ext="response-targets">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			@adminPageHeader("Groepen beheren", "Beheer alle groepstypes, ledenrollen en overkoepelende verbanden.")
+			<a href="/admin" class="text-sm link">Terug naar beheer</a>
+		</div>
+
+		<div class="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+			<section class="min-w-0">
+				<div class="flex items-baseline justify-between gap-4 border-b border-stone-200 pb-2">
+					<h2 class="text-lg font-medium text-neutral-900">Groepen</h2>
+					<button
+						type="button"
+						class="cursor-pointer text-sm text-neutral-600 hover:text-red-700 hover:underline"
+						hx-get="/admin/groepen/nieuw"
+						hx-target="#group-editor"
+						hx-swap="innerHTML"
+						hx-on::after-request={ adminEditorScrollJS("group-editor") }
+					>Nieuwe groep</button>
+				</div>
+
+				@AdminGroupFilters(list)
+
+				<div id="group-list">
+					@AdminGroupList(list)
+				</div>
+			</section>
+
+			<section id="group-editor" class="min-w-0 scroll-mt-28 lg:border-l lg:border-stone-200 lg:pl-8">
+				@AdminGroupEditor(editor)
+			</section>
+		</div>
+	</div>
+}
+
+templ AdminGroupFilters(view AdminGroupListView) {
+	<form
+		id="group-filters"
+		action="/admin/groepen"
+		method="get"
+		class="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end"
+		hx-get="/admin/groepen"
+		hx-target="#group-list"
+		hx-swap="innerHTML"
+		hx-push-url="true"
+		hx-trigger="submit, change"
+	>
+		<div class="min-w-0 sm:min-w-44 sm:flex-1">
+			<label for="group-search" class="block text-sm/6 font-medium text-gray-900">Groep zoeken</label>
+			<input
+				id="group-search"
+				type="search"
+				name="q"
+				value={ view.Query }
+				placeholder="Zoek op groepsnaam"
+				autocomplete="off"
+				class={ adminFieldInputClass }
+				hx-get="/admin/groepen"
+				hx-trigger="input changed delay:300ms, search"
+				hx-target="#group-list"
+				hx-swap="innerHTML"
+				hx-push-url="true"
+				hx-include="#group-filters"
+			/>
+		</div>
+		<div>
+			<label for="group-type-filter" class="block text-sm/6 font-medium text-gray-900">Type</label>
+			<select id="group-type-filter" name="type" class={ adminFieldSelectClass + " sm:w-48" }>
+				<option value="">Alle types</option>
+				for _, option := range view.TypeOptions {
+					<option value={ option.Value } selected?={ view.Type == option.Value }>{ option.Label }</option>
+				}
+			</select>
+		</div>
+		<div class="flex items-center gap-3">
+			@components.SubmitButton("Filteren", templ.Attributes{})
+			if view.HasFilters() {
+				<a href="/admin/groepen" class="link text-sm">Wissen</a>
+			}
+		</div>
+	</form>
+}
+
+templ AdminGroupList(view AdminGroupListView) {
+	<div class="mt-2">
+		if view.Total == 1 {
+			<p class="mb-1 text-sm text-neutral-500">1 groep gevonden</p>
+		} else if view.Total > 1 {
+			<p class="mb-1 text-sm text-neutral-500">{ fmt.Sprintf("%d groepen gevonden", view.Total) }</p>
+		}
+		if view.Total == 0 {
+			if view.HasFilters() {
+				@adminEmptyState("Geen groepen gevonden voor deze filters.")
+			} else {
+				@adminEmptyState("Nog geen groepen aangemaakt.")
+			}
+		} else {
+			for _, section := range view.Sections {
+				if len(section.Groups) > 0 {
+					<section class="mt-4 first:mt-2">
+						<h3 class="text-sm font-medium text-neutral-900">{ section.Label }</h3>
+						<div class="divide-y divide-stone-100">
+							for _, item := range section.Groups {
+								@adminGroupListRow(item)
+							}
+						</div>
+					</section>
+				}
+			}
+		}
+	</div>
+}
+
+templ adminGroupListRow(item AdminGroupListItem) {
+	<div class="py-3">
+		<div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+			<div class="min-w-0">
+				<button
+					type="button"
+					class="cursor-pointer text-left font-medium text-neutral-900 hover:text-red-700 hover:underline"
+					hx-get={ fmt.Sprintf("/admin/groepen/%d", item.Group.ID) }
+					hx-target="#group-editor"
+					hx-swap="innerHTML"
+					hx-on::after-request={ adminEditorScrollJS("group-editor") }
+				>{ item.Group.Name }</button>
+				<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500">
+					<span>{ adminGroupTypeLabel(item.Group.GroupType) }</span>
+					if item.ParentName != "" {
+						<span>·</span>
+						<span>Onder { item.ParentName }</span>
+					}
+					<span>·</span>
+					if item.Group.EndDate.IsZero() {
+						<span>Vanaf { item.Group.StartDate.Format("02-01-2006") }</span>
+					} else {
+						<span>{ item.Group.StartDate.Format("02-01-2006") } t/m { item.Group.EndDate.Format("02-01-2006") }</span>
+					}
+				</div>
+			</div>
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm sm:shrink-0 sm:justify-end">
+				<button
+					type="button"
+					class="cursor-pointer text-neutral-600 hover:text-red-700 hover:underline"
+					hx-get={ fmt.Sprintf("/admin/groepen/%d", item.Group.ID) }
+					hx-target="#group-editor"
+					hx-swap="innerHTML"
+					hx-on::after-request={ adminEditorScrollJS("group-editor") }
+				>Bewerken</button>
+				<button
+					type="button"
+					class="cursor-pointer text-red-600 hover:text-red-700 hover:underline"
+					hx-delete={ fmt.Sprintf("/admin/groepen/%d", item.Group.ID) }
+					hx-target="#groups"
+					hx-swap="outerHTML"
+					hx-confirm={ fmt.Sprintf("Weet je zeker dat je de groep “%s” en alle ledenrollen wilt verwijderen?", item.Group.Name) }
+				>Verwijderen</button>
+			</div>
+		</div>
+	</div>
+}
+
+templ AdminGroupEditor(view AdminGroupEditorView) {
+	{{ isEdit := view.Group != nil }}
+	<div class="flex items-baseline justify-between gap-4 border-b border-stone-200 pb-2">
+		if isEdit {
+			<h2 class="text-lg font-medium text-neutral-900">Groep bewerken</h2>
+			<button
+				type="button"
+				class="cursor-pointer text-sm link"
+				hx-get="/admin/groepen/nieuw"
+				hx-target="#group-editor"
+				hx-swap="innerHTML"
+			>Nieuwe groep</button>
+		} else {
+			<h2 class="text-lg font-medium text-neutral-900">Nieuwe groep</h2>
+		}
+	</div>
+
+	@adminGroupForm(view)
+
+	if isEdit && view.Group != nil {
+		@AdminGroupMembers(view.Group, view.Members)
+	}
+}
+
+templ adminGroupForm(view AdminGroupEditorView) {
+	{{
+		isEdit := view.Group != nil
+		name := ""
+		email := ""
+		website := ""
+		description := ""
+		startDate := ""
+		endDate := ""
+		image := "/static/img/placeholder-group.png"
+		groupType := "commissie"
+		submitLabel := "Groep aanmaken"
+		formAttrs := templ.Attributes{
+			"hx-post": "/admin/groepen",
+		}
+		if isEdit {
+			name = view.Group.Name
+			email = view.Group.Email
+			website = view.Group.Website
+			description = view.Group.Description
+			if !view.Group.StartDate.IsZero() {
+				startDate = view.Group.StartDate.Format("2006-01-02")
+			}
+			if !view.Group.EndDate.IsZero() {
+				endDate = view.Group.EndDate.Format("2006-01-02")
+			}
+			if view.Group.Image != "" {
+				image = view.Group.Image
+			}
+			if view.Group.GroupType != "" {
+				groupType = view.Group.GroupType
+			}
+			submitLabel = "Groep opslaan"
+			formAttrs = templ.Attributes{
+				"hx-put": fmt.Sprintf("/admin/groepen/%d", view.Group.ID),
+			}
+		}
+		previewJSON, _ := templ.JSONString(image)
+		groupTypeJSON, _ := templ.JSONString(groupType)
+	}}
+	<div x-data={ "{ preview: " + previewJSON + ", groupType: " + groupTypeJSON + " }" }>
+		<form
+			id="group-form"
+			class="mt-4 space-y-4"
+			enctype="multipart/form-data"
+			hx-ext="response-targets"
+			hx-trigger="submit"
+			hx-target="#groups"
+			hx-swap="outerHTML"
+			hx-target-error="#group-form-error"
+			{ formAttrs... }
+		>
+			<div id="group-form-error"></div>
+			<label for="group-image" class="group block cursor-pointer">
+				<div class="aspect-[16/10] overflow-hidden rounded-lg border border-stone-200 bg-stone-100">
+					<img
+						id="groupImagePreview"
+						src={ image }
+						:src="preview"
+						class="h-full w-full object-cover object-center transition-opacity group-hover:opacity-85"
+						alt="Groepsafbeelding"
+					/>
+				</div>
+				<p class="mt-1 text-xs text-neutral-500">Klik om een afbeelding te kiezen.</p>
+			</label>
+			<input
+				id="group-image"
+				type="file"
+				name="image"
+				accept="image/*"
+				class="hidden"
+				@change="if ($event.target.files.length) preview = URL.createObjectURL($event.target.files[0])"
+			/>
+			@components.InputField("Naam", "name", "group-name", name, "text", "Naam van de groep", templ.Attributes{"required": true, "autocomplete": "off", "maxlength": "255"})
+			<div class="grid gap-4 sm:grid-cols-2">
+				<div>
+					<label for="group-type" class="block text-sm/6 font-medium text-gray-900">Type</label>
+					<select id="group-type" name="group_type" x-model="groupType" required class={ adminFieldSelectClass }>
+						for _, option := range AdminGroupTypeOptions() {
+							<option value={ option.Value } selected?={ option.Value == groupType }>{ option.Label }</option>
+						}
+					</select>
+				</div>
+				<div x-show="groupType !== 'overkoepelend'" x-cloak>
+					<label for="group-parent" class="block text-sm/6 font-medium text-gray-900">Onder overkoepelende groep</label>
+					<select id="group-parent" name="parent_id" class={ adminFieldSelectClass }>
+						<option value="0">Geen</option>
+						for _, option := range view.ParentOptions {
+							<option value={ fmt.Sprintf("%d", option.ID) } selected?={ option.ID == view.ParentID }>{ option.Name }</option>
+						}
+					</select>
+				</div>
+			</div>
+			<div class="grid gap-4 sm:grid-cols-2">
+				@components.InputField("Startdatum", "start_date", "group-start-date", startDate, "date", "", templ.Attributes{"required": true})
+				@components.InputField("Einddatum", "end_date", "group-end-date", endDate, "date", "", templ.Attributes{})
+			</div>
+			<p class="-mt-2 text-xs text-neutral-500">Laat de einddatum leeg zolang de groep actief is.</p>
+			<div class="grid gap-4 sm:grid-cols-2">
+				@components.InputField("E-mail", "email", "group-email", email, "email", "groep@sjb.nl", templ.Attributes{"maxlength": "255"})
+				@components.InputField("Website", "website", "group-website", website, "text", "https://...", templ.Attributes{"maxlength": "255"})
+			</div>
+			@components.TextareaField("Beschrijving", "description", "group-description", description, "Korte omschrijving van de groep", 4, templ.Attributes{"maxlength": "2048"})
+			<div class="pt-1">
+				@components.SubmitButton(submitLabel, templ.Attributes{})
+			</div>
+		</form>
+	</div>
+}
+
+templ AdminGroupMembers(group *store.Group, members []store.GroupUser) {
+	if group != nil {
+		<div id="group-members" class="mt-8 space-y-4 border-t border-stone-200 pt-6" hx-ext="response-targets">
+			<div class="flex items-baseline justify-between gap-4">
+				<h3 class="text-lg font-medium text-neutral-900">Leden en rollen</h3>
+				<span class="text-xs text-neutral-500">{ memberCountLabel(len(members)) }</span>
+			</div>
+			<div id="group-members-error"></div>
+			if len(members) == 0 {
+				@adminEmptyState("Nog geen leden in deze groep.")
+			} else {
+				<div class="divide-y divide-stone-100">
+					for _, member := range members {
+						@adminGroupMemberRow(group, member)
+					}
+				</div>
+			}
+			<div class="border-t border-stone-100 pt-4">
+				<label for="group-user-search" class="block text-sm/6 font-medium text-gray-900">Lid toevoegen</label>
+				<input
+					id="group-user-search"
+					type="search"
+					name="q"
+					placeholder="Zoek op naam, gebruikersnaam of e-mail"
+					autocomplete="off"
+					class={ adminFieldInputClass }
+					hx-get={ fmt.Sprintf("/admin/groepen/%d/leden/zoeken", group.ID) }
+					hx-trigger="input changed delay:250ms, search"
+					hx-target="#group-user-results"
+					hx-swap="innerHTML"
+				/>
+				<div id="group-user-results" class="mt-2"></div>
+			</div>
+		</div>
+	}
+}
+
+templ adminGroupMemberRow(group *store.Group, member store.GroupUser) {
+	{{
+		name := userFullName(member.User.FirstName, member.User.LastName)
+		if name == "" {
+			name = member.User.Username
+		}
+		if name == "" {
+			name = fmt.Sprintf("Lid #%d", member.UserID)
+		}
+		status := member.Status
+		if status == "" {
+			status = "lid"
+		}
+	}}
+	<div class="py-4">
+		<div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+			<div class="min-w-0">
+				<a href={ templ.URL(fmt.Sprintf("/admin/leden/%d", member.UserID)) } class="font-medium text-neutral-900 hover:text-red-700 hover:underline">{ name }</a>
+				if member.User.Username != "" {
+					<div class="text-xs text-neutral-500">Gebruikersnaam: { member.User.Username }</div>
+				}
+			</div>
+			<button
+				type="button"
+				class="cursor-pointer text-sm text-red-600 hover:text-red-700 hover:underline sm:shrink-0"
+				hx-delete={ fmt.Sprintf("/admin/groepen/%d/leden/%d", group.ID, member.UserID) }
+				hx-target="#group-members"
+				hx-swap="outerHTML"
+				hx-confirm={ fmt.Sprintf("Weet je zeker dat je %s uit %s wilt verwijderen?", name, group.Name) }
+			>Verwijderen</button>
+		</div>
+		<form
+			class="mt-3 grid gap-2 sm:grid-cols-2"
+			hx-patch={ fmt.Sprintf("/admin/groepen/%d/leden/%d", group.ID, member.UserID) }
+			hx-trigger="submit"
+			hx-target="#group-members"
+			hx-swap="outerHTML"
+			hx-target-error="#group-members-error"
+		>
+			<label class="block">
+				<span class="text-xs text-neutral-500">Status</span>
+				<select name="status" class={ adminFieldSelectClass }>
+					for _, option := range AdminGroupStatusOptions() {
+						<option value={ option.Value } selected?={ option.Value == status }>{ option.Label }</option>
+					}
+				</select>
+			</label>
+			<label class="block">
+				<span class="text-xs text-neutral-500">Rol</span>
+				<select name="function" class={ adminFieldSelectClass }>
+					for _, option := range AdminGroupFunctionOptions() {
+						<option value={ option.Value } selected?={ option.Value == member.Function }>{ option.Label }</option>
+					}
+				</select>
+			</label>
+			<label class="block sm:col-span-2">
+				<span class="text-xs text-neutral-500">Titel</span>
+				<input name="title" type="text" value={ member.Title } maxlength="255" autocomplete="off" placeholder="Bijv. Commissaris" class={ adminFieldInputClass }/>
+			</label>
+			<div class="flex justify-end sm:col-span-2">
+				<button type="submit" class="cursor-pointer text-sm text-neutral-600 hover:text-red-700 hover:underline">Opslaan</button>
+			</div>
+		</form>
+	</div>
+}
+
+templ AdminGroupUserResults(users []store.User, groupID uint, query string) {
+	if strings.TrimSpace(query) == "" {
+		<p class="px-1 py-2 text-sm text-neutral-500">Typ om een lid te zoeken.</p>
+	} else if len(users) == 0 {
+		<p class="px-1 py-2 text-sm text-neutral-500">Geen beschikbare leden gevonden.</p>
+	} else {
+		<div class="divide-y divide-stone-100 border-y border-stone-100">
+			for _, user := range users {
+				{{
+					name := userFullName(user.FirstName, user.LastName)
+					if name == "" {
+						name = user.Username
+					}
+				}}
+				<div class="flex items-center justify-between gap-3 py-2">
+					<div class="min-w-0">
+						<div class="text-sm text-neutral-900">{ name }</div>
+						<div class="truncate text-xs text-neutral-500">{ user.Username } · { user.Email }</div>
+					</div>
+					<button
+						type="button"
+						class="shrink-0 cursor-pointer text-sm text-neutral-600 hover:text-red-700 hover:underline"
+						hx-post={ fmt.Sprintf("/admin/groepen/%d/leden", groupID) }
+						hx-vals={ fmt.Sprintf(`{"user_id":%d}`, user.ID) }
+						hx-target="#group-members"
+						hx-swap="outerHTML"
+						hx-target-error="#group-members-error"
+					>Toevoegen</button>
+				</div>
+			}
+		</div>
+	}
+}

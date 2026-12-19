@@ -38,8 +38,12 @@ function hasExplicitErrorTarget(elt, status) {
         )
     }
 
-    var selector = attrs.map(function(attr) { return "[" + attr + "]" }).join(",")
-    return Boolean(elt.closest(selector))
+    for (var node = elt; node && node.hasAttribute; node = node.parentElement) {
+        for (var i = 0; i < attrs.length; i++) {
+            if (node.hasAttribute(attrs[i])) return true
+        }
+    }
+    return false
 }
 
 function plainResponseText(xhr) {

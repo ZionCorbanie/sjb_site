@@ -1,15 +1,190 @@
 package templates
 
-templ Admin() {
-	<div id="content">
-		Admin pagina
-	</div>
+import (
+	"fmt"
+	"sjb_site/internal/store"
+	"time"
+)
 
-	<div class="flex flex-col text-neutral-600">
-		<a href="/admin/menu" class="hover:underline">Menu maken</a>
-		<a href="/admin/post" class="hover:underline">Post maken</a>
-		<a href="/admin/poll" class="hover:underline">Polls beheren</a>
-		<a href="/admin/promo" class="hover:underline">Prikbord beheren</a>
-		<a href="/admin/leden" class="hover:underline">Gebruikers beheren</a>
+templ Admin(posts *[]store.Post, comments *[]store.RecentComment, activities *[]store.ActivityLog, stats store.AdminStats) {
+	<div id="content" class="space-y-8">
+		@adminPageHeader("Beheer", "Kies een onderdeel om te beheren of bekijk recente wijzigingen.")
+
+		<div class="grid grid-cols-2 gap-x-8 gap-y-4 border-y border-stone-200 py-4 sm:grid-cols-3 lg:grid-cols-6">
+			@adminStat(stats.Users, "leden")
+			@adminStat(stats.Groups, "groepen")
+			@adminStat(stats.Posts, "posts")
+			@adminStat(stats.Comments, "reacties")
+			@adminStat(stats.Polls, "polls")
+			@adminStat(stats.Promos, "promo's")
+		</div>
+
+		<div class="grid gap-x-10 gap-y-8 md:grid-cols-2">
+			<section>
+				@adminSectionTitle("Leden en groepen")
+				<div class="divide-y divide-stone-100">
+					@adminLink("/admin/leden", "Leden beheren", "Zoek leden, pas gegevens aan of verwijder accounts.")
+					@adminLink("/admin/groepen", "Groepen beheren", "Groepstypen, ledenrollen en overkoepelende verbanden beheren.")
+				</div>
+			</section>
+
+			<section>
+				@adminSectionTitle("Content")
+				<div class="divide-y divide-stone-100">
+					@adminLink("/admin/post", "Post maken", "Nieuw bericht schrijven voor de site.")
+					@adminLink("/admin/posts", "Posts beheren", "Posts zoeken, openen in de editor en direct verbergen, intern of publiek maken.")
+					@adminLink("/admin/poll", "Polls beheren", "Polls aanmaken, activeren en verwijderen.")
+					@adminLink("/admin/promo", "Prikbord beheren", "Promoties en aankondigingen op het prikbord.")
+				</div>
+			</section>
+
+			<section>
+				@adminSectionTitle("Eettafel en agenda")
+				<div class="divide-y divide-stone-100">
+					@adminLink("/admin/menu", "Menu maken", "Gerecht toevoegen aan de eettafel.")
+					@adminPlannedLink("Agenda beheren", "Evenementen toevoegen en aanpassen.")
+				</div>
+			</section>
+
+			<section>
+				@adminSectionTitle("Systeem")
+				<div class="divide-y divide-stone-100">
+					@adminLink("/admin/log", "Activiteitenlog", "Bekijk en doorzoek wijzigingen in het beheer.")
+				</div>
+			</section>
+		</div>
+
+		<div class="grid gap-x-10 gap-y-8 lg:grid-cols-2">
+			<section>
+				<div class="flex items-baseline justify-between gap-4 border-b border-stone-200 pb-2">
+					<h2 class="text-lg font-medium text-neutral-900">Recente posts</h2>
+					<a href="/admin/posts" class="text-sm link">Posts beheren</a>
+				</div>
+				if posts == nil || len(*posts) == 0 {
+					<p class="py-3 text-sm text-neutral-500">Geen posts gevonden.</p>
+				} else {
+					<div class="divide-y divide-stone-100">
+						for _, post := range *posts {
+							@adminRecentPost(post)
+						}
+					</div>
+				}
+			</section>
+
+			<section>
+				@adminSectionTitle("Recente reacties")
+				if comments == nil || len(*comments) == 0 {
+					<p class="py-3 text-sm text-neutral-500">Geen reacties gevonden.</p>
+				} else {
+					<div class="divide-y divide-stone-100">
+						for _, comment := range *comments {
+							@adminRecentComment(comment)
+						}
+					</div>
+				}
+			</section>
+		</div>
+
+		<section>
+			<div class="flex items-baseline justify-between gap-4 border-b border-stone-200 pb-2">
+				<h2 class="text-lg font-medium text-neutral-900">Recente activiteit</h2>
+				<a href="/admin/log" class="text-sm link">Volledig log</a>
+			</div>
+			@AdminActivityEntries(activities, "Nog geen activiteiten vastgelegd.")
+		</section>
 	</div>
+}
+
+templ adminStat(value int64, label string) {
+	<div class="flex items-baseline gap-2">
+		<span class="text-2xl font-semibold tabular-nums text-neutral-900">{ fmt.Sprintf("%d", value) }</span>
+		<span class="text-sm text-neutral-500">{ label }</span>
+	</div>
+}
+
+templ adminLink(href string, title string, description string) {
+	<a class="group block py-3" href={ templ.URL(href) }>
+		<div class="font-medium text-neutral-900 group-hover:text-red-700 group-hover:underline">{ title }</div>
+		<p class="mt-0.5 text-sm text-neutral-500">{ description }</p>
+	</a>
+}
+
+templ adminPlannedLink(title string, description string) {
+	<div class="flex items-start justify-between gap-4 py-3">
+		<div>
+			<div class="font-medium text-neutral-500">{ title }</div>
+			<p class="mt-0.5 text-sm text-neutral-400">{ description }</p>
+		</div>
+		<span class="mt-0.5 shrink-0 text-xs text-neutral-400">binnenkort</span>
+	</div>
+}
+
+templ adminRecentPost(post store.Post) {
+	<div class="py-3">
+		<div class="flex items-baseline justify-between gap-4">
+			<a class="min-w-0 font-medium text-neutral-900 hover:text-red-700 hover:underline" href={ templ.URL(fmt.Sprintf("/admin/post/%d", post.ID)) }>{ post.Title }</a>
+			<span class="shrink-0 text-xs text-neutral-500">{ post.Date.Format("02-01-2006") }</span>
+		</div>
+		<div class="mt-0.5 text-xs text-neutral-500">
+			if post.Author.ID != 0 {
+				<span>{ userFullName(post.Author.FirstName, post.Author.LastName) } · </span>
+			}
+			if !post.Published {
+				<span>Concept</span>
+			} else if post.External {
+				<span>Publiek</span>
+			} else {
+				<span>Alleen leden</span>
+			}
+		</div>
+	</div>
+}
+
+templ adminRecentComment(comment store.RecentComment) {
+	<div class="py-3">
+		<div class="flex items-baseline justify-between gap-4">
+			<a class="min-w-0 font-medium text-neutral-900 hover:text-red-700 hover:underline" href={ templ.URL(postLink(comment.PostID)) }>{ comment.PostTitle }</a>
+			<span class="shrink-0 text-xs text-neutral-500">{ comment.Date.Format("02-01-2006") }</span>
+		</div>
+		<p class="mt-1 text-sm text-neutral-700">{ truncateText(comment.Content, 120) }</p>
+		<p class="mt-0.5 text-xs text-neutral-500">{ userFullName(comment.FirstName, comment.LastName) }</p>
+	</div>
+}
+
+templ AdminActivityEntries(activities *[]store.ActivityLog, emptyText string) {
+	if activities == nil || len(*activities) == 0 {
+		<p class="py-3 text-sm text-neutral-500">{ emptyText }</p>
+	} else {
+		<div class="divide-y divide-stone-100">
+			for _, entry := range *activities {
+				@adminActivityEntry(entry)
+			}
+		</div>
+	}
+}
+
+templ adminActivityEntry(entry store.ActivityLog) {
+	<div class="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+		<div class="min-w-0">
+			<p class="text-sm text-neutral-900">{ entry.Summary }</p>
+			<p class="mt-0.5 text-xs text-neutral-500">{ entry.ActorName }</p>
+		</div>
+		<time class="shrink-0 text-xs text-neutral-500" datetime={ entry.CreatedAt.Format(time.RFC3339) }>{ entry.CreatedAt.Format("02-01-2006 15:04") }</time>
+	</div>
+}
+
+templ AdminPagination(page int, totalPages int, prevURL string, nextURL string, target string) {
+	if totalPages > 1 {
+		<div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-3 text-sm text-neutral-500">
+			<span>Pagina { fmt.Sprintf("%d van %d", page, totalPages) }</span>
+			<div class="flex items-center gap-4">
+				if page > 1 {
+					<a href={ templ.URL(prevURL) } hx-get={ prevURL } hx-target={ target } hx-swap="innerHTML" hx-push-url="true" class="link">Vorige</a>
+				}
+				if page < totalPages {
+					<a href={ templ.URL(nextURL) } hx-get={ nextURL } hx-target={ target } hx-swap="innerHTML" hx-push-url="true" class="link">Volgende</a>
+				}
+			</div>
+		</div>
+	}
 }

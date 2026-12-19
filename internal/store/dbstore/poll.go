@@ -33,12 +33,29 @@ func (s *PollStore) GetPoll(pollId string) (*store.Poll, error) {
 
 func (s *PollStore) GetPolls() (*[]store.Poll, error) {
 	var polls []store.Poll
-	err := s.db.Order("id DESC").Find(&polls).Error
+	err := s.db.Preload("Options").Order("active DESC, id DESC").Find(&polls).Error
 	return &polls, err
 }
 
 func (s *PollStore) DeletePoll(pollId string) error {
-	return s.db.Delete(&store.Poll{}, pollId).Error
+	tx := s.db.Begin()
+
+	if err := tx.Where("poll_id = ?", pollId).Delete(&store.PollVote{}).Error; err != nil {
+		tx.Rollback()
+		return err
+	}
+
+	if err := tx.Where("poll_id = ?", pollId).Delete(&store.PollOption{}).Error; err != nil {
+		tx.Rollback()
+		return err
+	}
+
+	if err := tx.Delete(&store.Poll{}, pollId).Error; err != nil {
+		tx.Rollback()
+		return err
+	}
+
+	return tx.Commit().Error
 }
 
 func (s *PollStore) Activate(pollId string) error {

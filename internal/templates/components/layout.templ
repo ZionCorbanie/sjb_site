@@ -16,14 +16,3 @@ templ Sidebar(main templ.Component, sidebar templ.Component) {
 		</div>
 	</div>
 }
-
-templ AdminSplitLayout(rootID string, mainID string, listID string, main templ.Component, list templ.Component) {
-	<div id={ rootID } class="flex h-full w-full flex-col lg:flex-row">
-		<div id={ mainID } class="w-full border-black pb-4 max-md:border-b-1 lg:w-3/5">
-			@main
-		</div>
-		<div id={ listID } class="w-full lg:w-2/5">
-			@list
-		</div>
-	</div>
-}

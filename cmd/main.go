@@ -111,6 +111,18 @@ func main() {
 		},
 	)
 
+	activityStore := dbstore.NewActivityStore(
+		dbstore.ActivityStoreParams{
+			DB: db,
+		},
+	)
+
+	statsStore := dbstore.NewStatsStore(
+		dbstore.StatsStoreParams{
+			DB: db,
+		},
+	)
+
 	fileServer := http.FileServer(http.Dir("./static"))
 	r.Handle("/static/*", http.StripPrefix("/static/", fileServer))
 
@@ -182,7 +194,8 @@ func main() {
 
 			r.Route("/comments/{postId}", func(r chi.Router) {
 				handler := handlers.NewCommentHandler(handlers.CommentHandlerParams{
-					CommentStore: commentStore,
+					CommentStore:  commentStore,
+					ActivityStore: activityStore,
 				})
 				r.Get("/", handler.List)
 				r.Post("/", handler.Create)
@@ -234,6 +247,7 @@ func main() {
 					handler := handlers.NewUserHandler(handlers.UserHandlerParams{
 						UserStore:      userStore,
 						GroupUserStore: groupUserStore,
+						ActivityStore:  activityStore,
 					})
 					r.Get("/", handler.List)
 					r.Post("/", handler.Search)
@@ -247,6 +261,7 @@ func main() {
 				handler := handlers.NewGroupHandler(handlers.GroupHandlerParams{
 					GroupStore:     groupStore,
 					GroupUserStore: groupUserStore,
+					ActivityStore:  activityStore,
 				})
 				r.Route("/jaarclubs", func(r chi.Router) {
 					r.Get("/", handlers.NewJaarclubsHandler(handlers.GetJaarclubsHandlerParams{
@@ -265,15 +280,31 @@ func main() {
 					r.Get("/", handler.List)
 				})
 				r.Get("/groep/{groupId}", handler.Show)
+				r.Get("/groep/{groupId}/edit", handler.Edit)
+				r.Patch("/groep/{groupId}/edit", handler.Update)
 			})
 		})
 
 		r.Route("/admin", func(r chi.Router) {
 			r.Use(authMiddleware.IsAdmin)
-			r.Get("/", admin.NewAdminHandler().ServeHTTP)
+			r.Get("/", admin.NewAdminHandler(admin.AdminHandlerParams{
+				PostStore:     postStore,
+				CommentStore:  commentStore,
+				ActivityStore: activityStore,
+				StatsStore:    statsStore,
+			}).ServeHTTP)
+
+			r.Route("/log", func(r chi.Router) {
+				handler := admin.NewActivityHandler(admin.ActivityHandlerParams{
+					ActivityStore: activityStore,
+				})
+				r.Get("/", handler.List)
+			})
+
 			r.Route("/menu", func(r chi.Router) {
 				handler := admin.NewMenuHandler(admin.MenuHandlerParams{
-					MenuStore: menuStore,
+					MenuStore:     menuStore,
+					ActivityStore: activityStore,
 				})
 				r.Get("/", handler.New)
 				r.Post("/", handler.Create)
@@ -281,7 +312,8 @@ func main() {
 
 			r.Route("/post", func(r chi.Router) {
 				handler := admin.NewPostHandler(admin.PostHandlerParam{
-					PostStore: postStore,
+					PostStore:     postStore,
+					ActivityStore: activityStore,
 				})
 				r.Get("/", handler.New)
 				r.Post("/", handler.Create)
@@ -289,10 +321,22 @@ func main() {
 				r.Patch("/{postId}", handler.Patch)
 				r.Delete("/{postId}", handler.Delete)
 			})
+
+			r.Route("/posts", func(r chi.Router) {
+				handler := admin.NewPostHandler(admin.PostHandlerParam{
+					PostStore:     postStore,
+					ActivityStore: activityStore,
+				})
+				r.Get("/", handler.List)
+				r.Patch("/{postId}/status", handler.UpdateStatus)
+				r.Delete("/{postId}", handler.DeleteFromList)
+			})
+
 			r.Post("/upload", admin.NewPostUploadHandler().Upload)
 			r.Route("/promo", func(r chi.Router) {
 				handler := admin.NewPromoHandler(admin.PromoHandlerParams{
-					PromoStore: promoStore,
+					PromoStore:    promoStore,
+					ActivityStore: activityStore,
 				})
 				r.Get("/", handler.New)
 				r.Post("/", handler.Put) //Same logic as put
@@ -304,7 +348,8 @@ func main() {
 			})
 			r.Route("/leden", func(r chi.Router) {
 				handler := admin.NewUserHandler(admin.UserHandlerParams{
-					UserStore: userStore,
+					UserStore:     userStore,
+					ActivityStore: activityStore,
 				})
 				r.Get("/", handler.List)
 				r.Post("/", handler.Search)
@@ -316,7 +361,8 @@ func main() {
 			})
 			r.Route("/poll", func(r chi.Router) {
 				handler := admin.NewPollHandler(admin.PollHandlerParams{
-					PollStore: pollStore,
+					PollStore:     pollStore,
+					ActivityStore: activityStore,
 				})
 				r.Get("/", handler.New)
 				r.Post("/", handler.Create)
@@ -326,6 +372,24 @@ func main() {
 					r.Delete("/", handler.Delete)
 					r.Post("/activate", handler.Activate)
 				})
+			})
+			r.Route("/groepen", func(r chi.Router) {
+				handler := admin.NewGroupHandler(admin.GroupHandlerParams{
+					GroupStore:     groupStore,
+					GroupUserStore: groupUserStore,
+					UserStore:      userStore,
+					ActivityStore:  activityStore,
+				})
+				r.Get("/", handler.List)
+				r.Post("/", handler.Create)
+				r.Get("/nieuw", handler.New)
+				r.Get("/{groupId}", handler.Edit)
+				r.Put("/{groupId}", handler.Update)
+				r.Delete("/{groupId}", handler.Delete)
+				r.Get("/{groupId}/leden/zoeken", handler.SearchUsers)
+				r.Post("/{groupId}/leden", handler.AddMember)
+				r.Patch("/{groupId}/leden/{userId}", handler.UpdateMember)
+				r.Delete("/{groupId}/leden/{userId}", handler.DeleteMember)
 			})
 		})
 

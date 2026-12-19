@@ -38,6 +38,21 @@ func (s *CommentStore) GetCommentsByPost(postId string) (*[]store.Comment, error
 	return &comments, err
 }
 
+func (s *CommentStore) GetRecentComments(limit int) (*[]store.RecentComment, error) {
+	var comments []store.RecentComment
+	err := s.db.Table("comments").
+		Select(`comments.id, comments.content, comments.date, comments.author_id,
+			users.first_name, users.last_name, users.username,
+			comments.post_id, posts.title AS post_title`).
+		Joins("JOIN users ON users.id = comments.author_id").
+		Joins("JOIN posts ON posts.id = comments.post_id").
+		Order("comments.date DESC").
+		Limit(limit).
+		Scan(&comments).Error
+
+	return &comments, err
+}
+
 func (s *CommentStore) DeleteComment(commentId string) error {
 	return s.db.Delete(&store.Comment{}, commentId).Error
 }

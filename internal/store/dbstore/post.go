@@ -50,6 +50,45 @@ func (s *PostStore) GetPostsRange(start int, length int, admin bool, external bo
 	return &posts, err
 }
 
+func (s *PostStore) GetAdminPosts(filter store.PostFilter) (*[]store.Post, int64, error) {
+	base := func() *gorm.DB {
+		query := s.db.Model(&store.Post{})
+		if filter.Search != "" {
+			query = query.Where("title LIKE ?", "%"+filter.Search+"%")
+		}
+		if !filter.Date.IsZero() {
+			if filter.DateMode == "before" {
+				query = query.Where("date < ?", filter.Date.AddDate(0, 0, 1))
+			} else {
+				query = query.Where("date >= ?", filter.Date)
+			}
+		}
+		return query
+	}
+
+	var total int64
+	if err := base().Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	perPage := filter.PerPage
+	if perPage <= 0 {
+		perPage = 10
+	}
+	page := filter.Page
+	if page < 0 {
+		page = 0
+	}
+	order := "date DESC, id DESC"
+	if filter.Sort == "oldest" {
+		order = "date ASC, id ASC"
+	}
+
+	var posts []store.Post
+	err := base().Preload("Author").Order(order).Offset(page * perPage).Limit(perPage).Find(&posts).Error
+	return &posts, total, err
+}
+
 func (s *PostStore) PatchPost(post store.Post) error {
 	updateData := map[string]interface{}{
 		"Title":     post.Title,
@@ -60,6 +99,13 @@ func (s *PostStore) PatchPost(post store.Post) error {
 	}
 
 	return s.db.Model(&store.Post{}).Where("id = ?", post.ID).Updates(updateData).Error
+}
+
+func (s *PostStore) SetPostVisibility(postId string, published bool, external bool) error {
+	return s.db.Model(&store.Post{}).Where("id = ?", postId).Updates(map[string]interface{}{
+		"Published": published,
+		"External":  external,
+	}).Error
 }
 
 func (s *PostStore) DeletePost(postId string) error {

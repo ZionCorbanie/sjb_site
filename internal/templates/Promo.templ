@@ -17,7 +17,7 @@ templ Prikbord(promos *[]store.Promo) {
 						hx-get={ fmt.Sprintf("/promo/%d", promo.ID) }
 						hx-target="body"
 						hx-swap="beforeend">
-						<img src={ promo.Image } class="h-full w-full transform object-cover transition-transform duration-400 hover:scale-125" alt="Promo"/>
+						<img src={ promo.Image } class="h-full w-full transform object-cover transition-transform duration-400 hover:scale-125" alt={ promo.Title }/>
 					</button>
 				}
 			</div>
@@ -39,55 +39,102 @@ templ PromoContent(promo *store.Promo) {
 	<p>{ promo.Description }</p>
 }
 
-templ Promos(promos *[]store.Promo) {
-	@components.AdminSplitLayout("promos", "promo", "list", PromoForm(nil), PromoList(promos))
-}
+templ AdminPromos(promos *[]store.Promo) {
+	{{ now := time.Now() }}
+	<div id="promos" class="space-y-6" hx-ext="response-targets">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			@adminPageHeader("Prikbord beheren", "Beheer promoties en aankondigingen op het prikbord.")
+			<a href="/admin" class="text-sm link">Terug naar beheer</a>
+		</div>
 
-templ PromoList(promos *[]store.Promo) {
-	<div class="my-4 flex items-center justify-between">
-		@components.ButtonLink("Nieuwe promo", "/admin/promo", templ.Attributes{})
-		@components.Button("Delete inactieve promos", templ.Attributes{
-			"hx-delete": "/admin/promo/inactive",
-			"hx-target": "#promos",
-			"hx-swap": "outerHTML",
-			"hx-confirm": "Zeker dat je alle inactieve promos wilt verwijderen?",
-		})
-	</div>
-	<div class="h-100 overflow-hidden overflow-y-scroll border border-black">
-		<div class="flex max-h-100 flex-col">
-			{{
-				currentDate := time.Now()
-				active := true
-			}}
-			if promos != nil {
-				for _, promo := range *promos {
-					if promo.EndDate.Before(currentDate) && active {
-						<div class="ml-2 mt-2 font-medium underline">Inactief</div>
-						{{ active = false }}
-					}
-					<div class="flex h-10 items-center justify-between px-4 hover:bg-stone-100">
-						<button type="button" class="flex h-full grow cursor-pointer items-center text-left hover:underline"
-							hx-trigger="click"
-							hx-get={ fmt.Sprintf("/admin/promo/%d", promo.ID) }
-							hx-target="#promo"
-							hx-swap="innerHTML">
-							<p>{ promo.Title }</p>
-						</button>
-						<button type="button" class="cursor-pointer" aria-label="Promo verwijderen"
-							hx-delete={ fmt.Sprintf("/admin/promo/%d", promo.ID) }
+		<div class="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+			<section class="min-w-0">
+				<div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-stone-200 pb-2">
+					<h2 class="text-lg font-medium text-neutral-900">Promo's</h2>
+					if adminPromoInactiveCount(promos, now) > 0 {
+						<button
+							type="button"
+							class="cursor-pointer text-sm text-red-600 hover:text-red-700 hover:underline"
+							hx-delete="/admin/promo/inactive"
 							hx-target="#promos"
 							hx-swap="outerHTML"
-							hx-confirm="Zeker dat je de promo wil verwijderen?">
-							<span class="size-6 text-red-500 hover:text-red-700 icon-[tabler--trash]"></span>
-						</button>
-					</div>
-				}
-			}
+							hx-confirm="Weet je zeker dat je alle inactieve promo's wilt verwijderen?"
+						>Inactieve promo's verwijderen</button>
+					}
+				</div>
+				<div id="promo-list">
+					@AdminPromoList(promos)
+				</div>
+			</section>
+
+			<section id="promo-editor" class="min-w-0 scroll-mt-28 lg:border-l lg:border-stone-200 lg:pl-8">
+				@AdminPromoEditor(nil)
+			</section>
 		</div>
 	</div>
 }
 
-templ PromoForm(promo *store.Promo) {
+templ AdminPromoList(promos *[]store.Promo) {
+	{{ now := time.Now() }}
+	{{ list := adminPromoList(promos, now) }}
+	if len(list) == 0 {
+		@adminEmptyState("Nog geen promo's aangemaakt.")
+	} else {
+		<div class="divide-y divide-stone-100">
+			for _, promo := range list {
+				{{ status := promoStatusLabel(promo, now) }}
+				<div class="py-4">
+					<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
+						<img src={ promo.Image } alt={ promo.Title } class="h-16 w-24 shrink-0 rounded-md object-cover"/>
+						<div class="min-w-0 flex-1">
+							<div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+								<div class="min-w-0">
+									<button
+										type="button"
+										class="cursor-pointer text-left font-medium text-neutral-900 hover:text-red-700 hover:underline"
+										hx-get={ fmt.Sprintf("/admin/promo/%d", promo.ID) }
+										hx-target="#promo-editor"
+										hx-swap="innerHTML"
+										hx-on::after-request={ adminEditorScrollJS("promo-editor") }
+									>{ promo.Title }</button>
+									<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500">
+										<span>{ promoDateRange(promo) }</span>
+										<span>·</span>
+										if status == "Actief" {
+											<span class="font-medium text-green-700">{ status }</span>
+										} else {
+											<span>{ status }</span>
+										}
+									</div>
+								</div>
+								<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm sm:shrink-0 sm:justify-end">
+									<button
+										type="button"
+										class="cursor-pointer text-neutral-600 hover:text-red-700 hover:underline"
+										hx-get={ fmt.Sprintf("/admin/promo/%d", promo.ID) }
+										hx-target="#promo-editor"
+										hx-swap="innerHTML"
+										hx-on::after-request={ adminEditorScrollJS("promo-editor") }
+									>Bewerken</button>
+									<button
+										type="button"
+										class="cursor-pointer text-red-600 hover:text-red-700 hover:underline"
+										hx-delete={ fmt.Sprintf("/admin/promo/%d", promo.ID) }
+										hx-target="#promos"
+										hx-swap="outerHTML"
+										hx-confirm={ fmt.Sprintf("Weet je zeker dat je de promo “%s” wilt verwijderen?", promo.Title) }
+									>Verwijderen</button>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			}
+		</div>
+	}
+}
+
+templ AdminPromoEditor(promo *store.Promo) {
 	{{
 		isEdit := promo != nil
 		title := ""
@@ -95,12 +142,9 @@ templ PromoForm(promo *store.Promo) {
 		startDate := ""
 		endDate := ""
 		preview := "/static/img/placeholder-group.png"
-		submitLabel := "Nieuwe promo maken"
+		submitLabel := "Promo aanmaken"
 		formAttrs := templ.Attributes{
 			"hx-post": "/admin/promo",
-			"hx-trigger": "submit",
-			"hx-target": "#promos",
-			"hx-swap": "outerHTML",
 		}
 		if isEdit {
 			title = promo.Title
@@ -111,35 +155,65 @@ templ PromoForm(promo *store.Promo) {
 			submitLabel = "Promo opslaan"
 			formAttrs = templ.Attributes{
 				"hx-put": fmt.Sprintf("/admin/promo/%d", promo.ID),
-				"hx-trigger": "submit",
-				"hx-target": "#promos",
-				"hx-swap": "outerHTML",
 			}
 		}
 		previewJSON, _ := templ.JSONString(preview)
 	}}
-	<div class="flex justify-center lg:mt-10" hx-ext="response-targets" x-data={ "{ preview: " + previewJSON + " }" }>
-		<form class="space-y-6" enctype="multipart/form-data" { formAttrs... }>
-			<label for="promoImage" class="cursor-pointer">
-				<div class="size-40 overflow-hidden">
-					<img id="promoImagePreview" x-cloak :src="preview" class="h-full w-full object-cover object-center" alt="Promo foto"/>
-				</div>
-			</label>
-			<input
-				id="promoImage"
-				type="file"
-				name="image"
-				class="hidden"
-				@change="if ($event.target.files.length) preview = URL.createObjectURL($event.target.files[0])"
-			/>
-			@components.InputField("Titel", "title", "title", title, "text", "", templ.Attributes{"autocomplete": "off", "required": true})
-			@components.TextareaField("Bericht", "content", "content", description, "Leuk berichtje", 8, templ.Attributes{"autocomplete": "off", "required": true})
-			<div class="flex gap-4">
-				@components.InputField("Actief vanaf", "startDate", "startDate", startDate, "date", "", templ.Attributes{"required": true})
-				@components.InputField("Actief tot", "endDate", "endDate", endDate, "date", "", templ.Attributes{"required": true})
-			</div>
-
-			@components.SubmitButton(submitLabel, templ.Attributes{})
-		</form>
+	<div class="flex items-baseline justify-between gap-4 border-b border-stone-200 pb-2">
+		if isEdit {
+			<h2 class="text-lg font-medium text-neutral-900">Promo bewerken</h2>
+			<button
+				type="button"
+				class="cursor-pointer text-sm link"
+				hx-get="/admin/promo"
+				hx-target="#promo-editor"
+				hx-swap="innerHTML"
+			>Nieuwe promo</button>
+		} else {
+			<h2 class="text-lg font-medium text-neutral-900">Nieuwe promo</h2>
+		}
 	</div>
+	<form
+		class="mt-4 space-y-4"
+		enctype="multipart/form-data"
+		hx-ext="response-targets"
+		hx-trigger="submit"
+		hx-target="#promos"
+		hx-swap="outerHTML"
+		hx-target-error="#promo-form-error"
+		x-data={ "{ preview: " + previewJSON + " }" }
+		{ formAttrs... }
+	>
+		<div id="promo-form-error"></div>
+		<label for="promoImage" class="group block cursor-pointer">
+			<div class="aspect-[16/10] overflow-hidden rounded-lg border border-stone-200 bg-stone-100">
+				<img
+					id="promoImagePreview"
+					src={ preview }
+					:src="preview"
+					class="h-full w-full object-cover object-center transition-opacity group-hover:opacity-85"
+					alt="Promo afbeelding"
+				/>
+			</div>
+			<p class="mt-1 text-xs text-neutral-500">Klik om een afbeelding te kiezen.</p>
+		</label>
+		<input
+			id="promoImage"
+			type="file"
+			name="image"
+			accept="image/*"
+			class="hidden"
+			@change="if ($event.target.files.length) preview = URL.createObjectURL($event.target.files[0])"
+		/>
+		@components.InputField("Titel", "title", "promo-title", title, "text", "Titel van de promo", templ.Attributes{"required": true, "autocomplete": "off", "maxlength": "255"})
+		@components.TextareaField("Bericht", "content", "promo-content", description, "Korte omschrijving voor op het prikbord", 4, templ.Attributes{"required": true, "autocomplete": "off", "maxlength": "255"})
+		<div class="grid grid-cols-2 gap-3">
+			@components.InputField("Actief vanaf", "startDate", "promo-start-date", startDate, "date", "", templ.Attributes{"required": true})
+			@components.InputField("Actief tot", "endDate", "promo-end-date", endDate, "date", "", templ.Attributes{"required": true})
+		</div>
+		<p class="-mt-2 text-xs text-neutral-500">De promo verschijnt op het prikbord tussen deze datums.</p>
+		<div class="pt-1">
+			@components.SubmitButton(submitLabel, templ.Attributes{})
+		</div>
+	</form>
 }

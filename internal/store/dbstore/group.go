@@ -1,6 +1,7 @@
 package dbstore
 
 import (
+	"errors"
 	"sjb_site/internal/store"
 
 	"gorm.io/gorm"
@@ -123,4 +124,82 @@ func (s *GroupStore) GetSimilarGroups(group *store.Group) (*[]store.Group, strin
 	}
 
 	return &groups, title, err
+}
+
+func (s *GroupStore) GetAllGroups() (*[]store.Group, error) {
+	var groups []store.Group
+	if err := s.db.Order("name ASC, id ASC").Find(&groups).Error; err != nil {
+		return nil, err
+	}
+	return &groups, nil
+}
+
+func (s *GroupStore) GetParentGroups() (*[]store.ParentGroup, error) {
+	var parentGroups []store.ParentGroup
+	if err := s.db.Find(&parentGroups).Error; err != nil {
+		return nil, err
+	}
+	return &parentGroups, nil
+}
+
+func (s *GroupStore) GetParentGroup(childID uint) (*store.Group, error) {
+	var parent store.Group
+	err := s.db.Table("groups").
+		Select("groups.*").
+		Joins("JOIN parent_groups ON parent_groups.parent_id = groups.id").
+		Where("parent_groups.child_id = ?", childID).
+		First(&parent).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &parent, nil
+}
+
+func (s *GroupStore) GetChildGroups(parentID uint) (*[]store.Group, error) {
+	var groups []store.Group
+	err := s.db.Joins("JOIN parent_groups ON parent_groups.child_id = groups.id").
+		Where("parent_groups.parent_id = ?", parentID).
+		Order("groups.name ASC, groups.id ASC").
+		Find(&groups).Error
+	if err != nil {
+		return nil, err
+	}
+	return &groups, nil
+}
+
+func (s *GroupStore) SaveGroup(group *store.Group, parentID uint) error {
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		if group.ID == 0 {
+			if err := tx.Create(group).Error; err != nil {
+				return err
+			}
+		} else if err := tx.Save(group).Error; err != nil {
+			return err
+		}
+
+		if err := tx.Where("child_id = ?", group.ID).Delete(&store.ParentGroup{}).Error; err != nil {
+			return err
+		}
+		if parentID != 0 && parentID != group.ID {
+			if err := tx.Create(&store.ParentGroup{ParentID: parentID, ChildID: group.ID}).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *GroupStore) DeleteGroup(groupId string) error {
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("parent_id = ? OR child_id = ?", groupId, groupId).Delete(&store.ParentGroup{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("group_id = ?", groupId).Delete(&store.GroupUser{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&store.Group{}, groupId).Error
+	})
 }

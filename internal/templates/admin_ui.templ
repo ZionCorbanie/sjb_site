@@ -1,0 +1,23 @@
+package templates
+
+// Shared building blocks for the beheer pages so new admin screens keep the
+// same typography, spacing and section rhythm.
+
+templ adminPageHeader(title string, description string) {
+	<div>
+		<h1 class="text-2xl text-secondary-600">{ title }</h1>
+		<p class="mt-1 text-sm text-neutral-500">{ description }</p>
+	</div>
+}
+
+templ adminSectionTitle(title string) {
+	<h2 class="border-b border-stone-200 pb-2 text-lg font-medium text-neutral-900">{ title }</h2>
+}
+
+templ adminEmptyState(text string) {
+	<p class="py-8 text-center text-sm text-neutral-500">{ text }</p>
+}
+
+templ AdminFormError(targetID string, message string) {
+	<div id={ targetID } class="mt-4 text-sm text-red-600" role="alert">{ message }</div>
+}

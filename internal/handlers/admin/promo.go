@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"fmt"
 	"net/http"
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/store"
@@ -13,27 +14,35 @@ import (
 )
 
 type PromoHandler struct {
-	promoStore store.PromoStore
+	promoStore    store.PromoStore
+	activityStore store.ActivityStore
 }
 
 type PromoHandlerParams struct {
-	PromoStore store.PromoStore
+	PromoStore    store.PromoStore
+	ActivityStore store.ActivityStore
 }
 
 func NewPromoHandler(params PromoHandlerParams) *PromoHandler {
 	return &PromoHandler{
-		promoStore: params.PromoStore,
+		promoStore:    params.PromoStore,
+		activityStore: params.ActivityStore,
 	}
 }
 
 func (h *PromoHandler) New(w http.ResponseWriter, r *http.Request) {
+	if handlers.IsHTMX(r) {
+		handlers.RenderTemplate(w, r, templates.AdminPromoEditor(nil))
+		return
+	}
+
 	promos, err := h.promoStore.GetAllPromos()
 	if err != nil {
 		http.Error(w, "Error getting promos", http.StatusInternalServerError)
 		return
 	}
 
-	handlers.RenderCardPage(w, r, "Promo maken", templates.Promos(promos))
+	handlers.RenderCardPage(w, r, "Sint Jansbrug - Prikbord beheren", templates.AdminPromos(promos))
 }
 
 func (h *PromoHandler) Edit(w http.ResponseWriter, r *http.Request) {
@@ -45,7 +54,7 @@ func (h *PromoHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RenderTemplate(w, r, templates.PromoForm(promo))
+	handlers.RenderTemplate(w, r, templates.AdminPromoEditor(promo))
 }
 
 func (h *PromoHandler) Put(w http.ResponseWriter, r *http.Request) {
@@ -65,19 +74,23 @@ func (h *PromoHandler) Put(w http.ResponseWriter, r *http.Request) {
 
 	title := strings.TrimSpace(r.FormValue("title"))
 	content := strings.TrimSpace(r.FormValue("content"))
+	if title == "" || content == "" {
+		renderFormError(w, r, "promo-form-error", "Vul een titel en bericht in.")
+		return
+	}
+
 	startDate, err := time.Parse("2006-01-02", r.Form.Get("startDate"))
 	if err != nil {
-		http.Error(w, "Invalid start date", http.StatusBadRequest)
+		renderFormError(w, r, "promo-form-error", "Kies een geldige start- en einddatum.")
 		return
 	}
 	endDate, err := time.Parse("2006-01-02", r.Form.Get("endDate"))
 	if err != nil {
-		http.Error(w, "Invalid end date", http.StatusBadRequest)
+		renderFormError(w, r, "promo-form-error", "Kies een geldige start- en einddatum.")
 		return
 	}
-
-	if title == "" || content == "" {
-		http.Error(w, "Promo heeft titel en content nodig", http.StatusBadRequest)
+	if endDate.Before(startDate) {
+		renderFormError(w, r, "promo-form-error", "De einddatum mag niet voor de startdatum liggen.")
 		return
 	}
 
@@ -121,16 +134,25 @@ func (h *PromoHandler) Put(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if promoID == 0 {
+		handlers.RecordActivity(h.activityStore, r, "promo", "created", promo.ID, fmt.Sprintf("Promo “%s” aangemaakt", title))
 		handlers.SendPopup(w, "Promo aangemaakt")
 	} else {
+		handlers.RecordActivity(h.activityStore, r, "promo", "updated", promo.ID, fmt.Sprintf("Promo “%s” aangepast", title))
 		handlers.SendPopup(w, "Promo aangepast")
 	}
-	handlers.RenderTemplate(w, r, templates.Promos(promos))
+	handlers.RenderTemplate(w, r, templates.AdminPromos(promos))
 }
 
 func (h *PromoHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	promoID := chi.URLParam(r, "promoId")
 
+	promo, err := h.promoStore.GetPromo(promoID)
+	if err != nil {
+		http.Error(w, "Promo not found", http.StatusNotFound)
+		return
+	}
+
+	handlers.RemoveUploadedImage(promo.Image, "static/uploads/promo")
 	if err := h.promoStore.DeletePromo(promoID); err != nil {
 		http.Error(w, "Error deleting promo", http.StatusInternalServerError)
 		return
@@ -142,14 +164,30 @@ func (h *PromoHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	handlers.RecordActivity(h.activityStore, r, "promo", "deleted", promo.ID, fmt.Sprintf("Promo “%s” verwijderd", promo.Title))
 	handlers.SendPopup(w, "Promo verwijderd")
-	handlers.RenderTemplate(w, r, templates.Promos(promos))
+	handlers.RenderTemplate(w, r, templates.AdminPromos(promos))
 }
 
 func (h *PromoHandler) DeleteInactive(w http.ResponseWriter, r *http.Request) {
+	existing, err := h.promoStore.GetAllPromos()
+	if err != nil {
+		http.Error(w, "Error getting promos", http.StatusInternalServerError)
+		return
+	}
+
+	now := time.Now()
 	if err := h.promoStore.DeleteInactivePromos(); err != nil {
 		http.Error(w, "Error deleting inactive promos", http.StatusInternalServerError)
 		return
+	}
+
+	if existing != nil {
+		for _, promo := range *existing {
+			if now.After(promo.EndDate) {
+				handlers.RemoveUploadedImage(promo.Image, "static/uploads/promo")
+			}
+		}
 	}
 
 	promos, err := h.promoStore.GetAllPromos()
@@ -158,6 +196,7 @@ func (h *PromoHandler) DeleteInactive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.SendPopup(w, "Alle inactieve promos verwijderd")
-	handlers.RenderTemplate(w, r, templates.Promos(promos))
+	handlers.RecordActivity(h.activityStore, r, "promo", "deleted", 0, "Inactieve promo's verwijderd")
+	handlers.SendPopup(w, "Inactieve promo's verwijderd")
+	handlers.RenderTemplate(w, r, templates.AdminPromos(promos))
 }

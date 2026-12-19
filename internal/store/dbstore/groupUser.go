@@ -63,3 +63,50 @@ func (s *GroupUserStore) GetGroupUserByGroup(groupId string) (*[]store.GroupUser
 
 	return &groupUsers, err
 }
+
+func (s *GroupUserStore) GetGroupUser(groupID uint, userID uint) (*store.GroupUser, error) {
+	var member store.GroupUser
+	err := s.db.Preload("User").
+		Where("group_id = ? AND user_id = ?", groupID, userID).
+		First(&member).Error
+	if err != nil {
+		return nil, err
+	}
+	return &member, nil
+}
+
+func (s *GroupUserStore) CreateGroupUser(member *store.GroupUser) error {
+	query := s.db.Omit("Group", "User")
+	if member.Function == "" {
+		query = query.Omit("Function")
+	}
+	return query.Create(member).Error
+}
+
+func (s *GroupUserStore) UpdateGroupUser(member *store.GroupUser) error {
+	updates := map[string]any{
+		"status": member.Status,
+		"title":  member.Title,
+	}
+	if member.Function == "" {
+		updates["function"] = nil
+	} else {
+		updates["function"] = member.Function
+	}
+	return s.db.Model(&store.GroupUser{}).
+		Where("group_id = ? AND user_id = ?", member.GroupID, member.UserID).
+		Updates(updates).Error
+}
+
+func (s *GroupUserStore) DeleteGroupUser(groupID uint, userID uint) error {
+	return s.db.Where("group_id = ? AND user_id = ?", groupID, userID).
+		Delete(&store.GroupUser{}).Error
+}
+
+func (s *GroupUserStore) IsGroupChair(groupID uint, userID uint) (bool, error) {
+	var count int64
+	err := s.db.Model(&store.GroupUser{}).
+		Where("group_id = ? AND user_id = ? AND function = ? AND status = ?", groupID, userID, "voorzitter", "lid").
+		Count(&count).Error
+	return count > 0, err
+}
