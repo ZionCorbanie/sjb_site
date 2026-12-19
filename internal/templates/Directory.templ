@@ -77,12 +77,12 @@ templ DirectorySearchResults(entries *[]store.DirectoryEntry, query string) {
 }
 
 templ DirectorySearchCard(entry store.DirectoryEntry) {
-	<div class="flex items-start gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3.5">
-		<a href={ templ.URL(userLink("/webalmanak/leden/", entry.User.ID)) } class="shrink-0">
-			@components.Avatar(entry.User.Image, "Foto van "+userFullName(entry.User.FirstName, entry.User.LastName), "size-14")
-		</a>
+	<div class="group relative flex items-center gap-4 rounded-xl border-2 border-transparent bg-white p-4 shadow-md transition duration-150 hover:border-red-600 hover:shadow-lg">
+		<div class="shrink-0">
+			@components.Avatar(entry.User.Image, "Foto van "+userFullName(entry.User.FirstName, entry.User.LastName), "size-20 sm:size-24")
+		</div>
 		<div class="min-w-0">
-			<a href={ templ.URL(userLink("/webalmanak/leden/", entry.User.ID)) } class="block font-semibold text-neutral-900 hover:text-red-700 hover:underline">
+			<a href={ templ.URL(userLink("/webalmanak/leden/", entry.User.ID)) } class="font-semibold text-neutral-900 after:absolute after:inset-0 after:content-[''] group-hover:text-red-700 group-hover:underline">
 				{ userFullName(entry.User.FirstName, entry.User.LastName) }
 			</a>
 			if len(entry.Groups) > 0 {
@@ -92,7 +92,7 @@ templ DirectorySearchCard(entry store.DirectoryEntry) {
 						if i > 0 {
 							{ ", " }
 						}
-						<a class="underline decoration-stone-300 hover:text-red-700" href={ templ.URL(groupLink(group.ID)) }>{ group.Name }</a>
+						<a class="relative z-10 underline decoration-stone-300 hover:text-red-700" href={ templ.URL(groupLink(group.ID)) }>{ group.Name }</a>
 					}
 				</div>
 			}
