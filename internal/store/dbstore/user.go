@@ -1,9 +1,13 @@
 package dbstore
 
 import (
+	"database/sql"
+	"errors"
 	"fmt"
 	"sjb_site/internal/hash"
 	"sjb_site/internal/store"
+	"sort"
+	"strings"
 
 	"gorm.io/gorm"
 )
@@ -69,6 +73,176 @@ func (s *UserStore) SearchUsers(search string) (*[]store.User, error) {
 		return nil, err
 	}
 	return &users, err
+}
+
+// GetUsersByJaarlaag returns the members of the index-th newest membership
+// year. The index is zero-based and follows the same pattern as jaarclubs.
+func (s *UserStore) GetUsersByJaarlaag(index int) (*store.UserCohort, error) {
+	if index < 0 {
+		return nil, nil
+	}
+
+	var year int
+	err := s.db.Raw(
+		"SELECT YEAR(start_date) AS year FROM users WHERE start_date IS NOT NULL GROUP BY YEAR(start_date) ORDER BY year DESC LIMIT 1 OFFSET ?",
+		index,
+	).Row().Scan(&year)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	var users []store.User
+	if err := s.db.Where("YEAR(start_date) = ?", year).
+		Order("last_name ASC, first_name ASC").
+		Find(&users).Error; err != nil {
+		return nil, err
+	}
+
+	return &store.UserCohort{Year: year, Users: users}, nil
+}
+
+// SearchDirectory combines person-field matches with matches on the names of
+// current and historical groups. Group matches exclude meelopers and include
+// child editions linked through parent_groups.
+func (s *UserStore) SearchDirectory(search string) (*[]store.DirectoryEntry, error) {
+	tokens := strings.Fields(strings.TrimSpace(search))
+	if len(tokens) == 0 {
+		return &[]store.DirectoryEntry{}, nil
+	}
+
+	entries := make(map[uint]*store.DirectoryEntry)
+	directMatches := make(map[uint]bool)
+
+	personSearch := "CONCAT_WS(' ', COALESCE(first_name, ''), COALESCE(last_name, ''), COALESCE(username, ''), COALESCE(email, ''), COALESCE(phone_number, ''), COALESCE(adres, ''))"
+	personQuery := s.db.Model(&store.User{})
+	for _, token := range tokens {
+		personQuery = personQuery.Where("LOCATE(LOWER(?), LOWER("+personSearch+")) > 0", token)
+	}
+
+	var users []store.User
+	if err := personQuery.Find(&users).Error; err != nil {
+		return nil, err
+	}
+	for _, user := range users {
+		u := user
+		entries[u.ID] = &store.DirectoryEntry{User: u}
+		directMatches[u.ID] = true
+	}
+
+	groupQuery := s.db.Model(&store.Group{})
+	for _, token := range tokens {
+		groupQuery = groupQuery.Where("LOCATE(LOWER(?), LOWER(REPLACE(name, ' ', ''))) > 0", token)
+	}
+
+	var matchedGroups []store.Group
+	if err := groupQuery.Find(&matchedGroups).Error; err != nil {
+		return nil, err
+	}
+
+	groupIDs, err := s.expandGroupIDs(matchedGroups)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(groupIDs) > 0 {
+		var groupUsers []store.GroupUser
+		err := s.db.
+			Preload("User").
+			Preload("Group").
+			Where("group_id IN ?", groupIDs).
+			Where("(status IS NULL OR status <> ?)", "meeloper").
+			Find(&groupUsers).Error
+		if err != nil {
+			return nil, err
+		}
+
+		for _, groupUser := range groupUsers {
+			entry, exists := entries[groupUser.UserID]
+			if !exists {
+				entry = &store.DirectoryEntry{User: groupUser.User}
+				entries[groupUser.UserID] = entry
+			}
+			if !containsGroup(entry.Groups, groupUser.Group.ID) {
+				entry.Groups = append(entry.Groups, groupUser.Group)
+			}
+		}
+	}
+
+	result := make([]store.DirectoryEntry, 0, len(entries))
+	for _, entry := range entries {
+		sort.Slice(entry.Groups, func(i, j int) bool {
+			return strings.ToLower(entry.Groups[i].Name) < strings.ToLower(entry.Groups[j].Name)
+		})
+		result = append(result, *entry)
+	}
+
+	sort.SliceStable(result, func(i, j int) bool {
+		directI := directMatches[result[i].User.ID]
+		directJ := directMatches[result[j].User.ID]
+		if directI != directJ {
+			return directI
+		}
+		lastI := strings.ToLower(result[i].User.LastName)
+		lastJ := strings.ToLower(result[j].User.LastName)
+		if lastI != lastJ {
+			return lastI < lastJ
+		}
+		firstI := strings.ToLower(result[i].User.FirstName)
+		firstJ := strings.ToLower(result[j].User.FirstName)
+		if firstI != firstJ {
+			return firstI < firstJ
+		}
+		return result[i].User.ID < result[j].User.ID
+	})
+
+	return &result, nil
+}
+
+func (s *UserStore) expandGroupIDs(groups []store.Group) ([]uint, error) {
+	seen := make(map[uint]bool, len(groups))
+	ids := make([]uint, 0, len(groups))
+	queue := make([]uint, 0, len(groups))
+
+	for _, group := range groups {
+		if group.ID == 0 || seen[group.ID] {
+			continue
+		}
+		seen[group.ID] = true
+		ids = append(ids, group.ID)
+		queue = append(queue, group.ID)
+	}
+
+	for len(queue) > 0 {
+		var childIDs []uint
+		if err := s.db.Model(&store.ParentGroup{}).
+			Where("parent_id IN ?", queue).
+			Pluck("child_id", &childIDs).Error; err != nil {
+			return nil, err
+		}
+		queue = queue[:0]
+		for _, childID := range childIDs {
+			if seen[childID] {
+				continue
+			}
+			seen[childID] = true
+			ids = append(ids, childID)
+			queue = append(queue, childID)
+		}
+	}
+
+	return ids, nil
+}
+
+func containsGroup(groups []store.Group, id uint) bool {
+	for _, group := range groups {
+		if group.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *UserStore) PatchUser(user store.User) error {

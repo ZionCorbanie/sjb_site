@@ -1,6 +1,7 @@
 package db
 
 import (
+	"fmt"
 	"log/slog"
 	"sjb_site/internal/hash"
 	"sjb_site/internal/store"
@@ -14,8 +15,9 @@ const (
 	defaultGroupImage = "/static/img/placeholder-group.png"
 )
 
-// SeedDev fills an empty development database with sample data for every
-// content table. It is safe to run on every startup because entries are looked
+// SeedDev fills a development database with sample data for every content
+// table. Missing seed users and memberships are added even when other users
+// already exist. It is safe to run on every startup because entries are looked
 // up before they are created.
 func SeedDev(db *gorm.DB, passwordHash hash.PasswordHash) error {
 	now := time.Now()
@@ -68,51 +70,89 @@ func SeedDev(db *gorm.DB, passwordHash hash.PasswordHash) error {
 }
 
 func seedUsers(db *gorm.DB, passwordHash hash.PasswordHash, now time.Time) ([]store.User, error) {
-	var count int64
-	if err := db.Model(&store.User{}).Count(&count).Error; err != nil {
-		return nil, err
+	loc := now.Location()
+	year := now.Year()
+
+	accounts := []struct {
+		username string
+		password string
+		email    string
+		first    string
+		last     string
+		userType string
+		yearsAgo int
+		phone    string
+		adres    string
+	}{
+		{"admin", "admin123", "admin@sjb.local", "Beheerder", "Sint Jansbrug", "admin", 1, "06-11000001", "Schiekade 21, Delft"},
+		{"lid", "lid123", "lid@sjb.local", "Jan", "Jansen", "lid", 1, "06-11000002", "Koornmarkt 12, Delft"},
+		{"lotte", "lotte123", "lotte@sjb.local", "Lotte", "de Vries", "lid", 2, "06-11000003", "Wippolder 34, Delft"},
+		{"oudlid", "oudlid123", "oudlid@sjb.local", "Oud", "Lid", "oud_lid", 5, "06-11000004", "Voorstraat 17, Delft"},
+		{"sanne.bakker", "lid123", "sanne.bakker@sjb.local", "Sanne", "Bakker", "lid", 0, "06-11000005", "Markt 5, Delft"},
+		{"daan.visser", "lid123", "daan.visser@sjb.local", "Daan", "Visser", "lid", 0, "06-11000006", "Nieuwe Langendijk 8, Delft"},
+		{"emma.smit", "lid123", "emma.smit@sjb.local", "Emma", "Smit", "lid", 0, "06-11000007", "Brabantse Turfmarkt 19, Delft"},
+		{"lucas.meijer", "lid123", "lucas.meijer@sjb.local", "Lucas", "Meijer", "lid", 0, "06-11000008", "Voldersgracht 4, Delft"},
+		{"noa.deboer", "lid123", "noa.deboer@sjb.local", "Noa", "de Boer", "lid", 0, "06-11000009", "Choorstraat 11, Delft"},
+		{"sem.vandijk", "lid123", "sem.vandijk@sjb.local", "Sem", "van Dijk", "lid", 1, "06-11000010", "Burgwal 27, Delft"},
+		{"fleur.jansen", "lid123", "fleur.jansen@sjb.local", "Fleur", "Jansen", "lid", 1, "06-11000011", "Oude Langendijk 15, Delft"},
+		{"thomas.mulder", "lid123", "thomas.mulder@sjb.local", "Thomas", "Mulder", "lid", 1, "06-11000012", "Hippolytusbuurt 9, Delft"},
+		{"iris.degroot", "lid123", "iris.degroot@sjb.local", "Iris", "de Groot", "lid", 1, "06-11000013", "Vlamingstraat 22, Delft"},
+		{"ruben.bos", "lid123", "ruben.bos@sjb.local", "Ruben", "Bos", "lid", 1, "06-11000014", "Kromstraat 6, Delft"},
+		{"floor.hendriks", "lid123", "floor.hendriks@sjb.local", "Floor", "Hendriks", "lid", 2, "06-11000015", "Papenstraat 3, Delft"},
+		{"jesse.vanleeuwen", "lid123", "jesse.vanleeuwen@sjb.local", "Jesse", "van Leeuwen", "lid", 2, "06-11000016", "Molslaan 40, Delft"},
+		{"maaike.schouten", "lid123", "maaike.schouten@sjb.local", "Maaike", "Schouten", "lid", 2, "06-11000017", "Oude Delft 50-52, Delft"},
+		{"niels.kok", "lid123", "niels.kok@sjb.local", "Niels", "Kok", "lid", 2, "06-11000018", "Sint Agathaplein 2, Delft"},
+		{"laura.willems", "lid123", "laura.willems@sjb.local", "Laura", "Willems", "lid", 3, "06-11000019", "Zuidwal 30, Delft"},
+		{"bram.vandenberg", "lid123", "bram.vandenberg@sjb.local", "Bram", "van den Berg", "lid", 3, "06-11000020", "Noordeinde 14, Delft"},
+		{"anna.dewit", "lid123", "anna.dewit@sjb.local", "Anna", "de Wit", "lid", 3, "06-11000021", "Oude Delft 50-52, Delft"},
+		{"koen.vermeulen", "lid123", "koen.vermeulen@sjb.local", "Koen", "Vermeulen", "lid", 3, "06-11000022", "Oude Delft 50-52, Delft"},
+		{"sophie.kuipers", "lid123", "sophie.kuipers@sjb.local", "Sophie", "Kuipers", "oud_lid", 4, "06-11000023", "Achterom 7, Delft"},
+		{"tim.vos", "lid123", "tim.vos@sjb.local", "Tim", "Vos", "oud_lid", 4, "06-11000024", "Oude Delft 50-52, Delft"},
+		{"eva.peters", "lid123", "eva.peters@sjb.local", "Eva", "Peters", "oud_lid", 4, "06-11000025", "Oude Delft 50-52, Delft"},
+		{"max.vandam", "lid123", "max.vandam@sjb.local", "Max", "van Dam", "oud_lid", 5, "06-11000026", "Kerkstraat 18, Delft"},
+		{"julia.romeijn", "lid123", "julia.romeijn@sjb.local", "Julia", "Romeijn", "oud_lid", 5, "06-11000027", "Raamstraat 5, Delft"},
 	}
 
-	if count == 0 {
-		accounts := []struct {
-			username string
-			password string
-			email    string
-			first    string
-			last     string
-			userType string
-		}{
-			{"admin", "admin123", "admin@sjb.local", "Beheerder", "Sint Jansbrug", "admin"},
-			{"lid", "lid123", "lid@sjb.local", "Jan", "Jansen", "lid"},
-			{"lotte", "lotte123", "lotte@sjb.local", "Lotte", "de Vries", "lid"},
-			{"oudlid", "oudlid123", "oudlid@sjb.local", "Oud", "Lid", "oud_lid"},
+	passwordHashes := make(map[string]string)
+	for _, account := range accounts {
+		var existing store.User
+		result := db.Where("username = ?", account.username).Limit(1).Find(&existing)
+		if result.Error != nil {
+			return nil, result.Error
+		}
+		if result.RowsAffected > 0 {
+			continue
 		}
 
-		for _, account := range accounts {
-			hashed, err := passwordHash.GenerateFromPassword(account.password)
+		hashed, ok := passwordHashes[account.password]
+		if !ok {
+			generated, err := passwordHash.GenerateFromPassword(account.password)
 			if err != nil {
 				return nil, err
 			}
+			passwordHashes[account.password] = generated
+			hashed = generated
+		}
 
-			user := store.User{
-				Email:       account.email,
-				Password:    hashed,
-				Username:    account.username,
-				FirstName:   account.first,
-				LastName:    account.last,
-				StartDate:   now.AddDate(-2, 0, 0),
-				UserType:    account.userType,
-				Adres:       "Oude Delft 50-52, Delft",
-				PhoneNumber: "015-1234567",
-				Image:       defaultUserImage,
-			}
-			if account.userType == "oud_lid" {
-				user.EndDate = now.AddDate(-1, 0, 0)
-			}
+		startDate := time.Date(year-account.yearsAgo, time.October, 1, 0, 0, 0, 0, loc)
+		user := store.User{
+			Email:       account.email,
+			Password:    hashed,
+			Username:    account.username,
+			FirstName:   account.first,
+			LastName:    account.last,
+			StartDate:   startDate,
+			UserType:    account.userType,
+			Adres:       account.adres,
+			PhoneNumber: account.phone,
+			Image:       defaultUserImage,
+		}
+		if account.userType == "oud_lid" {
+			user.EndDate = startDate.AddDate(4, 0, 0)
+		}
 
-			if err := db.Create(&user).Error; err != nil {
-				return nil, err
-			}
+		if err := db.Create(&user).Error; err != nil {
+			return nil, err
 		}
 	}
 
@@ -302,13 +342,17 @@ func ensureGroupUser(db *gorm.DB, groupID, userID uint, status, title, function 
 	if count > 0 {
 		return nil
 	}
-	return db.Create(&store.GroupUser{
+	groupUser := store.GroupUser{
 		GroupID:  groupID,
 		UserID:   userID,
 		Status:   status,
 		Title:    title,
 		Function: function,
-	}).Error
+	}
+	if function == "" {
+		return db.Omit("Function").Create(&groupUser).Error
+	}
+	return db.Create(&groupUser).Error
 }
 
 func seedGroupUsers(db *gorm.DB, groups map[string]*store.Group, users []store.User) error {
@@ -316,8 +360,119 @@ func seedGroupUsers(db *gorm.DB, groups map[string]*store.Group, users []store.U
 		return nil
 	}
 
-	orderedGroups := []string{
-		"Feestcommissie",
+	userByUsername := make(map[string]store.User, len(users))
+	for _, user := range users {
+		userByUsername[user.Username] = user
+	}
+
+	type membership struct {
+		username string
+		status   string
+		title    string
+		function string
+	}
+
+	memberships := map[string][]membership{
+		"Feestcommissie 2025-2026": {
+			{"sanne.bakker", "lid", "Voorzitter", "voorzitter"},
+			{"daan.visser", "lid", "Secretaris", "secretaris"},
+			{"sem.vandijk", "lid", "Penningmeester", "penningmeester"},
+			{"fleur.jansen", "lid", "Lid", ""},
+			{"thomas.mulder", "lid", "Lid", ""},
+			{"noa.deboer", "meeloper", "Meeloper", ""},
+		},
+		"Feestcommissie 2024-2025": {
+			{"iris.degroot", "oud_lid", "Voorzitter", "voorzitter"},
+			{"ruben.bos", "oud_lid", "Secretaris", "secretaris"},
+			{"floor.hendriks", "oud_lid", "Penningmeester", "penningmeester"},
+			{"jesse.vanleeuwen", "oud_lid", "Lid", ""},
+			{"maaike.schouten", "oud_lid", "Lid", ""},
+		},
+		"Activiteitencommissie": {
+			{"niels.kok", "lid", "Voorzitter", "voorzitter"},
+			{"laura.willems", "lid", "Secretaris", "secretaris"},
+			{"bram.vandenberg", "lid", "Penningmeester", "penningmeester"},
+			{"emma.smit", "lid", "Lid", ""},
+			{"fleur.jansen", "lid", "Lid", ""},
+			{"sophie.kuipers", "oud_lid", "Oud-lid", ""},
+			{"koen.vermeulen", "meeloper", "Meeloper", ""},
+		},
+		"Redactiecommissie": {
+			{"anna.dewit", "lid", "Voorzitter", "voorzitter"},
+			{"noa.deboer", "lid", "Secretaris", "secretaris"},
+			{"thomas.mulder", "lid", "Lid", ""},
+			{"lucas.meijer", "lid", "Lid", ""},
+			{"oudlid", "oud_lid", "Oud-redacteur", ""},
+			{"julia.romeijn", "oud_lid", "Oud-redacteur", ""},
+			{"eva.peters", "meeloper", "Meeloper", ""},
+		},
+		"Bestuur 2026": {
+			{"lotte", "lid", "Voorzitter", "voorzitter"},
+			{"fleur.jansen", "lid", "Secretaris", "secretaris"},
+			{"sem.vandijk", "lid", "Penningmeester", "penningmeester"},
+			{"koen.vermeulen", "lid", "Commissaris", ""},
+			{"jesse.vanleeuwen", "lid", "Commissaris", ""},
+		},
+		"Bestuur 2025": {
+			{"floor.hendriks", "oud_lid", "Voorzitter", "voorzitter"},
+			{"niels.kok", "oud_lid", "Secretaris", "secretaris"},
+			{"laura.willems", "oud_lid", "Penningmeester", "penningmeester"},
+			{"bram.vandenberg", "oud_lid", "Commissaris", ""},
+			{"maaike.schouten", "oud_lid", "Commissaris", ""},
+		},
+		"De Vroege Vogels": {
+			{"lid", "lid", "Lid", ""},
+			{"sem.vandijk", "lid", "Lid", ""},
+			{"thomas.mulder", "lid", "Lid", ""},
+		},
+		"De Late Uilen": {
+			{"fleur.jansen", "lid", "Lid", ""},
+			{"iris.degroot", "lid", "Lid", ""},
+			{"ruben.bos", "lid", "Lid", ""},
+		},
+		"De Oude Garde": {
+			{"lotte", "lid", "Lid", ""},
+			{"floor.hendriks", "lid", "Lid", ""},
+			{"jesse.vanleeuwen", "lid", "Lid", ""},
+			{"maaike.schouten", "lid", "Lid", ""},
+			{"niels.kok", "lid", "Lid", ""},
+		},
+		"Gilde der Kroegtijgers": {
+			{"bram.vandenberg", "lid", "Voorzitter", "voorzitter"},
+			{"koen.vermeulen", "lid", "Secretaris", "secretaris"},
+			{"daan.visser", "lid", "Lid", ""},
+			{"jesse.vanleeuwen", "lid", "Lid", ""},
+			{"max.vandam", "oud_lid", "Oud-gildebroeder", ""},
+			{"tim.vos", "oud_lid", "Oud-lid", ""},
+		},
+		"Huis aan de Oude Delft": {
+			{"anna.dewit", "lid", "Huisoudste", ""},
+			{"maaike.schouten", "lid", "Bewoner", ""},
+			{"koen.vermeulen", "lid", "Bewoner", ""},
+			{"tim.vos", "oud_lid", "Oud-bewoner", ""},
+			{"eva.peters", "lid", "Bewoner", ""},
+		},
+		"Werkgroep Website": {
+			{"noa.deboer", "lid", "Lid", ""},
+			{"lucas.meijer", "lid", "Lid", ""},
+			{"anna.dewit", "lid", "Lid", ""},
+			{"sanne.bakker", "lid", "Lid", ""},
+		},
+		"Werkgroep Feest": {
+			{"emma.smit", "lid", "Lid", ""},
+			{"daan.visser", "lid", "Lid", ""},
+			{"fleur.jansen", "lid", "Lid", ""},
+			{"noa.deboer", "lid", "Lid", ""},
+		},
+		"Barploeg Vrijdag": {
+			{"thomas.mulder", "lid", "Barmedewerker", ""},
+			{"ruben.bos", "lid", "Barmedewerker", ""},
+			{"niels.kok", "lid", "Barmedewerker", ""},
+			{"jesse.vanleeuwen", "lid", "Barmedewerker", ""},
+		},
+	}
+
+	groupOrder := []string{
 		"Feestcommissie 2025-2026",
 		"Feestcommissie 2024-2025",
 		"Activiteitencommissie",
@@ -333,27 +488,18 @@ func seedGroupUsers(db *gorm.DB, groups map[string]*store.Group, users []store.U
 		"Werkgroep Feest",
 		"Barploeg Vrijdag",
 	}
-	roles := []string{"voorzitter", "secretaris", "penningmeester"}
-	titles := []string{"Voorzitter", "Secretaris", "Penningmeester"}
 
-	for groupIndex, name := range orderedGroups {
-		group := groups[name]
+	for _, groupName := range groupOrder {
+		group := groups[groupName]
 		if group == nil {
 			continue
 		}
-
-		status := "lid"
-		if !group.EndDate.IsZero() {
-			status = "oud_lid"
-		}
-
-		memberCount := len(users)
-		if memberCount > len(roles) {
-			memberCount = len(roles)
-		}
-		for i := 0; i < memberCount; i++ {
-			user := users[(groupIndex+i)%len(users)]
-			if err := ensureGroupUser(db, group.ID, user.ID, status, titles[i], roles[i]); err != nil {
+		for _, member := range memberships[groupName] {
+			user, ok := userByUsername[member.username]
+			if !ok {
+				return fmt.Errorf("seed group user: unknown user %q for group %q", member.username, groupName)
+			}
+			if err := ensureGroupUser(db, group.ID, user.ID, member.status, member.title, member.function); err != nil {
 				return err
 			}
 		}

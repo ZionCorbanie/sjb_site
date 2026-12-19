@@ -9,6 +9,7 @@ import (
 	"sjb_site/internal/templates"
 	"sjb_site/internal/templates/components"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -31,19 +32,57 @@ func NewUserHandler(params UserHandlerParams) *UserHandler {
 }
 
 func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
-	RenderCardPage(w, r, "Sint Jansbrug", templates.UserDirectory(true, "/webalmanak/leden", false))
+	cohort, err := h.userStore.GetUsersByJaarlaag(0)
+	if err != nil {
+		http.Error(w, "Error getting users", http.StatusInternalServerError)
+		return
+	}
+
+	RenderCardPage(w, r, "Sint Jansbrug", templates.MemberDirectory(cohort))
 }
 
-// Search returns list of users from search.
+// Search returns the members matching the search query. An empty query
+// restores the grouped-by-cohort overview.
 func (h *UserHandler) Search(w http.ResponseWriter, r *http.Request) {
-	search := r.FormValue("search")
-	users, err := h.userStore.SearchUsers(search)
+	search := strings.TrimSpace(r.FormValue("search"))
+	if search == "" {
+		cohort, err := h.userStore.GetUsersByJaarlaag(0)
+		if err != nil {
+			http.Error(w, "Error getting users", http.StatusInternalServerError)
+			return
+		}
+		RenderTemplate(w, r, templates.DirectoryCohortList(cohort))
+		return
+	}
+
+	entries, err := h.userStore.SearchDirectory(search)
 	if err != nil {
 		http.Error(w, "Error searching users", http.StatusInternalServerError)
 		return
 	}
 
-	RenderTemplate(w, r, templates.UserCards(users, "/webalmanak/leden/"))
+	RenderTemplate(w, r, templates.DirectorySearchResults(entries, search))
+}
+
+// Jaarlaag returns one cohort row for the infinite-scroll overview.
+func (h *UserHandler) Jaarlaag(w http.ResponseWriter, r *http.Request) {
+	index, err := strconv.Atoi(chi.URLParam(r, "jaarlaag"))
+	if err != nil || index < 0 {
+		http.Error(w, "Invalid jaarlaag", http.StatusBadRequest)
+		return
+	}
+
+	cohort, err := h.userStore.GetUsersByJaarlaag(index)
+	if err != nil {
+		http.Error(w, "Error getting users", http.StatusInternalServerError)
+		return
+	}
+	if cohort == nil || len(cohort.Users) == 0 {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
+	RenderTemplate(w, r, templates.DirectoryCohortRow(cohort, index+1))
 }
 
 func (h *UserHandler) Show(w http.ResponseWriter, r *http.Request) {

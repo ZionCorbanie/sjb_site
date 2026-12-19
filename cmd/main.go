@@ -237,6 +237,7 @@ func main() {
 					})
 					r.Get("/", handler.List)
 					r.Post("/", handler.Search)
+					r.Get("/jaar/{jaarlaag}", handler.Jaarlaag)
 
 					r.Get("/{userId}", handler.Show)
 					r.Get("/{userId}/edit", handler.Edit)

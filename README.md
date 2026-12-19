@@ -20,12 +20,16 @@ Momenteel werkt alleen de dev omgeving, maar er is ook een productie omgeving.
 
 ## Dev database
 
-In de development-omgeving vult de app bij het opstarten automatisch alle tabellen met voorbeelddata als die nog leeg zijn. Op een lege database worden daarbij deze accounts aangemaakt:
+In de development-omgeving vult de app bij het opstarten automatisch alle tabellen met voorbeelddata. Ontbrekende testleden en lidmaatschappen worden ook aangevuld als er al andere leden in de database staan. De testdata bevat leden uit meerdere jaarlagen (2021 t/m 2026) en lidmaatschappen van commissies, besturen, jaarclubs, het gilde, het huis, werkgroepen en de barploeg, inclusief historische lidmaatschappen en meelopers.
+
+Accounts met een vast wachtwoord:
 
 * `admin` / `admin123` (admin)
 * `lid` / `lid123` (lid)
 * `lotte` / `lotte123` (lid)
 * `oudlid` / `oudlid123` (oud lid)
+
+De overige testleden hebben allemaal het wachtwoord `lid123`. Hun gebruikersnamen zijn `voornaam.achternaam`, bijvoorbeeld `sanne.bakker` en `koen.vermeulen`.
 
 ## Dir structuur
 

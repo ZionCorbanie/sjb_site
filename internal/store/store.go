@@ -24,6 +24,16 @@ type Session struct {
 	User      User   `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE" json:"user"`
 }
 
+type UserCohort struct {
+	Year  int
+	Users []User
+}
+
+type DirectoryEntry struct {
+	User   User
+	Groups []Group
+}
+
 type Group struct {
 	ID          uint      `gorm:"primaryKey" json:"id"`
 	Name        string    `json:"name" gorm:"type:varchar(255);not null"`
@@ -142,6 +152,8 @@ type UserStore interface {
 	GetUser(username string) (*User, error)
 	GetUserById(userId string) (*User, error)
 	SearchUsers(search string) (*[]User, error)
+	SearchDirectory(search string) (*[]DirectoryEntry, error)
+	GetUsersByJaarlaag(index int) (*UserCohort, error)
 	PatchUser(user User) error
 	DeleteUser(userId string) error
 }

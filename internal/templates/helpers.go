@@ -27,6 +27,34 @@ func userFullName(firstName, lastName string) string {
 	return firstName + " " + lastName
 }
 
+func cohortYearLabel(year int) string {
+	if year <= 1 {
+		return "Onbekend"
+	}
+	return fmt.Sprintf("%d", year)
+}
+
+func memberCountLabel(count int) string {
+	if count == 1 {
+		return "1 lid"
+	}
+	return fmt.Sprintf("%d leden", count)
+}
+
+func searchResultCountLabel(count int) string {
+	if count == 1 {
+		return "1 lid gevonden"
+	}
+	return fmt.Sprintf("%d leden gevonden", count)
+}
+
+func directoryEntryCount(entries *[]store.DirectoryEntry) int {
+	if entries == nil {
+		return 0
+	}
+	return len(*entries)
+}
+
 func votePercent(votes, total int) string {
 	if total <= 0 {
 		return "0.00"

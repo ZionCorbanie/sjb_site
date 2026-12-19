@@ -33,6 +33,18 @@ func (m *UserStoreMock) SearchUsers(search string) (*[]store.User, error) {
 	return users, args.Error(1)
 }
 
+func (m *UserStoreMock) SearchDirectory(search string) (*[]store.DirectoryEntry, error) {
+	args := m.Called(search)
+	entries, _ := args.Get(0).(*[]store.DirectoryEntry)
+	return entries, args.Error(1)
+}
+
+func (m *UserStoreMock) GetUsersByJaarlaag(index int) (*store.UserCohort, error) {
+	args := m.Called(index)
+	cohort, _ := args.Get(0).(*store.UserCohort)
+	return cohort, args.Error(1)
+}
+
 func (m *UserStoreMock) PatchUser(user store.User) error {
 	args := m.Called(user)
 	return args.Error(0)
