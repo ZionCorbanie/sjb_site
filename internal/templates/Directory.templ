@@ -44,7 +44,7 @@ templ DirectoryCohortRow(cohort *store.UserCohort, nextIndex int) {
 			<span class="text-base text-neutral-500">{ memberCountLabel(len(cohort.Users)) }</span>
 			<div class="ml-4 h-1 grow rounded-full bg-stone-300"></div>
 		</div>
-		<div x-show="open" x-transition.opacity class="mx-3 flex flex-wrap justify-between duration-150 ease-in lg:justify-normal lg:space-x-5">
+		<div x-show="open" x-transition.opacity class="mx-1 grid grid-cols-3 gap-x-2 gap-y-3 duration-150 ease-in sm:mx-3 sm:grid-cols-4 md:grid-cols-5 lg:flex lg:flex-wrap lg:justify-normal lg:space-x-5">
 			for _, user := range cohort.Users {
 				@UserCard(user, "/webalmanak/leden/")
 			}

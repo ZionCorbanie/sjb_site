@@ -31,12 +31,14 @@ templ Group(group *store.Group, users *[]store.GroupUser, isVoorzitter bool) {
 		</div>
 	</div>
 
-	<div class="flex flex-wrap justify-between">
+	<div class="grid grid-cols-3 gap-x-0.5 gap-y-2 sm:grid-cols-4 sm:gap-x-1 sm:gap-y-3 md:grid-cols-5 lg:flex lg:flex-wrap lg:justify-between">
 		if users != nil {
 			for _, user := range *users {
-				<a class="flex flex-col rounded-md p-3 hover:bg-stone-100 max-md:items-center lg:flex-row" href={ templ.URL(userLink("/webalmanak/leden/", user.UserID)) }>
-					@components.Avatar(user.User.Image, fmt.Sprintf("Foto van %s", user.User.FirstName), "size-28 shrink-0")
-					<div class="w-30 p-2 text-wrap text-center lg:text-left">
+				<a class="flex min-w-0 flex-col items-center rounded-md p-0.5 text-center hover:bg-stone-100 lg:flex-row lg:p-3 lg:text-left" href={ templ.URL(userLink("/webalmanak/leden/", user.UserID)) }>
+					<div class="aspect-square w-full max-w-28 shrink-0 lg:size-28">
+						@components.Avatar(user.User.Image, fmt.Sprintf("Foto van %s", user.User.FirstName), "h-full w-full")
+					</div>
+					<div class="mt-0.5 w-full text-xs text-wrap sm:text-sm lg:mt-0 lg:w-30 lg:p-2 lg:text-base">
 						<div class="text-red-600">{ user.User.FirstName } { user.User.LastName }</div>
 						<div>{ user.Title }</div>
 					</div>

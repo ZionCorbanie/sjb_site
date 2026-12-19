@@ -57,7 +57,7 @@ templ nav() {
 	<div x-data="{ mobileOpen: false }">
 		<nav class="mt-4 flex justify-between border-t-4 border-red-600 px-4 lg:justify-center lg:pb-2">
 			<div class="flex w-full max-w-6xl justify-between lg:py-4">
-				<a class="static z-100 lg:ml-5" href="/">
+				<a class="static lg:ml-5" href="/">
 					<img class="absolute top-2 hidden h-26 transform transition-transform duration-300 hover:translate-y-2 hover:scale-120 lg:block" src="/static/img/logo.png" alt="Sint Jansbrug logo"/>
 					<img class="absolute top-2 h-18 lg:hidden" src="/static/img/logo-small.png" alt="Sint Jansbrug logo"/>
 					<div class="ml-14 px-2 font-serif text-xl font-weight-medium lg:ml-22 lg:text-3xl">D.S.V. Sint Jansbrug</div>
@@ -173,7 +173,7 @@ templ dropDown(title string, link string, items *[]dropDownItem) {
 }
 
 templ mobile(user *store.User) {
-	<button type="button" x-show="mobileOpen" x-cloak x-transition.opacity class="fixed inset-0 z-50 bg-black/30 lg:hidden" aria-label="Menu sluiten" @click="mobileOpen = false"></button>
+	<button type="button" x-show="mobileOpen" x-cloak x-transition.opacity class="fixed inset-0 z-100 bg-black/30 lg:hidden" aria-label="Menu sluiten" @click="mobileOpen = false"></button>
 	<aside
 		x-show="mobileOpen"
 		x-cloak
@@ -183,7 +183,7 @@ templ mobile(user *store.User) {
 		x-transition:leave="transition ease-in duration-100"
 		x-transition:leave-start="translate-x-0"
 		x-transition:leave-end="translate-x-full"
-		class="fixed right-0 top-0 z-50 flex h-dvh w-72 flex-col justify-between overflow-y-auto bg-white shadow-xl lg:hidden"
+		class="fixed right-0 top-0 z-100 flex h-dvh w-72 flex-col justify-between overflow-y-auto bg-white shadow-xl lg:hidden"
 	>
 		<div>
 			<div class="flex items-center justify-between border-b border-stone-200 px-4 py-3">

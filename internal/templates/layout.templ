@@ -1,9 +1,6 @@
 package templates
 
-import (
-	"os"
-	"sjb_site/internal/templates/components"
-)
+import "sjb_site/internal/templates/components"
 
 templ documentHead(title string) {
 	<!DOCTYPE html>
@@ -20,11 +17,7 @@ templ documentHead(title string) {
 		<script src="/static/script/alert.js"></script>
 		<link rel="stylesheet" href="/static/css/sweetalert2.min.css"/>
 
-		if os.Getenv("env") == "production" {
-			<link rel="stylesheet" href="/static/css/style.min.css"/>
-		} else {
-			<link rel="stylesheet" href="/static/css/style.css"/>
-		}
+		<link rel="stylesheet" href={ stylesheetHref() }/>
 	</head>
 }
 
