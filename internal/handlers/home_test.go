@@ -45,19 +45,26 @@ func (s *stubHomeMenuStore) GetMenuRange(start int, length int) (*[]store.Menu, 
 func (s *stubHomeMenuStore) CreateMenu(menu *store.Menu) error { return nil }
 
 type stubHomeSjaarschStore struct {
-	user  *store.User
-	err   error
-	calls int
-	days  []time.Time
+	user     *store.User
+	jaarclub *store.Group
+	err      error
+	calls    int
+	days     []time.Time
 }
 
-func (s *stubHomeSjaarschStore) GetDailySjaarsch(day time.Time) (*store.User, error) {
+func (s *stubHomeSjaarschStore) GetDailySjaarsch(day time.Time) (*store.DailySjaarsch, error) {
 	s.calls++
 	s.days = append(s.days, day)
-	return s.user, s.err
+	if s.err != nil {
+		return nil, s.err
+	}
+	if s.user == nil {
+		return nil, nil
+	}
+	return &store.DailySjaarsch{User: s.user, Jaarclub: s.jaarclub}, nil
 }
 
-func (s *stubHomeSjaarschStore) ResetDailySjaarsch(day time.Time) (*store.User, error) {
+func (s *stubHomeSjaarschStore) ResetDailySjaarsch(day time.Time) (*store.DailySjaarsch, error) {
 	return nil, errors.New("not used")
 }
 
@@ -71,7 +78,8 @@ func homeTestHandler(sjaarschStore store.SjaarschStore) *HomeHandler {
 
 func TestHomeShowsDailySjaarschForLoggedInUser(t *testing.T) {
 	sjaarschStore := &stubHomeSjaarschStore{
-		user: &store.User{ID: 8, Username: "daan.visser", FirstName: "Daan", LastName: "Visser", Image: "/static/uploads/user/daan.jpg"},
+		user:     &store.User{ID: 8, Username: "daan.visser", FirstName: "Daan", LastName: "Visser", Image: "/static/uploads/user/daan.jpg"},
+		jaarclub: &store.Group{ID: 20, Name: "De Jonge Honden", GroupType: "jaarclub"},
 	}
 	handler := homeTestHandler(sjaarschStore)
 
@@ -89,6 +97,9 @@ func TestHomeShowsDailySjaarschForLoggedInUser(t *testing.T) {
 	body := rec.Body.String()
 	if !strings.Contains(body, "Daan Visser") || !strings.Contains(body, `href="/webalmanak/leden/8"`) {
 		t.Fatalf("expected daily sjaarsch card for Daan Visser in body")
+	}
+	if !strings.Contains(body, "Jaarclub: De Jonge Honden") {
+		t.Fatalf("expected daily sjaarsch card to mention jaarclub")
 	}
 	if strings.Contains(body, "JC incest") {
 		t.Fatalf("did not expect placeholder quote in daily sjaarsch card")

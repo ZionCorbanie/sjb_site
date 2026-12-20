@@ -32,21 +32,24 @@ func NewSjaarschStore(params SjaarschStoreParams) *SjaarschStore {
 	}
 }
 
-func (s *SjaarschStore) GetDailySjaarsch(day time.Time) (*store.User, error) {
+func (s *SjaarschStore) GetDailySjaarsch(day time.Time) (*store.DailySjaarsch, error) {
 	return s.resolveDailySjaarsch(day, false)
 }
 
-func (s *SjaarschStore) ResetDailySjaarsch(day time.Time) (*store.User, error) {
+func (s *SjaarschStore) ResetDailySjaarsch(day time.Time) (*store.DailySjaarsch, error) {
 	return s.resolveDailySjaarsch(day, true)
 }
 
-func (s *SjaarschStore) resolveDailySjaarsch(day time.Time, reset bool) (*store.User, error) {
+func (s *SjaarschStore) resolveDailySjaarsch(day time.Time, reset bool) (*store.DailySjaarsch, error) {
 	dayKey := day.Format("2006-01-02")
 
 	if !reset {
 		selected, found, err := s.getSameDaySjaarsch(day, dayKey)
-		if err != nil || found {
-			return selected, err
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			return s.dailySjaarsch(selected)
 		}
 	}
 
@@ -78,7 +81,41 @@ func (s *SjaarschStore) resolveDailySjaarsch(day time.Time, reset bool) (*store.
 	if err != nil {
 		return nil, err
 	}
-	return selected, nil
+	if selected == nil {
+		return nil, nil
+	}
+	return s.dailySjaarsch(selected)
+}
+
+func (s *SjaarschStore) dailySjaarsch(user *store.User) (*store.DailySjaarsch, error) {
+	jaarclub, err := s.jaarclubForUser(user.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &store.DailySjaarsch{
+		User:     user,
+		Jaarclub: jaarclub,
+	}, nil
+}
+
+// jaarclubForUser returns the jaarclub of a member. Jaarclubs are groups of
+// type "jaarclub" within a member's jaarlaag; a member belongs to one.
+func (s *SjaarschStore) jaarclubForUser(userID uint) (*store.Group, error) {
+	var group store.Group
+	err := s.db.Model(&store.Group{}).
+		Joins("JOIN group_users ON group_users.group_id = groups.id").
+		Where("group_users.user_id = ?", userID).
+		Where("groups.group_type = ?", "jaarclub").
+		Where("(group_users.status IS NULL OR group_users.status <> ?)", "meeloper").
+		Order("groups.start_date DESC, groups.id DESC").
+		Take(&group).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &group, nil
 }
 
 // getSameDaySjaarsch serves the common case without locking or writing: once a

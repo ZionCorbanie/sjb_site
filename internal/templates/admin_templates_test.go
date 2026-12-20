@@ -90,12 +90,14 @@ func TestIndexRendersDailySjaarschAndEmptyState(t *testing.T) {
 		LastName:  "Visser",
 		Image:     "/static/uploads/user/daan.jpg",
 	}
+	jaarclub := &store.Group{ID: 20, Name: "De Jonge Honden", GroupType: "jaarclub"}
 	menu := MenuDay(&store.Menu{})
 
-	body := renderTemplateComponent(t, Index(sjaarsch, nil, menu))
+	body := renderTemplateComponent(t, Index(sjaarsch, jaarclub, nil, menu))
 	for _, want := range []string{
 		"Sjaarsch van de dag",
 		"Daan Visser",
+		"Jaarclub: De Jonge Honden",
 		`href="/webalmanak/leden/8"`,
 		"/static/uploads/user/daan.jpg",
 	} {
@@ -108,12 +110,15 @@ func TestIndexRendersDailySjaarschAndEmptyState(t *testing.T) {
 	}
 
 	usernameOnly := &store.User{ID: 9, Username: "alleen.username"}
-	body = renderTemplateComponent(t, Index(usernameOnly, nil, menu))
+	body = renderTemplateComponent(t, Index(usernameOnly, nil, nil, menu))
 	if !strings.Contains(body, "alleen.username") || !strings.Contains(body, "/static/img/placeholder-150x150.png") {
 		t.Fatalf("expected username and placeholder image fallback in rendered index")
 	}
+	if strings.Contains(body, "Jaarclub:") {
+		t.Fatalf("did not expect jaarclub label when member has no jaarclub")
+	}
 
-	emptyBody := renderTemplateComponent(t, Index(nil, nil, menu))
+	emptyBody := renderTemplateComponent(t, Index(nil, nil, nil, menu))
 	if !strings.Contains(emptyBody, "Geen sjaarsch van de dag gevonden") {
 		t.Fatalf("expected empty state in rendered index")
 	}

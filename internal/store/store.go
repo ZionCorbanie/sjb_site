@@ -119,6 +119,11 @@ type SjaarschState struct {
 	UpdatedAt     time.Time `json:"updated_at"`
 }
 
+type DailySjaarsch struct {
+	User     *User
+	Jaarclub *Group
+}
+
 type AdminStats struct {
 	Users    int64
 	Groups   int64
@@ -252,8 +257,8 @@ type PostStore interface {
 }
 
 type SjaarschStore interface {
-	GetDailySjaarsch(day time.Time) (*User, error)
-	ResetDailySjaarsch(day time.Time) (*User, error)
+	GetDailySjaarsch(day time.Time) (*DailySjaarsch, error)
+	ResetDailySjaarsch(day time.Time) (*DailySjaarsch, error)
 }
 
 type ActivityStore interface {

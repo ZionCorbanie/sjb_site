@@ -50,14 +50,19 @@ func (h *HomeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		c = templates.Externe(posts, menu)
 	} else {
 		var sjaarsch *store.User
+		var jaarclub *store.Group
 		if h.sjaarschStore != nil {
-			sjaarsch, err = h.sjaarschStore.GetDailySjaarsch(time.Now())
+			daily, err := h.sjaarschStore.GetDailySjaarsch(time.Now())
 			if err != nil {
 				http.Error(w, "Error getting sjaarsch van de dag", http.StatusInternalServerError)
 				return
 			}
+			if daily != nil {
+				sjaarsch = daily.User
+				jaarclub = daily.Jaarclub
+			}
 		}
-		c = templates.Index(sjaarsch, posts, menu)
+		c = templates.Index(sjaarsch, jaarclub, posts, menu)
 	}
 
 	RenderPage(w, r, "Sint Jansbrug", c)

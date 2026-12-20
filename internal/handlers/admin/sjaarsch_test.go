@@ -13,19 +13,30 @@ import (
 
 type stubSjaarschStore struct {
 	user       *store.User
+	jaarclub   *store.Group
 	err        error
 	resetCalls []time.Time
 	getCalls   []time.Time
 }
 
-func (s *stubSjaarschStore) GetDailySjaarsch(day time.Time) (*store.User, error) {
+func (s *stubSjaarschStore) GetDailySjaarsch(day time.Time) (*store.DailySjaarsch, error) {
 	s.getCalls = append(s.getCalls, day)
-	return s.user, s.err
+	return s.daily()
 }
 
-func (s *stubSjaarschStore) ResetDailySjaarsch(day time.Time) (*store.User, error) {
+func (s *stubSjaarschStore) ResetDailySjaarsch(day time.Time) (*store.DailySjaarsch, error) {
 	s.resetCalls = append(s.resetCalls, day)
-	return s.user, s.err
+	return s.daily()
+}
+
+func (s *stubSjaarschStore) daily() (*store.DailySjaarsch, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	if s.user == nil {
+		return nil, nil
+	}
+	return &store.DailySjaarsch{User: s.user, Jaarclub: s.jaarclub}, nil
 }
 
 func TestSjaarschResetShufflesLogsAndShowsPopup(t *testing.T) {

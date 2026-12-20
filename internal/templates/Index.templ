@@ -5,7 +5,7 @@ import (
 	"sjb_site/internal/templates/components"
 )
 
-templ Index(sjaarsch *store.User, posts *[]store.Post, menu templ.Component) {
+templ Index(sjaarsch *store.User, jaarclub *store.Group, posts *[]store.Post, menu templ.Component) {
 	<div class="no-scrollbar flex h-full w-full flex-grow flex-col overflow-y-auto bg-fixed">
 		<div class="flex w-full justify-center bg-stone-100">
 			<div class="flex h-full w-full max-w-6xl flex-grow flex-col justify-between py-8 lg:px-8">
@@ -30,6 +30,9 @@ templ Index(sjaarsch *store.User, posts *[]store.Post, menu templ.Component) {
 									<img class="h-full w-full transform object-cover transition-transform duration-300 group-hover:scale-120" src={ image } alt={ "Foto van " + name }/>
 								</div>
 								<div class="text-center text-red-600">{ name }</div>
+								if jaarclub != nil && jaarclub.Name != "" {
+									<div class="mt-1 text-center text-sm text-neutral-700">Jaarclub: { jaarclub.Name }</div>
+								}
 							</div>
 						</a>
 					} else {

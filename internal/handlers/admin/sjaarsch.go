@@ -26,19 +26,20 @@ func NewSjaarschHandler(params SjaarschHandlerParams) *SjaarschHandler {
 }
 
 func (h *SjaarschHandler) Reset(w http.ResponseWriter, r *http.Request) {
-	sjaarsch, err := h.store.ResetDailySjaarsch(time.Now())
+	daily, err := h.store.ResetDailySjaarsch(time.Now())
 	if err != nil {
 		http.Error(w, "Error resetting sjaarsch van de dag", http.StatusInternalServerError)
 		return
 	}
 
-	if sjaarsch == nil {
+	if daily == nil || daily.User == nil {
 		handlers.RecordActivity(h.activityStore, r, "sjaarsch", "reset", 0, "Sjaarsch van de dag opnieuw geschud (geen sjaarschen gevonden)")
 		handlers.SendPopup(w, "Sjaarsch van de dag opnieuw geschud, maar er zijn geen sjaarschen gevonden.")
 		w.WriteHeader(http.StatusOK)
 		return
 	}
 
+	sjaarsch := daily.User
 	name := userDisplayName(sjaarsch.FirstName, sjaarsch.LastName, sjaarsch.Username)
 	if name == "" {
 		name = fmt.Sprintf("lid #%d", sjaarsch.ID)
