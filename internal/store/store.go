@@ -111,6 +111,7 @@ type ActivityFilter struct {
 	PerPage    int
 }
 
+//Sjaarsch van de dag
 type SjaarschState struct {
 	ID            uint      `gorm:"primaryKey" json:"id"`
 	Day           string    `gorm:"type:varchar(10);not null" json:"day"`

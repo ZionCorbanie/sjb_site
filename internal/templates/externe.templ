@@ -209,7 +209,17 @@ templ sticky(active int) {
 templ carrousel() {
 	<div class="relative mb-4 h-80 w-full max-w-240 overflow-hidden md:h-100 md:flex-1 lg:h-126.5 md:rounded-l-4xl">
 		<div id="carousel" class="flex h-full w-full transition-transform duration-500 ease-in-out">
-			<iframe class="h-full w-full flex-shrink-0 object-cover" src="https://www.youtube-nocookie.com/embed/LUnvspyhMgY?&autoplay=1&mute=1&rel=0" title="YouTube video player" frameborder="0" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen allow="autoplay"></iframe>
+			<video
+				class="h-full w-full flex-shrink-0 object-cover"
+				autoplay
+				muted
+				loop
+				playsinline
+				preload="metadata"
+			>
+				<source src="/static/videos/owee.mp4" type="video/mp4"/>
+			</video>
+			//<iframe class="h-full w-full flex-shrink-0 object-cover" src="https://www.youtube-nocookie.com/embed/LUnvspyhMgY?&autoplay=1&mute=1&rel=0" title="YouTube video player" frameborder="0" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen allow="autoplay"></iframe>
 			<img src="/static/img/bestuur.jpg" class="h-full w-full flex-shrink-0 object-cover" alt="Carousel Image"/>
 			<img src="/static/img/placeholder-group.png" class="h-full w-full flex-shrink-0 object-cover" alt="Carousel Image"/>
 		</div>
