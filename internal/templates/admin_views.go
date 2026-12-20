@@ -181,6 +181,9 @@ func adminEditorScrollJS(editorID string) templ.ComponentScript {
 const (
 	adminFieldInputClass  = "mt-1 block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300 placeholder:text-gray-400 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600 sm:text-sm/6"
 	adminFieldSelectClass = "mt-1 block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600 sm:text-sm/6"
+
+	groupMemberInputClass  = "block min-w-0 rounded-md bg-white px-2 py-1 text-xs text-gray-900 outline-1 -outline-offset-1 outline-gray-300 placeholder:text-gray-400 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600"
+	groupMemberSelectClass = "block rounded-md bg-white px-2 py-1 text-xs text-gray-900 outline-1 -outline-offset-1 outline-gray-300 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600"
 )
 
 type AdminSelectOption struct {
@@ -251,6 +254,74 @@ func AdminGroupFunctionOptions() []AdminSelectOption {
 		{Value: "voorzitter", Label: "Voorzitter"},
 		{Value: "secretaris", Label: "Secretaris"},
 		{Value: "penningmeester", Label: "Penningmeester"},
+	}
+}
+
+type GroupMemberSection struct {
+	Status  string
+	Label   string
+	Members []store.GroupUser
+}
+
+func groupMemberStatus(member store.GroupUser) string {
+	switch member.Status {
+	case "meeloper", "oud_lid":
+		return member.Status
+	default:
+		return "lid"
+	}
+}
+
+func groupMemberSections(members []store.GroupUser) []GroupMemberSection {
+	definitions := []struct {
+		Status string
+		Label  string
+	}{
+		{Status: "lid", Label: "Leden"},
+		{Status: "meeloper", Label: "Meelopers"},
+		{Status: "oud_lid", Label: "Oud-leden"},
+	}
+
+	sections := make([]GroupMemberSection, 0, len(definitions))
+	for _, definition := range definitions {
+		section := GroupMemberSection{Status: definition.Status, Label: definition.Label}
+		for _, member := range members {
+			if groupMemberStatus(member) == definition.Status {
+				section.Members = append(section.Members, member)
+			}
+		}
+		if len(section.Members) > 0 {
+			sections = append(sections, section)
+		}
+	}
+	return sections
+}
+
+func groupMemberSectionCountLabel(status string, count int) string {
+	switch status {
+	case "meeloper":
+		if count == 1 {
+			return "1 meeloper"
+		}
+		return fmt.Sprintf("%d meelopers", count)
+	case "oud_lid":
+		if count == 1 {
+			return "1 oud-lid"
+		}
+		return fmt.Sprintf("%d oud-leden", count)
+	default:
+		return memberCountLabel(count)
+	}
+}
+
+func groupMemberAvatarClass(status string, baseClass string) string {
+	switch status {
+	case "meeloper":
+		return baseClass + " grayscale opacity-75"
+	case "oud_lid":
+		return baseClass + " brightness-50"
+	default:
+		return baseClass
 	}
 }
 

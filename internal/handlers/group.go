@@ -19,12 +19,14 @@ import (
 type GroupHandler struct {
 	GroupStore     store.GroupStore
 	GroupUserStore store.GroupUserStore
+	UserStore      store.UserStore
 	ActivityStore  store.ActivityStore
 }
 
 type GroupHandlerParams struct {
 	GroupStore     store.GroupStore
 	GroupUserStore store.GroupUserStore
+	UserStore      store.UserStore
 	ActivityStore  store.ActivityStore
 }
 
@@ -32,6 +34,7 @@ func NewGroupHandler(params GroupHandlerParams) *GroupHandler {
 	return &GroupHandler{
 		GroupStore:     params.GroupStore,
 		GroupUserStore: params.GroupUserStore,
+		UserStore:      params.UserStore,
 		ActivityStore:  params.ActivityStore,
 	}
 }
@@ -158,56 +161,69 @@ func (h *GroupHandler) canEditGroup(r *http.Request, group *store.Group) (bool, 
 	return h.GroupUserStore.IsGroupChair(group.ID, user.ID)
 }
 
+func (h *GroupHandler) loadEditableGroup(w http.ResponseWriter, r *http.Request) (*store.Group, bool) {
+	groupID, err := strconv.ParseUint(chi.URLParam(r, "groupId"), 10, 64)
+	if err != nil || groupID == 0 {
+		http.Error(w, "Ongeldige groep", http.StatusBadRequest)
+		return nil, false
+	}
+
+	group, err := h.GroupStore.GetGroup(strconv.FormatUint(groupID, 10))
+	if err != nil {
+		RenderStatusCardPage(w, r, http.StatusNotFound, "Not Found", templates.NotFound())
+		return nil, false
+	}
+
+	allowed, err := h.canEditGroup(r, group)
+	if err != nil {
+		http.Error(w, "Error checking group permissions", http.StatusInternalServerError)
+		return nil, false
+	}
+	if !allowed {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return nil, false
+	}
+	return group, true
+}
+
+func groupMemberList(groupUserStore store.GroupUserStore, groupID uint) ([]store.GroupUser, error) {
+	members, err := groupUserStore.GetGroupUserByGroup(strconv.FormatUint(uint64(groupID), 10))
+	if err != nil {
+		return nil, err
+	}
+	memberList := []store.GroupUser{}
+	if members != nil {
+		memberList = append(memberList, (*members)...)
+	}
+	return memberList, nil
+}
+
 func renderGroupEditError(w http.ResponseWriter, r *http.Request, message string) {
 	RenderStatusTemplate(w, r, http.StatusBadRequest, templates.AdminFormError("group-edit-error", message))
 }
 
+func renderGroupMemberError(w http.ResponseWriter, r *http.Request, message string) {
+	RenderStatusTemplate(w, r, http.StatusBadRequest, templates.AdminFormError("group-members-error", message))
+}
+
 func (h *GroupHandler) Edit(w http.ResponseWriter, r *http.Request) {
-	groupID, err := strconv.ParseUint(chi.URLParam(r, "groupId"), 10, 64)
-	if err != nil {
-		http.Error(w, "Ongeldige groep", http.StatusBadRequest)
+	group, ok := h.loadEditableGroup(w, r)
+	if !ok {
 		return
 	}
 
-	group, err := h.GroupStore.GetGroup(strconv.FormatUint(groupID, 10))
+	members, err := groupMemberList(h.GroupUserStore, group.ID)
 	if err != nil {
-		RenderStatusCardPage(w, r, http.StatusNotFound, "Not Found", templates.NotFound())
+		http.Error(w, "Error getting group members", http.StatusInternalServerError)
 		return
 	}
 
-	allowed, err := h.canEditGroup(r, group)
-	if err != nil {
-		http.Error(w, "Error checking group permissions", http.StatusInternalServerError)
-		return
-	}
-	if !allowed {
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
-
-	RenderCardPage(w, r, fmt.Sprintf("%s bewerken - Sint Jansbrug", group.Name), templates.GroupEdit(group))
+	RenderCardPage(w, r, fmt.Sprintf("%s bewerken - Sint Jansbrug", group.Name), templates.GroupEdit(group, members))
 }
 
 func (h *GroupHandler) Update(w http.ResponseWriter, r *http.Request) {
-	groupID, err := strconv.ParseUint(chi.URLParam(r, "groupId"), 10, 64)
-	if err != nil {
-		http.Error(w, "Ongeldige groep", http.StatusBadRequest)
-		return
-	}
-
-	group, err := h.GroupStore.GetGroup(strconv.FormatUint(groupID, 10))
-	if err != nil {
-		RenderStatusCardPage(w, r, http.StatusNotFound, "Not Found", templates.NotFound())
-		return
-	}
-
-	allowed, err := h.canEditGroup(r, group)
-	if err != nil {
-		http.Error(w, "Error checking group permissions", http.StatusInternalServerError)
-		return
-	}
-	if !allowed {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+	group, ok := h.loadEditableGroup(w, r)
+	if !ok {
 		return
 	}
 
@@ -265,4 +281,201 @@ func (h *GroupHandler) Update(w http.ResponseWriter, r *http.Request) {
 	SendPopup(w, "Groep aangepast")
 	w.Header().Set("HX-Redirect", fmt.Sprintf("/webalmanak/groep/%d", updated.ID))
 	w.WriteHeader(http.StatusOK)
+}
+
+func groupUserDisplayName(firstName, lastName, fallback string) string {
+	name := strings.TrimSpace(strings.TrimSpace(firstName) + " " + strings.TrimSpace(lastName))
+	if name != "" {
+		return name
+	}
+	return strings.TrimSpace(fallback)
+}
+
+func groupMemberName(member store.GroupUser) string {
+	name := groupUserDisplayName(member.User.FirstName, member.User.LastName, member.User.Username)
+	if name == "" {
+		return fmt.Sprintf("Lid #%d", member.UserID)
+	}
+	return name
+}
+
+func (h *GroupHandler) SearchUsers(w http.ResponseWriter, r *http.Request) {
+	group, ok := h.loadEditableGroup(w, r)
+	if !ok {
+		return
+	}
+
+	basePath := fmt.Sprintf("/webalmanak/groep/%d", group.ID)
+	query := strings.TrimSpace(r.FormValue("q"))
+	if query == "" {
+		RenderTemplate(w, r, templates.GroupMemberUserResults(nil, basePath, ""))
+		return
+	}
+	if h.UserStore == nil {
+		http.Error(w, "Error searching users", http.StatusInternalServerError)
+		return
+	}
+
+	members, err := groupMemberList(h.GroupUserStore, group.ID)
+	if err != nil {
+		http.Error(w, "Error getting group members", http.StatusInternalServerError)
+		return
+	}
+	existing := make(map[uint]bool, len(members))
+	for _, member := range members {
+		existing[member.UserID] = true
+	}
+
+	users, err := h.UserStore.SearchUsers(query)
+	if err != nil {
+		http.Error(w, "Error searching users", http.StatusInternalServerError)
+		return
+	}
+
+	matches := make([]store.User, 0, 10)
+	if users != nil {
+		for _, user := range *users {
+			if existing[user.ID] {
+				continue
+			}
+			matches = append(matches, user)
+			if len(matches) == 10 {
+				break
+			}
+		}
+	}
+
+	RenderTemplate(w, r, templates.GroupMemberUserResults(matches, basePath, query))
+}
+
+func (h *GroupHandler) AddMember(w http.ResponseWriter, r *http.Request) {
+	group, ok := h.loadEditableGroup(w, r)
+	if !ok {
+		return
+	}
+
+	if err := r.ParseForm(); err != nil {
+		renderGroupMemberError(w, r, "Het formulier kon niet worden gelezen.")
+		return
+	}
+
+	userID, err := strconv.ParseUint(strings.TrimSpace(r.FormValue("user_id")), 10, 64)
+	if err != nil || userID == 0 {
+		renderGroupMemberError(w, r, "Kies een geldig lid.")
+		return
+	}
+	if h.UserStore == nil {
+		http.Error(w, "Error adding group member", http.StatusInternalServerError)
+		return
+	}
+
+	user, err := h.UserStore.GetUserById(strconv.FormatUint(userID, 10))
+	if err != nil {
+		renderGroupMemberError(w, r, "Lid niet gevonden.")
+		return
+	}
+
+	if existing, err := h.GroupUserStore.GetGroupUser(group.ID, uint(userID)); err == nil && existing != nil {
+		renderGroupMemberError(w, r, "Dit lid is al aan deze groep gekoppeld.")
+		return
+	}
+
+	member := &store.GroupUser{
+		GroupID: group.ID,
+		UserID:  uint(userID),
+		Status:  "lid",
+		Title:   "Lid",
+	}
+	if err := h.GroupUserStore.CreateGroupUser(member); err != nil {
+		http.Error(w, "Error adding group member", http.StatusInternalServerError)
+		return
+	}
+
+	members, err := groupMemberList(h.GroupUserStore, group.ID)
+	if err != nil {
+		http.Error(w, "Error getting group members", http.StatusInternalServerError)
+		return
+	}
+
+	name := groupUserDisplayName(user.FirstName, user.LastName, user.Username)
+	RecordActivity(h.ActivityStore, r, "group", "member_added", group.ID, fmt.Sprintf("Lid “%s” toegevoegd aan groep “%s”", name, group.Name))
+	SendPopup(w, "Lid toegevoegd")
+	RenderTemplate(w, r, templates.GroupEditMembers(group, members))
+}
+
+func (h *GroupHandler) UpdateMembers(w http.ResponseWriter, r *http.Request) {
+	group, ok := h.loadEditableGroup(w, r)
+	if !ok {
+		return
+	}
+
+	updates, err := ParseGroupMemberUpdates(r)
+	if err != nil {
+		if message, ok := GroupMemberInputMessage(err); ok {
+			renderGroupMemberError(w, r, message)
+			return
+		}
+		http.Error(w, "Error updating group members", http.StatusInternalServerError)
+		return
+	}
+
+	changed, err := ApplyGroupMemberUpdates(group.ID, h.GroupUserStore, updates)
+	if err != nil {
+		if message, ok := GroupMemberInputMessage(err); ok {
+			renderGroupMemberError(w, r, message)
+			return
+		}
+		http.Error(w, "Error updating group members", http.StatusInternalServerError)
+		return
+	}
+
+	members, err := groupMemberList(h.GroupUserStore, group.ID)
+	if err != nil {
+		http.Error(w, "Error getting group members", http.StatusInternalServerError)
+		return
+	}
+
+	for _, member := range changed {
+		RecordActivity(h.ActivityStore, r, "group", "member_updated", group.ID, fmt.Sprintf("Lid “%s” in groep “%s” aangepast", groupMemberName(member), group.Name))
+	}
+	if len(changed) > 0 {
+		SendPopup(w, "Leden opgeslagen")
+	} else {
+		SendPopup(w, "Geen wijzigingen")
+	}
+	RenderTemplate(w, r, templates.GroupEditMembers(group, members))
+}
+
+func (h *GroupHandler) DeleteMember(w http.ResponseWriter, r *http.Request) {
+	group, ok := h.loadEditableGroup(w, r)
+	if !ok {
+		return
+	}
+
+	userID, err := strconv.ParseUint(chi.URLParam(r, "userId"), 10, 64)
+	if err != nil || userID == 0 {
+		http.Error(w, "Ongeldig lid", http.StatusBadRequest)
+		return
+	}
+
+	member, err := h.GroupUserStore.GetGroupUser(group.ID, uint(userID))
+	if err != nil {
+		http.Error(w, "Lid niet gevonden", http.StatusNotFound)
+		return
+	}
+
+	if err := h.GroupUserStore.DeleteGroupUser(group.ID, uint(userID)); err != nil {
+		http.Error(w, "Error deleting group member", http.StatusInternalServerError)
+		return
+	}
+
+	members, err := groupMemberList(h.GroupUserStore, group.ID)
+	if err != nil {
+		http.Error(w, "Error getting group members", http.StatusInternalServerError)
+		return
+	}
+
+	RecordActivity(h.ActivityStore, r, "group", "member_removed", group.ID, fmt.Sprintf("Lid “%s” uit groep “%s” verwijderd", groupMemberName(*member), group.Name))
+	SendPopup(w, "Lid verwijderd")
+	RenderTemplate(w, r, templates.GroupEditMembers(group, members))
 }

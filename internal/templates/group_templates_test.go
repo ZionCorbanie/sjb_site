@@ -110,13 +110,27 @@ func TestAdminGroupViewsRenderAllControlsAndRoles(t *testing.T) {
 		"Status",
 		"Rol",
 		"Voorzitter",
-		`hx-patch="/admin/groepen/5/leden/7"`,
+		"size-8",
+		`aria-label="Status van Emma Smit"`,
+		`aria-label="Rol van Emma Smit"`,
+		`aria-label="Titel van Emma Smit"`,
+		`hx-patch="/admin/groepen/5/leden"`,
 		`hx-delete="/admin/groepen/5/leden/7"`,
 		`hx-get="/admin/groepen/5/leden/zoeken"`,
+		`id="group-members-form"`,
+		`form="group-members-form"`,
+		"Leden opslaan",
+		`name="user_id" value="7"`,
+		`name="status_7"`,
+		`name="function_7"`,
+		`name="title_7"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in rendered admin groups", want)
 		}
+	}
+	if strings.Contains(body, ">Opslaan</button>") {
+		t.Fatalf("did not expect per-member save buttons")
 	}
 	if strings.Contains(body, `hx-delete="/admin/groepen/5"`) == false {
 		t.Fatalf("expected delete action")
@@ -150,9 +164,9 @@ func TestAdminGroupEditorExcludesSelfFromParentOptions(t *testing.T) {
 }
 
 func TestAdminGroupUserResultsAndChairGroupEditRenderForms(t *testing.T) {
-	users := []store.User{{ID: 8, FirstName: "Daan", LastName: "Visser", Username: "daan.visser", Email: "daan@sjb.local"}}
+	users := []store.User{{ID: 8, FirstName: "Daan", LastName: "Visser", Username: "daan.visser", Email: "daan@sjb.local", Image: "/static/uploads/user/daan.jpg"}}
 	body := renderTemplateComponent(t, AdminGroupUserResults(users, 5, "daan"))
-	for _, want := range []string{"Daan Visser", "Toevoegen", `hx-post="/admin/groepen/5/leden"`, "daan.visser"} {
+	for _, want := range []string{"Daan Visser", "Toevoegen", `hx-post="/admin/groepen/5/leden"`, "daan.visser", "size-8", "/static/uploads/user/daan.jpg"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in user search results, got %s", want, body)
 		}
@@ -163,16 +177,100 @@ func TestAdminGroupUserResultsAndChairGroupEditRenderForms(t *testing.T) {
 	}
 
 	group := &store.Group{ID: 5, Name: "Activiteitencommissie", GroupType: "commissie", StartDate: time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)}
-	editBody := renderTemplateComponent(t, GroupEdit(group))
+	members := []store.GroupUser{{
+		GroupID:  5,
+		UserID:   7,
+		Status:   "lid",
+		Title:    "Voorzitter",
+		Function: "voorzitter",
+		User:     store.User{ID: 7, FirstName: "Emma", LastName: "Smit", Username: "emma.smit", Image: "/static/uploads/user/emma.jpg"},
+	}}
+	editBody := renderTemplateComponent(t, GroupEdit(group, members))
 	for _, want := range []string{
 		"Groep bewerken",
+		"Groepgegevens",
+		"Leden en rollen",
 		"Terug naar groep",
 		`hx-patch="/webalmanak/groep/5/edit"`,
 		`id="group-edit-error"`,
 		"Wijzigingen opslaan",
+		`id="group-members"`,
+		`hx-get="/webalmanak/groep/5/leden/zoeken"`,
+		`hx-patch="/webalmanak/groep/5/leden"`,
+		`hx-delete="/webalmanak/groep/5/leden/7"`,
+		`id="group-members-form"`,
+		`form="group-members-form"`,
+		"Leden opslaan",
+		`name="user_id" value="7"`,
+		`name="status_7"`,
+		`name="function_7"`,
+		`name="title_7"`,
+		"Emma Smit",
+		"size-8",
+		"/static/uploads/user/emma.jpg",
 	} {
 		if !strings.Contains(editBody, want) {
 			t.Fatalf("expected %q in group edit page", want)
 		}
+	}
+	if strings.Contains(editBody, ">Opslaan</button>") {
+		t.Fatalf("did not expect per-member save buttons in chair edit page")
+	}
+	publicResults := renderTemplateComponent(t, GroupMemberUserResults(users, "/webalmanak/groep/5", "daan"))
+	for _, want := range []string{"Daan Visser", "Toevoegen", `hx-post="/webalmanak/groep/5/leden"`, "size-8", "/static/uploads/user/daan.jpg"} {
+		if !strings.Contains(publicResults, want) {
+			t.Fatalf("expected %q in public user search results, got %s", want, publicResults)
+		}
+	}
+	if strings.Contains(editBody, `select name="group_type"`) || strings.Contains(editBody, `select name="parent_id"`) {
+		t.Fatalf("expected chair group edit to hide type and parent controls")
+	}
+}
+
+func TestGroupMemberSectionsRenderTintsAndBulkSave(t *testing.T) {
+	group := &store.Group{ID: 5, Name: "Activiteitencommissie", GroupType: "commissie", StartDate: time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)}
+	members := []store.GroupUser{
+		{GroupID: 5, UserID: 7, Status: "lid", Title: "Voorzitter", Function: "voorzitter", User: store.User{ID: 7, FirstName: "Emma", LastName: "Smit", Username: "emma.smit", Image: "/static/uploads/user/emma.jpg"}},
+		{GroupID: 5, UserID: 8, Status: "meeloper", Title: "Meeloper", User: store.User{ID: 8, FirstName: "Daan", LastName: "Visser", Username: "daan.visser", Image: "/static/uploads/user/daan.jpg"}},
+		{GroupID: 5, UserID: 9, Status: "oud_lid", Title: "Oud-lid", User: store.User{ID: 9, FirstName: "Lotte", LastName: "de Vries", Username: "lotte", Image: "/static/uploads/user/lotte.jpg"}},
+	}
+
+	adminBody := renderTemplateComponent(t, AdminGroupMembers(group, members))
+	for _, want := range []string{
+		`<h4 class="text-sm font-medium text-neutral-900">Leden</h4>`,
+		`<h4 class="text-sm font-medium text-neutral-900">Meelopers</h4>`,
+		`<h4 class="text-sm font-medium text-neutral-900">Oud-leden</h4>`,
+		"1 meeloper",
+		"1 oud-lid",
+		`hx-patch="/admin/groepen/5/leden"`,
+		"Leden opslaan",
+		"size-8 grayscale opacity-75",
+		"size-8 brightness-50",
+	} {
+		if !strings.Contains(adminBody, want) {
+			t.Fatalf("expected %q in admin member sections, got %s", want, adminBody)
+		}
+	}
+	if strings.Index(adminBody, ">Leden</h4>") > strings.Index(adminBody, ">Meelopers</h4>") || strings.Index(adminBody, ">Meelopers</h4>") > strings.Index(adminBody, ">Oud-leden</h4>") {
+		t.Fatalf("expected sections ordered Leden, Meelopers, Oud-leden")
+	}
+
+	publicBody := renderTemplateComponent(t, Group(group, &members, false))
+	for _, want := range []string{
+		">Leden</h2>",
+		">Meelopers</h2>",
+		">Oud-leden</h2>",
+		"h-full w-full grayscale opacity-75",
+		"h-full w-full brightness-50",
+		"Emma Smit",
+		"Daan Visser",
+		"Lotte de Vries",
+	} {
+		if !strings.Contains(publicBody, want) {
+			t.Fatalf("expected %q in public group sections, got %s", want, publicBody)
+		}
+	}
+	if strings.Index(publicBody, ">Leden</h2>") > strings.Index(publicBody, ">Meelopers</h2>") || strings.Index(publicBody, ">Meelopers</h2>") > strings.Index(publicBody, ">Oud-leden</h2>") {
+		t.Fatalf("expected public sections ordered Leden, Meelopers, Oud-leden")
 	}
 }

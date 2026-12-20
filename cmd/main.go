@@ -261,6 +261,7 @@ func main() {
 				handler := handlers.NewGroupHandler(handlers.GroupHandlerParams{
 					GroupStore:     groupStore,
 					GroupUserStore: groupUserStore,
+					UserStore:      userStore,
 					ActivityStore:  activityStore,
 				})
 				r.Route("/jaarclubs", func(r chi.Router) {
@@ -282,6 +283,10 @@ func main() {
 				r.Get("/groep/{groupId}", handler.Show)
 				r.Get("/groep/{groupId}/edit", handler.Edit)
 				r.Patch("/groep/{groupId}/edit", handler.Update)
+				r.Get("/groep/{groupId}/leden/zoeken", handler.SearchUsers)
+				r.Post("/groep/{groupId}/leden", handler.AddMember)
+				r.Patch("/groep/{groupId}/leden", handler.UpdateMembers)
+				r.Delete("/groep/{groupId}/leden/{userId}", handler.DeleteMember)
 			})
 		})
 
@@ -388,7 +393,7 @@ func main() {
 				r.Delete("/{groupId}", handler.Delete)
 				r.Get("/{groupId}/leden/zoeken", handler.SearchUsers)
 				r.Post("/{groupId}/leden", handler.AddMember)
-				r.Patch("/{groupId}/leden/{userId}", handler.UpdateMember)
+				r.Patch("/{groupId}/leden", handler.UpdateMembers)
 				r.Delete("/{groupId}/leden/{userId}", handler.DeleteMember)
 			})
 		})

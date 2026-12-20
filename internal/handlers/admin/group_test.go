@@ -507,15 +507,20 @@ func TestAdminGroupMemberAddUpdateRoleAndDelete(t *testing.T) {
 	handler := newAdminGroupTestHandler(groupStore, groupUserStore, userStore, activityStore)
 	actor := &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"}
 
-	// Update the existing member's role to chair.
-	form := url.Values{"status": {"lid"}, "function": {"voorzitter"}, "title": {"Voorzitter"}}
-	req := httptest.NewRequest(http.MethodPatch, "/admin/groepen/5/leden/7", strings.NewReader(form.Encode()))
+	// Save all member changes at once via the bulk endpoint.
+	form := url.Values{
+		"user_id":    {"7"},
+		"status_7":   {"lid"},
+		"function_7": {"voorzitter"},
+		"title_7":    {"Voorzitter"},
+	}
+	req := httptest.NewRequest(http.MethodPatch, "/admin/groepen/5/leden", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("HX-Request", "true")
-	req = withChiParams(req, map[string]string{"groupId": "5", "userId": "7"})
+	req = withChiParams(req, map[string]string{"groupId": "5"})
 	req = withAdminGroupUser(req, actor)
 	rec := httptest.NewRecorder()
-	handler.UpdateMember(rec, req)
+	handler.UpdateMembers(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
@@ -528,11 +533,11 @@ func TestAdminGroupMemberAddUpdateRoleAndDelete(t *testing.T) {
 		t.Fatalf("unexpected updated member: %+v", updated)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `id="group-members"`) || !strings.Contains(body, `value="voorzitter"`) {
+	if !strings.Contains(body, `id="group-members"`) || !strings.Contains(body, `hx-patch="/admin/groepen/5/leden"`) || !strings.Contains(body, `value="voorzitter"`) {
 		t.Fatalf("expected updated members partial, got %q", body)
 	}
-	if !strings.Contains(rec.Header().Get("HX-Trigger"), "Lid aangepast") {
-		t.Fatalf("expected member update popup")
+	if !strings.Contains(rec.Header().Get("HX-Trigger"), "Leden opgeslagen") {
+		t.Fatalf("expected bulk member save popup")
 	}
 	if len(activityStore.entries) != 1 || activityStore.entries[0].Action != "member_updated" || !strings.Contains(activityStore.entries[0].Summary, "Emma Smit") {
 		t.Fatalf("unexpected member activity entries: %+v", activityStore.entries)
@@ -541,14 +546,19 @@ func TestAdminGroupMemberAddUpdateRoleAndDelete(t *testing.T) {
 		t.Fatalf("expected member to be chair after update")
 	}
 
-	// Invalid role is rejected.
-	badForm := url.Values{"status": {"lid"}, "function": {"koning"}, "title": {"Voorzitter"}}
-	badReq := httptest.NewRequest(http.MethodPatch, "/admin/groepen/5/leden/7", strings.NewReader(badForm.Encode()))
+	// Invalid role is rejected without saving anything.
+	badForm := url.Values{
+		"user_id":    {"7"},
+		"status_7":   {"lid"},
+		"function_7": {"koning"},
+		"title_7":    {"Voorzitter"},
+	}
+	badReq := httptest.NewRequest(http.MethodPatch, "/admin/groepen/5/leden", strings.NewReader(badForm.Encode()))
 	badReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	badReq = withChiParams(badReq, map[string]string{"groupId": "5", "userId": "7"})
+	badReq = withChiParams(badReq, map[string]string{"groupId": "5"})
 	badReq = withAdminGroupUser(badReq, actor)
 	badRec := httptest.NewRecorder()
-	handler.UpdateMember(badRec, badReq)
+	handler.UpdateMembers(badRec, badReq)
 	if badRec.Code != http.StatusBadRequest || !strings.Contains(badRec.Body.String(), "Kies een geldige rol.") {
 		t.Fatalf("expected invalid role error, got %d: %s", badRec.Code, badRec.Body.String())
 	}
@@ -621,6 +631,106 @@ func TestAdminGroupMemberAddUpdateRoleAndDelete(t *testing.T) {
 	}
 	if len(activityStore.entries) != 3 || activityStore.entries[2].Action != "member_removed" || !strings.Contains(activityStore.entries[2].Summary, "Daan Visser") {
 		t.Fatalf("unexpected activity after removing member: %+v", activityStore.entries)
+	}
+}
+
+func TestAdminGroupBulkMemberUpdateSavesAllAndSkipsUnchanged(t *testing.T) {
+	emma := store.User{ID: 7, FirstName: "Emma", LastName: "Smit", Username: "emma.smit", Email: "emma@sjb.local"}
+	daan := store.User{ID: 8, FirstName: "Daan", LastName: "Visser", Username: "daan.visser", Email: "daan@sjb.local"}
+	groupStore := &stubAdminGroupStore{groups: []store.Group{{ID: 5, Name: "Activiteitencommissie", GroupType: "commissie"}}}
+	groupUserStore := &stubAdminGroupUserStore{members: []store.GroupUser{
+		{GroupID: 5, UserID: 7, Status: "lid", Title: "Voorzitter", Function: "voorzitter", User: emma},
+		{GroupID: 5, UserID: 8, Status: "meeloper", Title: "Meeloper", User: daan},
+	}}
+	activityStore := &stubAdminActivityStore{}
+	handler := newAdminGroupTestHandler(groupStore, groupUserStore, &stubAdminUserStore{}, activityStore)
+	actor := &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"}
+
+	save := func(fields url.Values) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPatch, "/admin/groepen/5/leden", strings.NewReader(fields.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("HX-Request", "true")
+		req = withChiParams(req, map[string]string{"groupId": "5"})
+		req = withAdminGroupUser(req, actor)
+		rec := httptest.NewRecorder()
+		handler.UpdateMembers(rec, req)
+		return rec
+	}
+
+	// Emma is unchanged, Daan moves to oud_lid: only Daan is persisted and logged.
+	rec := save(url.Values{
+		"user_id":    {"7", "8"},
+		"status_7":   {"lid"},
+		"function_7": {"voorzitter"},
+		"title_7":    {"Voorzitter"},
+		"status_8":   {"oud_lid"},
+		"function_8": {""},
+		"title_8":    {"Oud-lid"},
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(groupUserStore.updated) != 1 || groupUserStore.updated[0].UserID != 8 {
+		t.Fatalf("expected only Daan to be updated, got %+v", groupUserStore.updated)
+	}
+	updated := groupUserStore.updated[0]
+	if updated.Status != "oud_lid" || updated.Function != "" || updated.Title != "Oud-lid" {
+		t.Fatalf("unexpected updated member: %+v", updated)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{`>Leden</h4>`, `>Oud-leden</h4>`, `size-8 brightness-50`, "Leden opslaan"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in bulk update response", want)
+		}
+	}
+	if strings.Contains(body, `>Meelopers</h4>`) {
+		t.Fatalf("expected empty meelopers section to be hidden")
+	}
+	if !strings.Contains(rec.Header().Get("HX-Trigger"), "Leden opgeslagen") {
+		t.Fatalf("expected bulk save popup, got %q", rec.Header().Get("HX-Trigger"))
+	}
+	if len(activityStore.entries) != 1 || activityStore.entries[0].Action != "member_updated" || !strings.Contains(activityStore.entries[0].Summary, "Daan Visser") {
+		t.Fatalf("unexpected activity entries: %+v", activityStore.entries)
+	}
+
+	// Saving again without changes is a no-op and does not add activity.
+	noop := save(url.Values{
+		"user_id":    {"7", "8"},
+		"status_7":   {"lid"},
+		"function_7": {"voorzitter"},
+		"title_7":    {"Voorzitter"},
+		"status_8":   {"oud_lid"},
+		"function_8": {""},
+		"title_8":    {"Oud-lid"},
+	})
+	if noop.Code != http.StatusOK {
+		t.Fatalf("expected 200 for no-op save, got %d: %s", noop.Code, noop.Body.String())
+	}
+	if len(groupUserStore.updated) != 1 {
+		t.Fatalf("expected no extra updates for unchanged members, got %+v", groupUserStore.updated)
+	}
+	if len(activityStore.entries) != 1 {
+		t.Fatalf("expected no extra activity entries for unchanged members, got %+v", activityStore.entries)
+	}
+	if !strings.Contains(noop.Header().Get("HX-Trigger"), "Geen wijzigingen") {
+		t.Fatalf("expected no-change popup, got %q", noop.Header().Get("HX-Trigger"))
+	}
+
+	// Unknown member ids are rejected before any update is applied.
+	bad := save(url.Values{
+		"user_id":      {"7", "999"},
+		"status_7":     {"meeloper"},
+		"function_7":   {""},
+		"title_7":      {"Meeloper"},
+		"status_999":   {"lid"},
+		"function_999": {""},
+		"title_999":    {"Lid"},
+	})
+	if bad.Code != http.StatusBadRequest || !strings.Contains(bad.Body.String(), "Lid niet gevonden.") {
+		t.Fatalf("expected unknown member error, got %d: %s", bad.Code, bad.Body.String())
+	}
+	if len(groupUserStore.updated) != 1 {
+		t.Fatalf("expected invalid bulk request not to apply partial updates")
 	}
 }
 

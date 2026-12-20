@@ -383,23 +383,10 @@ func (h *GroupHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 	handlers.RenderTemplate(w, r, templates.AdminGroupMembers(group, *members))
 }
 
-func validMemberStatus(status string) bool {
-	return status == "lid" || status == "oud_lid" || status == "meeloper"
-}
-
-func validMemberFunction(function string) bool {
-	return function == "" || function == "voorzitter" || function == "secretaris" || function == "penningmeester"
-}
-
-func (h *GroupHandler) UpdateMember(w http.ResponseWriter, r *http.Request) {
+func (h *GroupHandler) UpdateMembers(w http.ResponseWriter, r *http.Request) {
 	groupID, err := parseIDParam(r, "groupId")
 	if err != nil {
 		http.Error(w, "Ongeldige groep", http.StatusBadRequest)
-		return
-	}
-	userID, err := parseIDParam(r, "userId")
-	if err != nil {
-		http.Error(w, "Ongeldig lid", http.StatusBadRequest)
 		return
 	}
 
@@ -409,40 +396,23 @@ func (h *GroupHandler) UpdateMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	member, err := h.groupUserStore.GetGroupUser(group.ID, userID)
+	updates, err := handlers.ParseGroupMemberUpdates(r)
 	if err != nil {
-		http.Error(w, "Lid niet gevonden", http.StatusNotFound)
+		if message, ok := handlers.GroupMemberInputMessage(err); ok {
+			renderFormError(w, r, "group-members-error", message)
+			return
+		}
+		http.Error(w, "Error updating group members", http.StatusInternalServerError)
 		return
 	}
 
-	if err := r.ParseForm(); err != nil {
-		renderFormError(w, r, "group-members-error", "Het formulier kon niet worden gelezen.")
-		return
-	}
-
-	status := strings.TrimSpace(r.FormValue("status"))
-	if !validMemberStatus(status) {
-		renderFormError(w, r, "group-members-error", "Kies een geldige status.")
-		return
-	}
-
-	function := strings.TrimSpace(r.FormValue("function"))
-	if !validMemberFunction(function) {
-		renderFormError(w, r, "group-members-error", "Kies een geldige rol.")
-		return
-	}
-
-	title := strings.TrimSpace(r.FormValue("title"))
-	if len([]rune(title)) > 255 {
-		renderFormError(w, r, "group-members-error", "De titel mag maximaal 255 tekens bevatten.")
-		return
-	}
-
-	member.Status = status
-	member.Function = function
-	member.Title = title
-	if err := h.groupUserStore.UpdateGroupUser(member); err != nil {
-		http.Error(w, "Error updating group member", http.StatusInternalServerError)
+	changed, err := handlers.ApplyGroupMemberUpdates(group.ID, h.groupUserStore, updates)
+	if err != nil {
+		if message, ok := handlers.GroupMemberInputMessage(err); ok {
+			renderFormError(w, r, "group-members-error", message)
+			return
+		}
+		http.Error(w, "Error updating group members", http.StatusInternalServerError)
 		return
 	}
 
@@ -452,8 +422,14 @@ func (h *GroupHandler) UpdateMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RecordActivity(h.activityStore, r, "group", "member_updated", group.ID, fmt.Sprintf("Lid “%s” in groep “%s” aangepast", groupMemberName(*member), group.Name))
-	handlers.SendPopup(w, "Lid aangepast")
+	for _, member := range changed {
+		handlers.RecordActivity(h.activityStore, r, "group", "member_updated", group.ID, fmt.Sprintf("Lid “%s” in groep “%s” aangepast", groupMemberName(member), group.Name))
+	}
+	if len(changed) > 0 {
+		handlers.SendPopup(w, "Leden opgeslagen")
+	} else {
+		handlers.SendPopup(w, "Geen wijzigingen")
+	}
 	handlers.RenderTemplate(w, r, templates.AdminGroupMembers(group, *members))
 }
 
