@@ -354,6 +354,9 @@ func TestAdminGroupCreateUnderUmbrella(t *testing.T) {
 	if saved.Group.Email != "activiteiten@sjb.local" || saved.Group.Description != "Borrels en activiteiten organiseren." {
 		t.Fatalf("unexpected group details: %+v", saved.Group)
 	}
+	if saved.Group.Prefix != "Com" {
+		t.Fatalf("expected default commissie prefix Com, got %q", saved.Group.Prefix)
+	}
 	if saved.Group.Image != "/static/img/placeholder-group.png" {
 		t.Fatalf("unexpected default image: %q", saved.Group.Image)
 	}
@@ -408,6 +411,11 @@ func TestAdminGroupCreateValidation(t *testing.T) {
 			fields: map[string]string{"name": "Testgroep", "group_type": "commissie", "parent_id": "2", "start_date": "2026-09-01"},
 			want:   "Kies een geldige overkoepelende groep.",
 		},
+		{
+			name:   "prefix too long",
+			fields: map[string]string{"name": "Testgroep", "prefix": strings.Repeat("a", 21), "group_type": "commissie", "start_date": "2026-09-01"},
+			want:   "De prefix mag maximaal 20 tekens bevatten.",
+		},
 	}
 
 	for _, tc := range cases {
@@ -441,6 +449,64 @@ func TestAdminGroupCreateValidation(t *testing.T) {
 	}
 }
 
+func TestAdminGroupCreatePrefixDefaultsAndExplicitPrefix(t *testing.T) {
+	defaults := map[string]string{
+		"jaarclub":        "J.C.",
+		"gilde":           "Gilde",
+		"commissie":       "Com",
+		"bestuur":         "Bestuur",
+		"ondervereniging": "Ondervereniging",
+		"huis":            "Huize",
+		"werkgroep":       "WG",
+		"barploeg":        "Barploeg",
+		"overkoepelend":   "",
+	}
+	for groupType, wantPrefix := range defaults {
+		t.Run(groupType, func(t *testing.T) {
+			groupStore := &stubAdminGroupStore{}
+			handler := newAdminGroupTestHandler(groupStore, &stubAdminGroupUserStore{}, &stubAdminUserStore{}, &stubAdminActivityStore{})
+
+			req := promoFormRequest(t, http.MethodPost, "/admin/groepen", map[string]string{
+				"name":       "Testgroep",
+				"group_type": groupType,
+				"start_date": "2026-09-01",
+				"prefix":     "   ",
+			})
+			req = withAdminGroupUser(req, &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"})
+			rec := httptest.NewRecorder()
+			handler.Create(rec, req)
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+			}
+			if len(groupStore.saved) != 1 {
+				t.Fatalf("expected 1 saved group, got %d", len(groupStore.saved))
+			}
+			if got := groupStore.saved[0].Group.Prefix; got != wantPrefix {
+				t.Fatalf("expected prefix %q for %s, got %q", wantPrefix, groupType, got)
+			}
+		})
+	}
+
+	groupStore := &stubAdminGroupStore{}
+	handler := newAdminGroupTestHandler(groupStore, &stubAdminGroupUserStore{}, &stubAdminUserStore{}, &stubAdminActivityStore{})
+	req := promoFormRequest(t, http.MethodPost, "/admin/groepen", map[string]string{
+		"name":       "Eigen jaarclub",
+		"group_type": "jaarclub",
+		"start_date": "2026-09-01",
+		"prefix":     "  H.J.C.  ",
+	})
+	req = withAdminGroupUser(req, &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"})
+	rec := httptest.NewRecorder()
+	handler.Create(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(groupStore.saved) != 1 || groupStore.saved[0].Group.Prefix != "H.J.C." {
+		t.Fatalf("expected trimmed explicit prefix H.J.C., got %+v", groupStore.saved)
+	}
+}
+
 func TestAdminGroupUpdateReplacesHierarchyAndLogs(t *testing.T) {
 	groupStore := &stubAdminGroupStore{
 		groups: []store.Group{
@@ -454,6 +520,7 @@ func TestAdminGroupUpdateReplacesHierarchyAndLogs(t *testing.T) {
 
 	req := promoFormRequest(t, http.MethodPut, "/admin/groepen/5", map[string]string{
 		"name":        "Nieuwe naam",
+		"prefix":      "Nieuw",
 		"group_type":  "commissie",
 		"parent_id":   "0",
 		"start_date":  "2026-09-01",
@@ -474,7 +541,7 @@ func TestAdminGroupUpdateReplacesHierarchyAndLogs(t *testing.T) {
 		t.Fatalf("expected 1 saved group, got %d", len(groupStore.saved))
 	}
 	saved := groupStore.saved[0]
-	if saved.Group.ID != 5 || saved.Group.Name != "Nieuwe naam" || saved.ParentID != 0 {
+	if saved.Group.ID != 5 || saved.Group.Name != "Nieuwe naam" || saved.Group.Prefix != "Nieuw" || saved.ParentID != 0 {
 		t.Fatalf("unexpected saved group: %+v", saved)
 	}
 	if saved.Group.StartDate.Format("2006-01-02") != "2026-09-01" || saved.Group.EndDate.Format("2006-01-02") != "2027-09-01" {
@@ -488,6 +555,33 @@ func TestAdminGroupUpdateReplacesHierarchyAndLogs(t *testing.T) {
 	}
 	if trigger := rec.Header().Get("HX-Trigger"); !strings.Contains(trigger, "Groep aangepast") {
 		t.Fatalf("expected popup trigger, got %q", trigger)
+	}
+}
+
+func TestAdminGroupUpdateBlankPrefixUsesDefaultForNewType(t *testing.T) {
+	groupStore := &stubAdminGroupStore{
+		groups: []store.Group{
+			{ID: 5, Name: "Groep", Prefix: "Oud", GroupType: "commissie"},
+		},
+	}
+	handler := newAdminGroupTestHandler(groupStore, &stubAdminGroupUserStore{}, &stubAdminUserStore{}, &stubAdminActivityStore{})
+
+	req := promoFormRequest(t, http.MethodPut, "/admin/groepen/5", map[string]string{
+		"name":       "Groep",
+		"prefix":     "",
+		"group_type": "jaarclub",
+		"start_date": "2026-09-01",
+	})
+	req = withChiParams(req, map[string]string{"groupId": "5"})
+	req = withAdminGroupUser(req, &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"})
+	rec := httptest.NewRecorder()
+	handler.Update(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(groupStore.saved) != 1 || groupStore.saved[0].Group.Prefix != "J.C." {
+		t.Fatalf("expected blank prefix to use jaarclub default J.C., got %+v", groupStore.saved)
 	}
 }
 

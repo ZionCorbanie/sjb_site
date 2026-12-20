@@ -235,6 +235,7 @@ func publicGroupFixture() *store.Group {
 	return &store.Group{
 		ID:          5,
 		Name:        "Activiteitencommissie",
+		Prefix:      "Com",
 		GroupType:   "commissie",
 		StartDate:   time.Date(2026, 9, 1, 0, 0, 0, 0, time.Local),
 		Description: "Borrels en activiteiten organiseren.",
@@ -363,14 +364,15 @@ func TestGroupUpdateByChairPreservesStructure(t *testing.T) {
 	handler := NewGroupHandler(GroupHandlerParams{GroupStore: groupStore, GroupUserStore: groupUserStore, ActivityStore: activityStore})
 
 	req := groupMultipartRequest(t, http.MethodPatch, "/webalmanak/groep/5/edit", map[string]string{
-		"name":        "Activiteitencommissie 2026",
-		"start_date":  "2026-09-01",
-		"end_date":    "2027-09-01",
+		"name":        "Stiekem",
+		"prefix":      "Hack",
+		"start_date":  "2027-01-01",
+		"end_date":    "2028-01-01",
+		"group_type":  "overkoepelend",
+		"parent_id":   "0",
 		"email":       "nieuw@sjb.local",
 		"website":     "https://sjb.local/activiteiten",
 		"description": "Bijgewerkte omschrijving",
-		"group_type":  "overkoepelend",
-		"parent_id":   "0",
 	})
 	req = req.WithContext(context.WithValue(req.Context(), middleware.UserKey, chair))
 	rec := httptest.NewRecorder()
@@ -383,14 +385,14 @@ func TestGroupUpdateByChairPreservesStructure(t *testing.T) {
 		t.Fatalf("expected 1 saved group, got %d", len(groupStore.saved))
 	}
 	saved := groupStore.saved[0]
-	if saved.ID != 5 || saved.Name != "Activiteitencommissie 2026" || saved.GroupType != "commissie" {
-		t.Fatalf("unexpected saved group: %+v", saved)
+	if saved.ID != 5 || saved.Name != "Activiteitencommissie" || saved.Prefix != "Com" || saved.GroupType != "commissie" {
+		t.Fatalf("expected chair update to preserve name, prefix and type, got %+v", saved)
 	}
-	if saved.Email != "nieuw@sjb.local" || saved.Description != "Bijgewerkte omschrijving" {
+	if saved.Email != "nieuw@sjb.local" || saved.Website != "https://sjb.local/activiteiten" || saved.Description != "Bijgewerkte omschrijving" {
 		t.Fatalf("unexpected updated details: %+v", saved)
 	}
-	if saved.EndDate.Format("2006-01-02") != "2027-09-01" {
-		t.Fatalf("unexpected end date: %v", saved.EndDate)
+	if saved.StartDate.Format("2006-01-02") != "2026-09-01" || !saved.EndDate.IsZero() {
+		t.Fatalf("expected chair update to preserve dates, got %+v", saved)
 	}
 	if saved.Image != "/static/img/placeholder-group.png" {
 		t.Fatalf("expected old image to be preserved, got %q", saved.Image)
@@ -402,7 +404,7 @@ func TestGroupUpdateByChairPreservesStructure(t *testing.T) {
 		t.Fatalf("expected 1 activity entry, got %d", len(activityStore.entries))
 	}
 	entry := activityStore.entries[0]
-	if entry.EntityType != "group" || entry.Action != "updated" || entry.EntityID != 5 || !strings.Contains(entry.Summary, "Activiteitencommissie 2026") {
+	if entry.EntityType != "group" || entry.Action != "updated" || entry.EntityID != 5 || !strings.Contains(entry.Summary, "Activiteitencommissie") {
 		t.Fatalf("unexpected activity entry: %+v", entry)
 	}
 	if redirect := rec.Header().Get("HX-Redirect"); redirect != "/webalmanak/groep/5" {
@@ -437,14 +439,10 @@ func TestGroupUpdateByNonChairForbiddenAndValidation(t *testing.T) {
 		fields map[string]string
 		want   string
 	}{
-		{"missing name", map[string]string{"name": "", "start_date": "2026-09-01"}, "Vul een naam voor de groep in."},
-		{"bad start", map[string]string{"name": "Test", "start_date": "morgen"}, "Kies een geldige startdatum."},
-		{"bad end", map[string]string{"name": "Test", "start_date": "2026-09-01", "end_date": "2027-09-01"}, ""},
-		{"end before start", map[string]string{"name": "Test", "start_date": "2026-09-10", "end_date": "2026-09-01"}, "De einddatum mag niet voor de startdatum liggen."},
+		{"email too long", map[string]string{"email": strings.Repeat("a", 256)}, "Het e-mailadres mag maximaal 255 tekens bevatten."},
+		{"website too long", map[string]string{"website": "https://" + strings.Repeat("a", 250)}, "De website mag maximaal 255 tekens bevatten."},
+		{"description too long", map[string]string{"description": strings.Repeat("a", 2049)}, "De beschrijving mag maximaal 2048 tekens bevatten."},
 	} {
-		if tc.name == "bad end" {
-			continue
-		}
 		t.Run(tc.name, func(t *testing.T) {
 			badReq := groupMultipartRequest(t, http.MethodPatch, "/webalmanak/groep/5/edit", tc.fields)
 			badReq = badReq.WithContext(context.WithValue(badReq.Context(), middleware.UserKey, chair))
@@ -736,7 +734,7 @@ func TestGroupMemberEndpointsForbiddenForNonChair(t *testing.T) {
 }
 
 func TestParseGroupDetailsValidation(t *testing.T) {
-	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader("name=+Groep+&start_date=2026-09-01&email=+a%40b.nl+&website=+https%3A%2F%2Fsjb.local+&description=+Omschrijving+"))
+	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader("name=+Groep+&prefix=+J.C.+&start_date=2026-09-01&email=+a%40b.nl+&website=+https%3A%2F%2Fsjb.local+&description=+Omschrijving+"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if err := req.ParseForm(); err != nil {
 		t.Fatalf("parse form: %v", err)
@@ -745,10 +743,16 @@ func TestParseGroupDetailsValidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if details.Name != "Groep" || details.Email != "a@b.nl" || details.Website != "https://sjb.local" || details.Description != "Omschrijving" {
+	if details.Name != "Groep" || details.Prefix != "J.C." || details.Email != "a@b.nl" || details.Website != "https://sjb.local" || details.Description != "Omschrijving" {
 		t.Fatalf("expected trimmed details, got %+v", details)
 	}
 	if details.StartDate.Format("2006-01-02") != "2026-09-01" || !details.EndDate.IsZero() {
 		t.Fatalf("unexpected parsed dates: %+v", details)
+	}
+
+	longPrefixReq := httptest.NewRequest(http.MethodPost, "/", strings.NewReader("name=Groep&prefix="+strings.Repeat("a", 21)+"&start_date=2026-09-01"))
+	longPrefixReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if _, err := ParseGroupDetails(longPrefixReq); err == nil || err.Error() != "De prefix mag maximaal 20 tekens bevatten." {
+		t.Fatalf("expected prefix length validation error, got %v", err)
 	}
 }

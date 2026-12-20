@@ -94,7 +94,7 @@ func TestAdminGroupViewsRenderAllControlsAndRoles(t *testing.T) {
 	start := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
 	groups := []store.Group{
 		{ID: 1, Name: "Feestcommissie", GroupType: "overkoepelend", StartDate: start},
-		{ID: 5, Name: "Activiteitencommissie", GroupType: "commissie", StartDate: start, Description: "Borrels en activiteiten"},
+		{ID: 5, Name: "Activiteitencommissie", Prefix: "Com", GroupType: "commissie", StartDate: start, Description: "Borrels en activiteiten"},
 	}
 	group := groups[1]
 	members := []store.GroupUser{{
@@ -120,6 +120,10 @@ func TestAdminGroupViewsRenderAllControlsAndRoles(t *testing.T) {
 		"Barploegen",
 		"Commissies",
 		"Feestcommissie",
+		`name="prefix"`,
+		`id="group-prefix"`,
+		`value="Com"`,
+		`maxlength="20"`,
 		`hx-get="/admin/groepen/5"`,
 		`hx-delete="/admin/groepen/5"`,
 		`hx-put="/admin/groepen/5"`,
@@ -196,7 +200,7 @@ func TestAdminGroupUserResultsAndChairGroupEditRenderForms(t *testing.T) {
 		t.Fatalf("expected empty search hint")
 	}
 
-	group := &store.Group{ID: 5, Name: "Activiteitencommissie", GroupType: "commissie", StartDate: time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)}
+	group := &store.Group{ID: 5, Name: "Activiteitencommissie", Prefix: "Com", GroupType: "commissie", StartDate: time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)}
 	members := []store.GroupUser{{
 		GroupID:  5,
 		UserID:   7,
@@ -209,10 +213,15 @@ func TestAdminGroupUserResultsAndChairGroupEditRenderForms(t *testing.T) {
 	for _, want := range []string{
 		"Groep bewerken",
 		"Groepgegevens",
+		"Commissies · Com Activiteitencommissie",
 		"Leden en rollen",
 		"Terug naar groep",
 		`hx-patch="/webalmanak/groep/5/edit"`,
 		`id="group-edit-error"`,
+		`name="image"`,
+		`name="email"`,
+		`name="website"`,
+		`name="description"`,
 		"Wijzigingen opslaan",
 		`id="group-members"`,
 		`hx-get="/webalmanak/groep/5/leden/zoeken"`,
@@ -242,8 +251,10 @@ func TestAdminGroupUserResultsAndChairGroupEditRenderForms(t *testing.T) {
 			t.Fatalf("expected %q in public user search results, got %s", want, publicResults)
 		}
 	}
-	if strings.Contains(editBody, `select name="group_type"`) || strings.Contains(editBody, `select name="parent_id"`) {
-		t.Fatalf("expected chair group edit to hide type and parent controls")
+	for _, forbidden := range []string{`name="name"`, `name="prefix"`, `name="start_date"`, `name="end_date"`, `select name="group_type"`, `select name="parent_id"`} {
+		if strings.Contains(editBody, forbidden) {
+			t.Fatalf("expected chair group edit to hide %q", forbidden)
+		}
 	}
 }
 

@@ -164,12 +164,21 @@ func seedUsers(db *gorm.DB, passwordHash hash.PasswordHash, now time.Time) ([]st
 }
 
 func ensureGroup(db *gorm.DB, group *store.Group) (*store.Group, error) {
+	if group.Prefix == "" {
+		group.Prefix = store.DefaultGroupPrefix(group.GroupType)
+	}
 	var existing store.Group
 	result := db.Where("name = ? AND group_type = ?", group.Name, group.GroupType).Limit(1).Find(&existing)
 	if result.Error != nil {
 		return nil, result.Error
 	}
 	if result.RowsAffected > 0 {
+		if existing.Prefix == "" && group.Prefix != "" {
+			if err := db.Model(&existing).Update("prefix", group.Prefix).Error; err != nil {
+				return nil, err
+			}
+			existing.Prefix = group.Prefix
+		}
 		return &existing, nil
 	}
 	if err := db.Create(group).Error; err != nil {

@@ -219,6 +219,11 @@ func (h *GroupHandler) saveGroup(w http.ResponseWriter, r *http.Request, groupID
 		return
 	}
 
+	prefix := details.Prefix
+	if prefix == "" {
+		prefix = store.DefaultGroupPrefix(groupType)
+	}
+
 	parentID, parentError := h.validateParent(groupType, groupID, r.FormValue("parent_id"), groups)
 	if parentError != "" {
 		renderFormError(w, r, "group-form-error", parentError)
@@ -240,6 +245,7 @@ func (h *GroupHandler) saveGroup(w http.ResponseWriter, r *http.Request, groupID
 
 	group := &store.Group{
 		Name:        details.Name,
+		Prefix:      prefix,
 		Email:       details.Email,
 		Website:     details.Website,
 		GroupType:   groupType,

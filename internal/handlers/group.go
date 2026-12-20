@@ -41,11 +41,47 @@ func NewGroupHandler(params GroupHandlerParams) *GroupHandler {
 
 type GroupDetails struct {
 	Name        string
+	Prefix      string
 	Email       string
 	Website     string
 	Description string
 	StartDate   time.Time
 	EndDate     time.Time
+}
+
+type GroupEditableDetails struct {
+	Email       string
+	Website     string
+	Description string
+}
+
+func parseGroupEditableDetails(r *http.Request) (GroupEditableDetails, error) {
+	email := strings.TrimSpace(r.FormValue("email"))
+	if len([]rune(email)) > 255 {
+		return GroupEditableDetails{}, errors.New("Het e-mailadres mag maximaal 255 tekens bevatten.")
+	}
+
+	website := strings.TrimSpace(r.FormValue("website"))
+	if len([]rune(website)) > 255 {
+		return GroupEditableDetails{}, errors.New("De website mag maximaal 255 tekens bevatten.")
+	}
+
+	description := strings.TrimSpace(r.FormValue("description"))
+	if len([]rune(description)) > 2048 {
+		return GroupEditableDetails{}, errors.New("De beschrijving mag maximaal 2048 tekens bevatten.")
+	}
+
+	return GroupEditableDetails{
+		Email:       email,
+		Website:     website,
+		Description: description,
+	}, nil
+}
+
+// ParseGroupEditableDetails parses the fields that group chairs are allowed to
+// edit: description, e-mail and website.
+func ParseGroupEditableDetails(r *http.Request) (GroupEditableDetails, error) {
+	return parseGroupEditableDetails(r)
 }
 
 func ParseGroupDetails(r *http.Request) (GroupDetails, error) {
@@ -57,19 +93,14 @@ func ParseGroupDetails(r *http.Request) (GroupDetails, error) {
 		return GroupDetails{}, errors.New("De naam mag maximaal 255 tekens bevatten.")
 	}
 
-	email := strings.TrimSpace(r.FormValue("email"))
-	if len([]rune(email)) > 255 {
-		return GroupDetails{}, errors.New("Het e-mailadres mag maximaal 255 tekens bevatten.")
+	prefix := strings.TrimSpace(r.FormValue("prefix"))
+	if len([]rune(prefix)) > 20 {
+		return GroupDetails{}, errors.New("De prefix mag maximaal 20 tekens bevatten.")
 	}
 
-	website := strings.TrimSpace(r.FormValue("website"))
-	if len([]rune(website)) > 255 {
-		return GroupDetails{}, errors.New("De website mag maximaal 255 tekens bevatten.")
-	}
-
-	description := strings.TrimSpace(r.FormValue("description"))
-	if len([]rune(description)) > 2048 {
-		return GroupDetails{}, errors.New("De beschrijving mag maximaal 2048 tekens bevatten.")
+	editable, err := parseGroupEditableDetails(r)
+	if err != nil {
+		return GroupDetails{}, err
 	}
 
 	startDate, err := time.ParseInLocation("2006-01-02", strings.TrimSpace(r.FormValue("start_date")), time.Local)
@@ -91,9 +122,10 @@ func ParseGroupDetails(r *http.Request) (GroupDetails, error) {
 
 	return GroupDetails{
 		Name:        name,
-		Email:       email,
-		Website:     website,
-		Description: description,
+		Prefix:      prefix,
+		Email:       editable.Email,
+		Website:     editable.Website,
+		Description: editable.Description,
 		StartDate:   startDate,
 		EndDate:     endDate,
 	}, nil
@@ -130,11 +162,12 @@ func (h *GroupHandler) Show(w http.ResponseWriter, r *http.Request) {
 		s = templates.SidebarGroup(groups, title)
 	}
 
+	bannerTitle := templates.GroupDisplayName(group)
 	c := templates.Group(group, users, isVoorzitter)
 	RenderTemplate(w, r, templates.BannerLayout(
 		components.Sidebar(components.Card(c), components.Card(s)),
 		group.Image,
-		group.Name,
+		bannerTitle,
 	))
 }
 
@@ -232,7 +265,7 @@ func (h *GroupHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	details, err := ParseGroupDetails(r)
+	details, err := ParseGroupEditableDetails(r)
 	if err != nil {
 		renderGroupEditError(w, r, err.Error())
 		return
@@ -263,12 +296,13 @@ func (h *GroupHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	updated := &store.Group{
 		ID:          group.ID,
-		Name:        details.Name,
+		Name:        group.Name,
+		Prefix:      group.Prefix,
 		Email:       details.Email,
 		Website:     details.Website,
 		GroupType:   group.GroupType,
-		StartDate:   details.StartDate,
-		EndDate:     details.EndDate,
+		StartDate:   group.StartDate,
+		EndDate:     group.EndDate,
 		Description: details.Description,
 		Image:       image,
 	}

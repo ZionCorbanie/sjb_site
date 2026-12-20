@@ -16,7 +16,7 @@ func TestSjaarschRendersUserAndJaarclub(t *testing.T) {
 			LastName:  "Visser",
 			Image:     "/static/uploads/user/daan.jpg",
 		},
-		Jaarclub: &store.Group{ID: 20, Name: "De Jonge Honden", GroupType: "jaarclub"},
+		Jaarclub: &store.Group{ID: 20, Name: "De Jonge Honden", Prefix: "J.C.", GroupType: "jaarclub"},
 	}
 
 	body := renderTemplateComponent(t, Sjaarsch(daily))
@@ -24,7 +24,7 @@ func TestSjaarschRendersUserAndJaarclub(t *testing.T) {
 		`id="sjaarsch"`,
 		"Sjaarsch van de dag",
 		"Daan Visser",
-		"Jaarclub: De Jonge Honden",
+		"J.C. De Jonge Honden",
 		`href="/webalmanak/leden/8"`,
 		"/static/uploads/user/daan.jpg",
 	} {

@@ -4,7 +4,19 @@ import (
 	"fmt"
 	"os"
 	"sjb_site/internal/store"
+	"strings"
 )
+
+func GroupDisplayName(group *store.Group) string {
+	if group == nil {
+		return ""
+	}
+	name := strings.TrimSpace(group.Name)
+	if prefix := strings.TrimSpace(group.Prefix); prefix != "" {
+		return prefix + " " + name
+	}
+	return name
+}
 
 func stylesheetHref() string {
 	href := "/static/css/style.css"

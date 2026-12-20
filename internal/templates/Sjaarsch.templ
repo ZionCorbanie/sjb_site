@@ -38,7 +38,7 @@ templ Sjaarsch(daily *store.DailySjaarsch) {
 				</div>
 				<div class="text-center text-red-600  group-hover:underline">{ name }</div>
 				if jaarclub != nil && jaarclub.Name != "" {
-					<div class="mt-1 text-center text-sm text-neutral-700">{jaarclub.Prefix} { jaarclub.Name }</div>
+					<div class="mt-1 text-center text-sm text-neutral-700">{ GroupDisplayName(jaarclub) }</div>
 				}
 			</div>
 		</a>

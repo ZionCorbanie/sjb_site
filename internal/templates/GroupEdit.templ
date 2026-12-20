@@ -12,21 +12,13 @@ templ GroupEdit(group *store.Group, members []store.GroupUser) {
 		if image == "" {
 			image = "/static/img/placeholder-group.png"
 		}
-		startDate := ""
-		if !group.StartDate.IsZero() {
-			startDate = group.StartDate.Format("2006-01-02")
-		}
-		endDate := ""
-		if !group.EndDate.IsZero() {
-			endDate = group.EndDate.Format("2006-01-02")
-		}
 		previewJSON, _ := templ.JSONString(image)
 	}}
 	<div id="group-edit" class="space-y-6" x-data={ "{ preview: " + previewJSON + " }" }>
 		<div class="flex flex-wrap items-start justify-between gap-3 border-b border-stone-200 pb-2">
 			<div>
 				<h1 class="text-2xl text-secondary-600">Groep bewerken</h1>
-				<p class="mt-1 text-sm text-neutral-500">{ adminGroupTypeLabel(group.GroupType) } · { group.Name }</p>
+				<p class="mt-1 text-sm text-neutral-500">{ adminGroupTypeLabel(group.GroupType) } · { GroupDisplayName(group) }</p>
 			</div>
 			<a href={ templ.URL(groupLink(group.ID)) } class="text-sm link">Terug naar groep</a>
 		</div>
@@ -66,12 +58,6 @@ templ GroupEdit(group *store.Group, members []store.GroupUser) {
 						class="hidden"
 						@change="if ($event.target.files.length) preview = URL.createObjectURL($event.target.files[0])"
 					/>
-					@components.InputField("Naam", "name", "group-edit-name", group.Name, "text", "Naam van de groep", templ.Attributes{"required": true, "autocomplete": "off", "maxlength": "255"})
-					<div class="grid gap-4 sm:grid-cols-2">
-						@components.InputField("Startdatum", "start_date", "group-edit-start-date", startDate, "date", "", templ.Attributes{"required": true})
-						@components.InputField("Einddatum", "end_date", "group-edit-end-date", endDate, "date", "", templ.Attributes{})
-					</div>
-					<p class="-mt-2 text-xs text-neutral-500">Laat de einddatum leeg zolang de groep actief is.</p>
 					<div class="grid gap-4 sm:grid-cols-2">
 						@components.InputField("E-mail", "email", "group-edit-email", group.Email, "email", "groep@sjb.nl", templ.Attributes{"maxlength": "255"})
 						@components.InputField("Website", "website", "group-edit-website", group.Website, "text", "https://...", templ.Attributes{"maxlength": "255"})

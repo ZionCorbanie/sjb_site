@@ -191,6 +191,7 @@ templ adminGroupForm(view AdminGroupEditorView) {
 	{{
 		isEdit := view.Group != nil
 		name := ""
+		prefix := ""
 		email := ""
 		website := ""
 		description := ""
@@ -204,6 +205,7 @@ templ adminGroupForm(view AdminGroupEditorView) {
 		}
 		if isEdit {
 			name = view.Group.Name
+			prefix = view.Group.Prefix
 			email = view.Group.Email
 			website = view.Group.Website
 			description = view.Group.Description
@@ -260,7 +262,11 @@ templ adminGroupForm(view AdminGroupEditorView) {
 				class="hidden"
 				@change="if ($event.target.files.length) preview = URL.createObjectURL($event.target.files[0])"
 			/>
-			@components.InputField("Naam", "name", "group-name", name, "text", "Naam van de groep", templ.Attributes{"required": true, "autocomplete": "off", "maxlength": "255"})
+
+			<div class="grid gap-4 sm:grid-cols-2">
+				@components.InputField("Prefix", "prefix", "group-prefix", prefix, "text", "Bijv. J.C. (leeg = standaard)", templ.Attributes{"required": false, "autocomplete": "off", "maxlength": "20"})
+				@components.InputField("Naam", "name", "group-name", name, "text", "Naam van de groep", templ.Attributes{"required": true, "autocomplete": "off", "maxlength": "50"})
+			</div>
 			<div class="grid gap-4 sm:grid-cols-2">
 				<div>
 					<label for="group-type" class="block text-sm/6 font-medium text-gray-900">Type</label>

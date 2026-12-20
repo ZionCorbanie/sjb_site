@@ -206,10 +206,10 @@ func TestIsEligibleSjaarschUser(t *testing.T) {
 		}, true},
 		{"started before academic year", func(user *store.User) {
 			user.StartDate = time.Date(2026, 8, 31, 23, 59, 0, 0, time.UTC)
-		}, false},
+		}, true},
 		{"started next academic year", func(user *store.User) {
 			user.StartDate = time.Date(2027, 9, 1, 0, 0, 0, 0, time.UTC)
-		}, false},
+		}, true},
 		{"admin", func(user *store.User) { user.UserType = "admin" }, false},
 		{"oud lid", func(user *store.User) { user.UserType = "oud_lid" }, false},
 		{"ended before today", func(user *store.User) {

@@ -47,6 +47,31 @@ type Group struct {
 	Prefix      string    `json:"prefix" gorm:"type:varchar(20)"`
 }
 
+// DefaultGroupPrefix returns the fallback prefix shown before a group name
+// when no explicit prefix was chosen.
+func DefaultGroupPrefix(groupType string) string {
+	switch groupType {
+	case "jaarclub":
+		return "J.C."
+	case "gilde":
+		return "Gilde"
+	case "commissie":
+		return "Com"
+	case "bestuur":
+		return "Bestuur"
+	case "ondervereniging":
+		return "Ondervereniging"
+	case "huis":
+		return "Huize"
+	case "werkgroep":
+		return "WG"
+	case "barploeg":
+		return "Barploeg"
+	default:
+		return ""
+	}
+}
+
 type GroupUser struct {
 	GroupID  uint   `json:"group_id" gorm:"primaryKey;autoIncrement:false"`
 	Group    Group  `gorm:"foreignKey:GroupID;constraint:OnDelete:CASCADE;" json:"group"`
@@ -112,7 +137,7 @@ type ActivityFilter struct {
 	PerPage    int
 }
 
-//Sjaarsch van de dag
+// Sjaarsch van de dag
 type SjaarschState struct {
 	ID            uint      `gorm:"primaryKey" json:"id"`
 	Day           string    `gorm:"type:varchar(10);not null" json:"day"`
