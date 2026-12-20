@@ -7,7 +7,7 @@ import (
 templ SjaarschSkeleton() {
 	<div id="sjaarsch" class="mb-4 bg-primary p-4 shadow-xl max-sm:w-screen lg:rounded-xl"
 		hx-get="/sjaarsch" hx-swap="outerHTML" hx-trigger="load">
-		<div class="text-xl font-medium text-red-700 underline">Sjaarsch van de dag</div>
+		<div class="text-xl font-medium text-red-700">Sjaarsch van de dag</div>
 		<div class="mt-2 flex animate-pulse flex-col items-center justify-center">
 			<div class="size-40 rounded-full bg-stone-300"></div>
 			<div class="mt-2 h-4 w-28 rounded bg-stone-300"></div>
@@ -30,15 +30,15 @@ templ Sjaarsch(daily *store.DailySjaarsch) {
 				name = sjaarsch.Username
 			}
 		}}
-		<a id="sjaarsch" href={ templ.SafeURL(userLink("/webalmanak/leden/", sjaarsch.ID)) } class="group mb-4 bg-primary p-4 outline-red-600 shadow-xl hover:outline-2 max-sm:w-screen lg:rounded-xl">
-			<div class="text-xl font-medium text-red-700 underline">Sjaarsch van de dag</div>
+		<a id="sjaarsch" href={ templ.SafeURL(userLink("/webalmanak/leden/", sjaarsch.ID)) } class="group mb-4 bg-primary hover:bg-stone-50  p-4 shadow-xl max-sm:w-screen lg:rounded-xl">
+			<div class="text-xl font-medium text-red-700">Sjaarsch van de dag</div>
 			<div class="mt-2 flex flex-col items-center justify-center">
 				<div class="size-40 overflow-hidden rounded-full">
 					<img class="h-full w-full transform object-cover transition-transform duration-300 group-hover:scale-120" src={ image } alt={ "Foto van " + name }/>
 				</div>
-				<div class="text-center text-red-600">{ name }</div>
+				<div class="text-center text-red-600  group-hover:underline">{ name }</div>
 				if jaarclub != nil && jaarclub.Name != "" {
-					<div class="mt-1 text-center text-sm text-neutral-700">Jaarclub: { jaarclub.Name }</div>
+					<div class="mt-1 text-center text-sm text-neutral-700">{jaarclub.Prefix} { jaarclub.Name }</div>
 				}
 			</div>
 		</a>

@@ -44,6 +44,7 @@ type Group struct {
 	EndDate     time.Time `json:"end_date"`
 	Description string    `json:"description" gorm:"type:varchar(2048)"`
 	Image       string    `json:"image" gorm:"type:varchar(255);default:'/static/img/placeholder-group.png'"`
+	Prefix      string    `json:"prefix" gorm:"type:varchar(20)"`
 }
 
 type GroupUser struct {

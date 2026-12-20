@@ -27,10 +27,13 @@ func (s *CalendarStore) CreateCalendarItem(event *store.CalendarItem) error {
 
 func (s *CalendarStore) GetCalendarItems(day int) (*[]store.CalendarItem, error) {
 	var targetDate time.Time
+	now := time.Now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 
 	err := s.db.
 		Model(&store.CalendarItem{}).
 		Select("start_date").
+		Where("start_date >= ?", today).
 		Group("DATE_FORMAT(start_date, '%Y-%m-%d')").
 		Order("start_date ASC").
 		Limit(1).

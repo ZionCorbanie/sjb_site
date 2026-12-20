@@ -187,31 +187,6 @@ func TestApplySjaarschTransitionHandlesEmptyAndSingleEligiblePools(t *testing.T)
 	}
 }
 
-func TestSjaarschAcademicYearRange(t *testing.T) {
-	cases := []struct {
-		name      string
-		day       time.Time
-		wantStart string
-		wantEnd   string
-	}{
-		{"december", time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC), "2026-09-01", "2027-09-01"},
-		{"february", time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC), "2026-09-01", "2027-09-01"},
-		{"september first", time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC), "2026-09-01", "2027-09-01"},
-		{"end of august", time.Date(2026, 8, 31, 23, 59, 0, 0, time.UTC), "2025-09-01", "2026-09-01"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			start, end := sjaarschAcademicYearRange(tc.day)
-			if start.Format("2006-01-02") != tc.wantStart || end.Format("2006-01-02") != tc.wantEnd {
-				t.Fatalf("expected %s..%s, got %s..%s", tc.wantStart, tc.wantEnd, start.Format("2006-01-02"), end.Format("2006-01-02"))
-			}
-			if start.Location() != tc.day.Location() {
-				t.Fatalf("expected academic year range to preserve location")
-			}
-		})
-	}
-}
-
 func TestIsEligibleSjaarschUser(t *testing.T) {
 	day := time.Date(2027, 2, 1, 12, 0, 0, 0, time.UTC)
 	base := store.User{

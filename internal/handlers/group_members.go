@@ -123,9 +123,9 @@ func ApplyGroupMemberUpdates(groupID uint, groupUserStore store.GroupUserStore, 
 }
 
 func GroupMemberInputMessage(err error) (string, bool) {
-	var inputErr *GroupMemberInputError
-	if errors.As(err, &inputErr) {
-		return inputErr.Message, true
+	inputErr, ok := errors.AsType[*GroupMemberInputError](err)
+	if !ok{
+		return "", false
 	}
-	return "", false
+	return inputErr.Message, true
 }

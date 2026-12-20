@@ -36,7 +36,7 @@ templ Poll(poll *store.Poll, voted bool, totalVotes int) {
 					<div>
 						<div class="flex items-baseline justify-between gap-3 text-sm">
 							<span class="min-w-0 text-neutral-800">{ option.Option }</span>
-							<span class="shrink-0 text-xs tabular-nums text-neutral-500">{ voteShareLabel(option.VoteCount, totalVotes) } · { voteCountLabel(option.VoteCount) }</span>
+							<span class="shrink-0 text-xs tabular-nums text-neutral-500">{ voteShareLabel(option.VoteCount, totalVotes) } - { voteCountLabel(option.VoteCount) }</span>
 						</div>
 						<div class="mt-1 h-2 overflow-hidden rounded-full bg-stone-100">
 							<div style={ fmt.Sprintf("width: %s%%", votePercent(option.VoteCount, totalVotes)) } class="h-full rounded-full bg-red-500"></div>

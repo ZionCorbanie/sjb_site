@@ -165,12 +165,22 @@ func (s *SjaarschStore) lockState(tx *gorm.DB) (*store.SjaarschState, error) {
 }
 
 func (s *SjaarschStore) eligibleSjaarschen(tx *gorm.DB, day time.Time) ([]store.User, error) {
-	start, end := sjaarschAcademicYearRange(day)
+	var latestDate time.Time
+	err := tx.
+		Model(&store.User{}).
+		Select("MAX(start_date)").
+		Where("user_type = ?", "lid").
+		Scan(&latestDate).Error
+	if err != nil{
+		return nil, err
+	}
+	startYear := latestDate.Year()
+	start := time.Date(startYear, time.September, 1, 0, 0, 0, 0, day.Location())
 
 	var users []store.User
-	err := tx.
+	err = tx.
 		Where("user_type = ?", "lid").
-		Where("start_date >= ? AND start_date < ?", start, end).
+		Where("start_date >= ?", start).
 		Order("id ASC").
 		Find(&users).Error
 	if err != nil {
@@ -190,23 +200,10 @@ func isEligibleSjaarschUser(user store.User, day time.Time) bool {
 	if user.UserType != "lid" {
 		return false
 	}
-	start, end := sjaarschAcademicYearRange(day)
-	if user.StartDate.Before(start) || !user.StartDate.Before(end) {
-		return false
-	}
 	if !user.EndDate.IsZero() && !user.EndDate.After(day) {
 		return false
 	}
 	return true
-}
-
-func sjaarschAcademicYearRange(day time.Time) (time.Time, time.Time) {
-	startYear := day.Year()
-	if day.Month() < time.September {
-		startYear--
-	}
-	start := time.Date(startYear, time.September, 1, 0, 0, 0, 0, day.Location())
-	return start, start.AddDate(1, 0, 0)
 }
 
 // applySjaarschTransition advances the persisted shuffle bag for the given day.
