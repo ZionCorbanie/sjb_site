@@ -12,19 +12,22 @@ import (
 )
 
 type HomeHandler struct {
-	postStore store.PostStore
-	menuStore store.MenuStore
+	postStore     store.PostStore
+	menuStore     store.MenuStore
+	sjaarschStore store.SjaarschStore
 }
 
 type HomeHandlerParams struct {
-	PostStore store.PostStore
-	MenuStore store.MenuStore
+	PostStore     store.PostStore
+	MenuStore     store.MenuStore
+	SjaarschStore store.SjaarschStore
 }
 
 func NewHomeHandler(params *HomeHandlerParams) *HomeHandler {
 	return &HomeHandler{
-		postStore: params.PostStore,
-		menuStore: params.MenuStore,
+		postStore:     params.PostStore,
+		menuStore:     params.MenuStore,
+		sjaarschStore: params.SjaarschStore,
 	}
 }
 
@@ -46,7 +49,15 @@ func (h *HomeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if external {
 		c = templates.Externe(posts, menu)
 	} else {
-		c = templates.Index(user, posts, menu)
+		var sjaarsch *store.User
+		if h.sjaarschStore != nil {
+			sjaarsch, err = h.sjaarschStore.GetDailySjaarsch(time.Now())
+			if err != nil {
+				http.Error(w, "Error getting sjaarsch van de dag", http.StatusInternalServerError)
+				return
+			}
+		}
+		c = templates.Index(sjaarsch, posts, menu)
 	}
 
 	RenderPage(w, r, "Sint Jansbrug", c)

@@ -117,6 +117,12 @@ func main() {
 		},
 	)
 
+	sjaarschStore := dbstore.NewSjaarschStore(
+		dbstore.SjaarschStoreParams{
+			DB: db,
+		},
+	)
+
 	statsStore := dbstore.NewStatsStore(
 		dbstore.StatsStoreParams{
 			DB: db,
@@ -140,8 +146,9 @@ func main() {
 		r.NotFound(handlers.NewNotFoundHandler().ServeHTTP)
 
 		r.Get("/", handlers.NewHomeHandler(&handlers.HomeHandlerParams{
-			PostStore: postStore,
-			MenuStore: menuStore,
+			PostStore:     postStore,
+			MenuStore:     menuStore,
+			SjaarschStore: sjaarschStore,
 		}).ServeHTTP)
 
 		r.Get("/about", handlers.NewAboutHandler().ServeHTTP)
@@ -304,6 +311,14 @@ func main() {
 					ActivityStore: activityStore,
 				})
 				r.Get("/", handler.List)
+			})
+
+			r.Route("/sjaarsch", func(r chi.Router) {
+				handler := admin.NewSjaarschHandler(admin.SjaarschHandlerParams{
+					SjaarschStore: sjaarschStore,
+					ActivityStore: activityStore,
+				})
+				r.Post("/reset", handler.Reset)
 			})
 
 			r.Route("/menu", func(r chi.Router) {

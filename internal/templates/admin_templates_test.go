@@ -62,3 +62,62 @@ func TestAdminPromosCleanupButtonOnlyWithExpiredPromos(t *testing.T) {
 		t.Fatalf("expected expired promo and status in rendered admin promos")
 	}
 }
+
+func TestAdminDashboardIncludesSjaarschResetButton(t *testing.T) {
+	body := renderTemplateComponent(t, Admin(nil, nil, nil, store.AdminStats{}))
+
+	for _, want := range []string{
+		"Sjaarsch van de dag",
+		"Opnieuw schudden",
+		`hx-post="/admin/sjaarsch/reset"`,
+		`hx-swap="none"`,
+		"opnieuw wilt schudden",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in rendered admin dashboard", want)
+		}
+	}
+	if strings.Contains(body, `hx-post="/admin/sjaarsch/reset" hx-target`) {
+		t.Fatalf("reset should not swap a target")
+	}
+}
+
+func TestIndexRendersDailySjaarschAndEmptyState(t *testing.T) {
+	sjaarsch := &store.User{
+		ID:        8,
+		Username:  "daan.visser",
+		FirstName: "Daan",
+		LastName:  "Visser",
+		Image:     "/static/uploads/user/daan.jpg",
+	}
+	menu := MenuDay(&store.Menu{})
+
+	body := renderTemplateComponent(t, Index(sjaarsch, nil, menu))
+	for _, want := range []string{
+		"Sjaarsch van de dag",
+		"Daan Visser",
+		`href="/webalmanak/leden/8"`,
+		"/static/uploads/user/daan.jpg",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in rendered index", want)
+		}
+	}
+	if strings.Contains(body, "JC incest") {
+		t.Fatalf("did not expect JC incest placeholder in rendered index")
+	}
+
+	usernameOnly := &store.User{ID: 9, Username: "alleen.username"}
+	body = renderTemplateComponent(t, Index(usernameOnly, nil, menu))
+	if !strings.Contains(body, "alleen.username") || !strings.Contains(body, "/static/img/placeholder-150x150.png") {
+		t.Fatalf("expected username and placeholder image fallback in rendered index")
+	}
+
+	emptyBody := renderTemplateComponent(t, Index(nil, nil, menu))
+	if !strings.Contains(emptyBody, "Geen sjaarsch van de dag gevonden") {
+		t.Fatalf("expected empty state in rendered index")
+	}
+	if strings.Contains(emptyBody, `/webalmanak/leden/`) {
+		t.Fatalf("did not expect profile link for empty daily sjaarsch")
+	}
+}

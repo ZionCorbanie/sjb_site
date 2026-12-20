@@ -111,6 +111,14 @@ type ActivityFilter struct {
 	PerPage    int
 }
 
+type SjaarschState struct {
+	ID            uint      `gorm:"primaryKey" json:"id"`
+	Day           string    `gorm:"type:varchar(10);not null" json:"day"`
+	CurrentUserID uint      `gorm:"not null" json:"current_user_id"`
+	RemainingIDs  string    `gorm:"type:text;not null" json:"remaining_ids"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
 type AdminStats struct {
 	Users    int64
 	Groups   int64
@@ -241,6 +249,11 @@ type PostStore interface {
 	PatchPost(post Post) error
 	SetPostVisibility(postId string, published bool, external bool) error
 	DeletePost(postId string) error
+}
+
+type SjaarschStore interface {
+	GetDailySjaarsch(day time.Time) (*User, error)
+	ResetDailySjaarsch(day time.Time) (*User, error)
 }
 
 type ActivityStore interface {

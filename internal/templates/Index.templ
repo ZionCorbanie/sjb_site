@@ -5,23 +5,43 @@ import (
 	"sjb_site/internal/templates/components"
 )
 
-templ Index(user *store.User, posts *[]store.Post, menu templ.Component) {
+templ Index(sjaarsch *store.User, posts *[]store.Post, menu templ.Component) {
 	<div class="no-scrollbar flex h-full w-full flex-grow flex-col overflow-y-auto bg-fixed">
 		<div class="flex w-full justify-center bg-stone-100">
 			<div class="flex h-full w-full max-w-6xl flex-grow flex-col justify-between py-8 lg:px-8">
 				<div id="widgets" class="flex flex-wrap lg:justify-between">
 					@menu
 
-					<a href={ templ.SafeURL(userLink("/webalmanak/leden/", user.ID)) } class="group mb-4 bg-primary p-4 outline-red-600 shadow-xl hover:outline-2 max-sm:w-screen lg:rounded-xl">
-						<div class="text-xl font-medium text-red-700 underline">Sjaarsch van de dag</div>
-						<div class="mt-2 flex flex-col items-center justify-center">
-							<div class="size-40 overflow-hidden rounded-full">
-								<img class="h-full w-full transform object-cover transition-transform duration-300 group-hover:scale-120" src={ user.Image } alt="Foto van sjaarsch van de dag"/>
+					if sjaarsch != nil {
+						{{
+							image := sjaarsch.Image
+							if image == "" {
+								image = "/static/img/placeholder-150x150.png"
+							}
+							name := userFullName(sjaarsch.FirstName, sjaarsch.LastName)
+							if name == "" {
+								name = sjaarsch.Username
+							}
+						}}
+						<a href={ templ.SafeURL(userLink("/webalmanak/leden/", sjaarsch.ID)) } class="group mb-4 bg-primary p-4 outline-red-600 shadow-xl hover:outline-2 max-sm:w-screen lg:rounded-xl">
+							<div class="text-xl font-medium text-red-700 underline">Sjaarsch van de dag</div>
+							<div class="mt-2 flex flex-col items-center justify-center">
+								<div class="size-40 overflow-hidden rounded-full">
+									<img class="h-full w-full transform object-cover transition-transform duration-300 group-hover:scale-120" src={ image } alt={ "Foto van " + name }/>
+								</div>
+								<div class="text-center text-red-600">{ name }</div>
 							</div>
-							<div class="text-center text-red-600">{ user.FirstName } { user.LastName }</div>
-							<div class="text-center">JC incest</div>
+						</a>
+					} else {
+						<div class="mb-4 bg-primary p-4 shadow-xl max-sm:w-screen lg:rounded-xl">
+							<div class="text-xl font-medium text-red-700 underline">Sjaarsch van de dag</div>
+							<div class="mt-2 flex flex-col items-center justify-center">
+								<div class="flex size-40 items-center justify-center overflow-hidden rounded-full bg-stone-100 p-4 text-center text-sm text-neutral-500">
+									Geen sjaarsch van de dag gevonden
+								</div>
+							</div>
 						</div>
-					</a>
+					}
 
 					<div id="poll" class="mb-4 flex min-h-full min-w-80 flex-col items-center bg-primary p-4 shadow-xl max-sm:w-screen lg:rounded-xl"
 						hx-get="/poll" hx-swap="innerHTML" hx-trigger="load">
