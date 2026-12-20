@@ -31,6 +31,9 @@ templ MemberHubPage() {
 				@components.LinkCard("icon-[material-symbols-light--restaurant-outline]", "Eettafel", "Bekijk het weekmenu en de openingstijden van de eettafel.", "/eettafel", "Naar de eettafel")
 				@components.LinkCard("icon-[material-symbols-light--help-outline]", "Help en FAQ", "Antwoorden op veelgestelde vragen over je account, de site, declaraties en het verenigingsleven.", "/leden/help", "Ga naar help")
 				@components.LinkCard("icon-[material-symbols-light--star-outline]", "Tradities", "Van de kip op de brug tot de Bromtol en Festival Aangeschoten Wild: waar Sint Jansbrug om draait.", "/leden/tradities", "Lees over tradities")
+				if middleware.IsAdmin(ctx) || middleware.HasPermission(ctx, "forms.manage") {
+					@components.LinkCard("icon-[material-symbols-light--edit-document-outline]", "Formulieren beheren", "Maak formulieren, beheer voorwaarden en bekijk of exporteer reacties.", "/formulieren/beheer", "Open formulierbeheer")
+				}
 			</div>
 		}
 

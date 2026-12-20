@@ -36,6 +36,10 @@ func SeedDev(db *gorm.DB, passwordHash hash.PasswordHash) error {
 		return err
 	}
 
+	if err := seedRoles(db, groups); err != nil {
+		return err
+	}
+
 	if err := seedParents(db, users); err != nil {
 		return err
 	}
@@ -616,6 +620,51 @@ func seedGroupUsers(db *gorm.DB, groups map[string]*store.Group, users []store.U
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+func seedRoles(db *gorm.DB, groups map[string]*store.Group) error {
+	var role store.Role
+	result := db.Where("name = ?", "Bestuur").Limit(1).Find(&role)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		role = store.Role{
+			Name:        "Bestuur",
+			Description: "Bestuursleden met toegang tot beheer en formulieren.",
+		}
+		if err := db.Create(&role).Error; err != nil {
+			return err
+		}
+	}
+	for _, permission := range []string{store.PermissionAdminAccess, store.PermissionFormsManage} {
+		var count int64
+		if err := db.Model(&store.RolePermission{}).
+			Where("role_id = ? AND permission = ?", role.ID, permission).
+			Count(&count).Error; err != nil {
+			return err
+		}
+		if count == 0 {
+			if err := db.Create(&store.RolePermission{RoleID: role.ID, Permission: permission}).Error; err != nil {
+				return err
+			}
+		}
+	}
+
+	group := groups["Bestuur 2026"]
+	if group == nil {
+		return nil
+	}
+	var count int64
+	if err := db.Model(&store.GroupRole{}).
+		Where("group_id = ? AND role_id = ?", group.ID, role.ID).
+		Count(&count).Error; err != nil {
+		return err
+	}
+	if count == 0 {
+		return db.Create(&store.GroupRole{GroupID: group.ID, RoleID: role.ID}).Error
 	}
 	return nil
 }

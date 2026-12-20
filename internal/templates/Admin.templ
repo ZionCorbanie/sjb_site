@@ -48,6 +48,7 @@ templ Admin(posts *[]store.Post, comments *[]store.RecentComment, activities *[]
 					@adminLink("/admin/posts", "Posts beheren", "Posts zoeken, openen in de editor en direct verbergen, intern of publiek maken.")
 					@adminLink("/admin/poll", "Polls beheren", "Polls aanmaken, activeren en verwijderen.")
 					@adminLink("/admin/promo", "Prikbord beheren", "Promoties en aankondigingen op het prikbord.")
+					@adminLink("/formulieren/beheer", "Formulieren beheren", "Formulieren aanmaken, reacties bekijken en CSV-bestanden exporteren.")
 				</div>
 			</section>
 
@@ -62,6 +63,7 @@ templ Admin(posts *[]store.Post, comments *[]store.RecentComment, activities *[]
 			<section>
 				@adminSectionTitle("Systeem")
 				<div class="divide-y divide-stone-100">
+					@adminLink("/admin/rollen", "Rollen beheren", "Koppel rechten aan rollen en wijs rollen toe aan leden of groepen.")
 					@adminLink("/admin/log", "Activiteitenlog", "Bekijk en doorzoek wijzigingen in het beheer.")
 				</div>
 			</section>

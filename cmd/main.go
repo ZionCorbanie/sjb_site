@@ -12,6 +12,7 @@ import (
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/handlers/admin"
 	"sjb_site/internal/hash/passwordhash"
+	"sjb_site/internal/store"
 	database "sjb_site/internal/store/db"
 	"sjb_site/internal/store/dbstore"
 	"sjb_site/internal/templates"
@@ -129,10 +130,22 @@ func main() {
 		},
 	)
 
+	formStore := dbstore.NewFormStore(
+		dbstore.FormStoreParams{
+			DB: db,
+		},
+	)
+
+	roleStore := dbstore.NewRoleStore(
+		dbstore.RoleStoreParams{
+			DB: db,
+		},
+	)
+
 	fileServer := http.FileServer(http.Dir("./static"))
 	r.Handle("/static/*", http.StripPrefix("/static/", fileServer))
 
-	authMiddleware := m.NewAuthMiddleware(sessionStore, cfg.SessionCookieName)
+	authMiddleware := m.NewAuthMiddleware(sessionStore, cfg.SessionCookieName, roleStore)
 
 	r.Group(func(r chi.Router) {
 		r.Use(
@@ -232,6 +245,23 @@ func main() {
 				SjaarschStore: sjaarschStore,
 			}).Show)
 
+			r.Route("/formulieren/beheer", func(r chi.Router) {
+				r.Use(m.RequirePermission(store.PermissionFormsManage))
+				handler := handlers.NewFormsManageHandler(handlers.FormsManageHandlerParams{
+					FormStore:     formStore,
+					ActivityStore: activityStore,
+				})
+				r.Get("/", handler.List)
+				r.Get("/nieuw", handler.New)
+				r.Post("/", handler.Create)
+				r.Get("/{formId}", handler.Edit)
+				r.Post("/{formId}", handler.Update)
+				r.Post("/{formId}/delete", handler.Delete)
+				r.Get("/{formId}/reacties", handler.Responses)
+				r.Get("/{formId}/export.csv", handler.ExportCSV)
+				r.Get("/{formId}/qr.png", handler.QRCode)
+			})
+
 			r.Route("/leden", func(r chi.Router) {
 				r.Get("/", handlers.StaticPage(templates.MemberHubPage()))
 				r.Get("/help", handlers.StaticPage(templates.MemberHelpPage()))
@@ -300,6 +330,10 @@ func main() {
 			})
 		})
 
+		publicFormHandler := handlers.NewFormHandler(handlers.FormHandlerParams{FormStore: formStore})
+		r.Get("/formulieren/{token}", publicFormHandler.Show)
+		r.Post("/formulieren/{token}", publicFormHandler.Submit)
+
 		r.Route("/admin", func(r chi.Router) {
 			r.Use(authMiddleware.IsAdmin)
 			r.Get("/", admin.NewAdminHandler(admin.AdminHandlerParams{
@@ -322,6 +356,20 @@ func main() {
 					ActivityStore: activityStore,
 				})
 				r.Post("/reset", handler.Reset)
+			})
+
+			r.Route("/rollen", func(r chi.Router) {
+				handler := admin.NewRoleHandler(admin.RoleHandlerParams{
+					RoleStore:     roleStore,
+					GroupStore:    groupStore,
+					ActivityStore: activityStore,
+				})
+				r.Get("/", handler.List)
+				r.Get("/nieuw", handler.New)
+				r.Post("/", handler.Create)
+				r.Get("/{roleId}", handler.Edit)
+				r.Post("/{roleId}", handler.Update)
+				r.Post("/{roleId}/delete", handler.Delete)
 			})
 
 			r.Route("/menu", func(r chi.Router) {

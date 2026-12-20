@@ -101,21 +101,31 @@ func GetTwNonce(ctx context.Context) string {
 	return nonceSet.Tw
 }
 
+type PermissionStore interface {
+	GetUserPermissions(userID uint) ([]string, error)
+}
+
 type AuthMiddleware struct {
 	sessionStore      store.SessionStore
 	sessionCookieName string
+	permissionStore   PermissionStore
 }
 
-func NewAuthMiddleware(sessionStore store.SessionStore, sessionCookieName string) *AuthMiddleware {
-	return &AuthMiddleware{
+func NewAuthMiddleware(sessionStore store.SessionStore, sessionCookieName string, permissionStore ...PermissionStore) *AuthMiddleware {
+	middleware := &AuthMiddleware{
 		sessionStore:      sessionStore,
 		sessionCookieName: sessionCookieName,
 	}
+	if len(permissionStore) > 0 {
+		middleware.permissionStore = permissionStore[0]
+	}
+	return middleware
 }
 
 type UserContextKey string
 
 var UserKey UserContextKey = "user"
+var PermissionsKey UserContextKey = "permissions"
 
 func (m *AuthMiddleware) AddUserToContext(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -151,7 +161,15 @@ func (m *AuthMiddleware) AddUserToContext(next http.Handler) http.Handler {
 			return
 		}
 
+		permissions := []string{}
+		if m.permissionStore != nil {
+			loaded, err := m.permissionStore.GetUserPermissions(user.ID)
+			if err == nil {
+				permissions = loaded
+			}
+		}
 		ctx := context.WithValue(r.Context(), UserKey, user)
+		ctx = context.WithValue(ctx, PermissionsKey, permissions)
 
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
@@ -159,20 +177,38 @@ func (m *AuthMiddleware) AddUserToContext(next http.Handler) http.Handler {
 
 func (m *AuthMiddleware) IsAdmin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, ok := r.Context().Value(UserKey).(*store.User)
+		_, ok := r.Context().Value(UserKey).(*store.User)
 
 		if !ok {
 			target := r.URL.Path
 			http.Redirect(w, r, fmt.Sprintf("/login?redirect=%s", target), http.StatusFound)
 			return
 		}
-		if user.UserType != "admin" {
+		if !IsAdmin(r.Context()) {
 			http.Redirect(w, r, "/", http.StatusFound)
 			return
 		}
 
 		next.ServeHTTP(w, r)
 	})
+}
+
+func RequirePermission(permission string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			user := GetUser(r.Context())
+			if user == nil {
+				target := r.URL.RequestURI()
+				http.Redirect(w, r, fmt.Sprintf("/login?redirect=%s", target), http.StatusFound)
+				return
+			}
+			if !IsAdmin(r.Context()) && !HasPermission(r.Context(), permission) {
+				http.Error(w, "Forbidden", http.StatusForbidden)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 func (m *AuthMiddleware) LoggedIn(next http.Handler) http.Handler {
@@ -198,13 +234,27 @@ func GetUser(ctx context.Context) *store.User {
 	return user.(*store.User)
 }
 
+func GetPermissions(ctx context.Context) []string {
+	permissions, _ := ctx.Value(PermissionsKey).([]string)
+	return permissions
+}
+
+func HasPermission(ctx context.Context, permission string) bool {
+	for _, granted := range GetPermissions(ctx) {
+		if granted == permission {
+			return true
+		}
+	}
+	return false
+}
+
 func IsAdmin(ctx context.Context) bool {
 	user := GetUser(ctx)
 	if user == nil {
 		return false
 	}
 
-	return user.UserType == "admin"
+	return user.UserType == "admin" || HasPermission(ctx, store.PermissionAdminAccess)
 }
 
 func CanPost(ctx context.Context) bool {

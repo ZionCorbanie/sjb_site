@@ -1,0 +1,183 @@
+package templates
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+
+	"sjb_site/internal/forms"
+	"sjb_site/internal/store"
+)
+
+type AdminFormListItem struct {
+	Form          store.Form
+	Status        string
+	ResponseCount int64
+	Active        bool
+}
+
+type AdminFormListView struct {
+	Forms   []AdminFormListItem
+	IsAdmin bool
+}
+
+type AdminFormEditorView struct {
+	Form          store.Form
+	IsNew         bool
+	SchemaJSON    string
+	ResponseCount int64
+	FillURL       string
+	ErrorMessage  string
+	Saved         bool
+	IsAdmin       bool
+}
+
+type AdminFormResponseAnswer struct {
+	FieldID string
+	Label   string
+	Value   string
+}
+
+type AdminFormResponseItem struct {
+	Submission     store.FormSubmission
+	RespondentType string
+	Email          string
+	Phone          string
+	CreatedAt      string
+	Answers        []AdminFormResponseAnswer
+}
+
+type AdminFormResponsesView struct {
+	Form      store.Form
+	Items     []AdminFormResponseItem
+	Total     int
+	IsAdmin   bool
+	ExportURL string
+	EditURL   string
+}
+
+type FormFillView struct {
+	Form            store.Form
+	Schema          forms.Schema
+	Values          map[string][]string
+	RespondentName  string
+	RespondentEmail string
+	RespondentPhone string
+	Errors          map[string]string
+	ErrorMessages   []string
+	IsExternal      bool
+	ActionURL       string
+}
+
+func FormStatusLabel(form store.Form, now time.Time) string {
+	if !form.Published {
+		return "Concept"
+	}
+	if !form.StartsAt.IsZero() && now.Before(form.StartsAt) {
+		return "Gepland"
+	}
+	if !form.EndsAt.IsZero() && !now.Before(form.EndsAt) {
+		return "Verlopen"
+	}
+	return "Actief"
+}
+
+func FormIsActive(form store.Form, now time.Time) bool {
+	if !form.Published {
+		return false
+	}
+	if !form.StartsAt.IsZero() && now.Before(form.StartsAt) {
+		return false
+	}
+	if !form.EndsAt.IsZero() && !now.Before(form.EndsAt) {
+		return false
+	}
+	return true
+}
+
+func formDateTimeInput(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.Format("2006-01-02T15:04")
+}
+
+func formDateTimeDisplay(t time.Time) string {
+	if t.IsZero() {
+		return "-"
+	}
+	return t.Format("02-01-2006 15:04")
+}
+
+func formPeriodLabel(form store.Form) string {
+	return fmt.Sprintf("%s t/m %s", formDateTimeDisplay(form.StartsAt), formDateTimeDisplay(form.EndsAt))
+}
+
+func formAnswerValues(view FormFillView, fieldID string) []string {
+	if view.Values == nil {
+		return nil
+	}
+	return view.Values[fieldID]
+}
+
+func formFirstValue(view FormFillView, fieldID string) string {
+	values := formAnswerValues(view, fieldID)
+	if len(values) > 0 {
+		return values[0]
+	}
+	return ""
+}
+
+func formHasAnswer(view FormFillView, fieldID string, value string) bool {
+	for _, candidate := range formAnswerValues(view, fieldID) {
+		if candidate == value {
+			return true
+		}
+	}
+	return false
+}
+
+func formFieldError(view FormFillView, fieldID string) string {
+	if view.Errors == nil {
+		return ""
+	}
+	return view.Errors[fieldID]
+}
+
+func formFieldVisible(view FormFillView, index int) bool {
+	return forms.IsFieldVisible(view.Schema, index, view.Values)
+}
+
+func formConditionsJSON(field forms.Field) string {
+	if len(field.Conditions) == 0 {
+		return "[]"
+	}
+	bytes, err := json.Marshal(field.Conditions)
+	if err != nil {
+		return "[]"
+	}
+	return string(bytes)
+}
+
+func formFieldName(fieldID string) string {
+	return "field_" + fieldID
+}
+
+func formExternalFieldError(view FormFillView, key string) string {
+	if view.Errors == nil {
+		return ""
+	}
+	return view.Errors[key]
+}
+
+func formsResponseSummary(item AdminFormResponseItem) string {
+	parts := []string{item.RespondentType}
+	if item.Email != "" {
+		parts = append(parts, item.Email)
+	}
+	if item.Phone != "" {
+		parts = append(parts, item.Phone)
+	}
+	return strings.Join(parts, " · ")
+}

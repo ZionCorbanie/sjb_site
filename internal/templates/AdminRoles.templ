@@ -1,0 +1,186 @@
+package templates
+
+import (
+	"fmt"
+	"sjb_site/internal/templates/components"
+)
+
+templ AdminRoles(view AdminRolesView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			@adminPageHeader("Rollen beheren", "Koppel rechten aan rollen en wijs rollen toe aan leden of groepen.")
+			<div class="flex flex-wrap items-center gap-4 text-sm">
+				<a href="/formulieren/beheer" class="link">Formulieren beheren</a>
+				<a href="/admin" class="link">Terug naar beheer</a>
+			</div>
+		</div>
+
+		if view.Saved {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Rol opgeslagen.</div>
+		}
+
+		<div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-stone-200 pb-2">
+			<h2 class="text-lg font-medium text-neutral-900">Rollen</h2>
+			<a href="/admin/rollen/nieuw" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Nieuwe rol</a>
+		</div>
+
+		if len(view.Roles) == 0 {
+			@adminEmptyState("Nog geen rollen aangemaakt.")
+		} else {
+			<div class="divide-y divide-stone-100">
+				for _, item := range view.Roles {
+					<div class="py-4">
+						<div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+							<div class="min-w-0">
+								<a href={ templ.URL(fmt.Sprintf("/admin/rollen/%d", item.Role.ID)) } class="font-medium text-neutral-900 hover:text-red-700 hover:underline">{ item.Role.Name }</a>
+								if item.Role.Description != "" {
+									<p class="mt-0.5 text-sm text-neutral-500">{ item.Role.Description }</p>
+								}
+								<div class="mt-2 flex flex-wrap gap-1.5">
+									if len(item.Permissions) == 0 {
+										<span class="text-xs text-neutral-500">Geen rechten</span>
+									}
+									for _, permission := range item.Permissions {
+										<span class="border border-stone-300 px-1.5 py-0.5 text-xs text-neutral-700">{ rolePermissionLabel(permission) }</span>
+									}
+								</div>
+							</div>
+							<a href={ templ.URL(fmt.Sprintf("/admin/rollen/%d", item.Role.ID)) } class="shrink-0 text-sm text-neutral-600 hover:text-red-700 hover:underline">Bewerken</a>
+						</div>
+						<div class="mt-2 text-xs text-neutral-500">
+							if len(item.Groups) > 0 {
+								<span>Groepen: </span>
+								for index, group := range item.Groups {
+									if index > 0 {
+										{ ", " }
+									}
+									<span>{ group.Name }</span>
+								}
+							}
+							if len(item.Groups) > 0 && len(item.Users) > 0 {
+								<span> · </span>
+							}
+							if len(item.Users) > 0 {
+								<span>Leden: </span>
+								for index, user := range item.Users {
+									if index > 0 {
+										{ ", " }
+									}
+									<span>{ roleUserLabel(user) }</span>
+								}
+							}
+							if len(item.Groups) == 0 && len(item.Users) == 0 {
+								<span>Nog niet toegewezen.</span>
+							}
+						</div>
+					</div>
+				}
+			</div>
+		}
+	</div>
+}
+
+templ AdminRoleEditor(view AdminRoleEditorView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			@adminPageHeader(roleEditorTitle(view.IsNew), "Vink de rechten aan en kies aan welke leden en groepen deze rol wordt gegeven.")
+			<a href="/admin/rollen" class="text-sm link">Terug naar rollen</a>
+		</div>
+
+		if view.ErrorMessage != "" {
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.ErrorMessage }</div>
+		}
+
+		<form method="post" action={ roleEditorAction(view) } class="space-y-6">
+			<section class="space-y-4 rounded-md border border-stone-200 p-4">
+				<h2 class="text-lg font-medium text-neutral-900">Rolgegevens</h2>
+				<div>
+					<label for="role-name" class="block text-sm/6 font-medium text-gray-900">Naam</label>
+					<input id="role-name" name="name" type="text" required maxlength="255" value={ view.Role.Name } class={ adminFieldInputClass }/>
+				</div>
+				<div>
+					<label for="role-description" class="block text-sm/6 font-medium text-gray-900">Omschrijving</label>
+					<textarea id="role-description" name="description" rows="2" maxlength="512" class={ adminFieldInputClass }>{ view.Role.Description }</textarea>
+				</div>
+			</section>
+
+			<section class="space-y-3 rounded-md border border-stone-200 p-4">
+				<h2 class="text-lg font-medium text-neutral-900">Rechten</h2>
+				for _, option := range AdminPermissionOptions() {
+					<label class="flex cursor-pointer items-start gap-2 text-sm text-neutral-900">
+						<input type="checkbox" name="permissions" value={ option.Value } checked?={ view.Permissions[option.Value] } class="mt-0.5 size-4 rounded border-gray-300 text-red-600 focus:ring-red-600"/>
+						<span>
+							<span class="font-medium">{ option.Label }</span>
+							<span class="block text-xs text-neutral-500">{ option.Description }</span>
+						</span>
+					</label>
+				}
+			</section>
+
+			<section class="space-y-3 rounded-md border border-stone-200 p-4">
+				<h2 class="text-lg font-medium text-neutral-900">Toewijzen aan groepen</h2>
+				<p class="text-xs text-neutral-500">Alle leden met status “lid” van een gekozen groep krijgen deze rol.</p>
+				if len(view.AvailableGroups) == 0 {
+					@adminEmptyState("Geen groepen gevonden.")
+				} else {
+					<div class="grid max-h-80 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+						for _, group := range view.AvailableGroups {
+							<label class="flex cursor-pointer items-center gap-2 text-sm text-neutral-900">
+								<input type="checkbox" name="group_ids" value={ fmt.Sprintf("%d", group.ID) } checked?={ view.SelectedGroupIDs[group.ID] } class="size-4 rounded border-gray-300 text-red-600 focus:ring-red-600"/>
+								<span>{ GroupDisplayName(&group) }</span>
+							</label>
+						}
+					</div>
+				}
+			</section>
+
+			<section class="space-y-3 rounded-md border border-stone-200 p-4">
+				<h2 class="text-lg font-medium text-neutral-900">Toewijzen aan leden</h2>
+				if len(view.AvailableUsers) == 0 {
+					@adminEmptyState("Geen leden gevonden.")
+				} else {
+					<div class="grid max-h-80 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+						for _, user := range view.AvailableUsers {
+							<label class="flex cursor-pointer items-center gap-2 text-sm text-neutral-900">
+								<input type="checkbox" name="user_ids" value={ fmt.Sprintf("%d", user.ID) } checked?={ view.SelectedUserIDs[user.ID] } class="size-4 rounded border-gray-300 text-red-600 focus:ring-red-600"/>
+								<span>{ roleUserLabel(user) }</span>
+							</label>
+						}
+					</div>
+				}
+			</section>
+
+			<div class="flex flex-wrap items-center gap-4">
+				@components.SubmitButton(roleEditorSubmitLabel(view.IsNew), templ.Attributes{})
+				<a href="/admin/rollen" class="text-sm link">Annuleren</a>
+			</div>
+		</form>
+
+		if !view.IsNew {
+			<form method="post" action={ fmt.Sprintf("/admin/rollen/%d/delete", view.Role.ID) } onsubmit="return confirm('Weet je zeker dat je deze rol wilt verwijderen?')">
+				<button type="submit" class="cursor-pointer text-sm text-red-600 hover:text-red-700 hover:underline">Rol verwijderen</button>
+			</form>
+		}
+	</div>
+}
+
+func roleEditorTitle(isNew bool) string {
+	if isNew {
+		return "Nieuwe rol"
+	}
+	return "Rol bewerken"
+}
+
+func roleEditorAction(view AdminRoleEditorView) string {
+	if view.IsNew {
+		return "/admin/rollen"
+	}
+	return fmt.Sprintf("/admin/rollen/%d", view.Role.ID)
+}
+
+func roleEditorSubmitLabel(isNew bool) string {
+	if isNew {
+		return "Rol aanmaken"
+	}
+	return "Rol opslaan"
+}
