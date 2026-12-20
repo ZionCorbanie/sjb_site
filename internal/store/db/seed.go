@@ -311,6 +311,27 @@ func seedGroups(db *gorm.DB, now time.Time) (map[string]*store.Group, error) {
 			Description: "De barploeg die op vrijdagavond achter de tap staat.",
 			Image:       defaultGroupImage,
 		},
+		{
+			Name:        "Leukotheia",
+			GroupType:   "ondervereniging",
+			StartDate:   now.AddDate(-2, 0, 0),
+			Description: "De zeilondervereniging van Sint Jansbrug: trainingen, wedstrijden en gezellige zeilweekenden.",
+			Image:       defaultGroupImage,
+		},
+		{
+			Name:        "Rongo",
+			GroupType:   "ondervereniging",
+			StartDate:   now.AddDate(-1, 0, 0),
+			Description: "Voetbalplezier voor elk niveau: van fanatieke wedstrijden tot de gezellige derde helft.",
+			Image:       defaultGroupImage,
+		},
+		{
+			Name:        "Valerius",
+			GroupType:   "ondervereniging",
+			StartDate:   now.AddDate(-1, -3, 0),
+			Description: "Muziek maken, jammen en optreden met leden van de vereniging.",
+			Image:       defaultGroupImage,
+		},
 	}
 
 	groups := make(map[string]*store.Group, len(groupSpecs))
@@ -470,6 +491,20 @@ func seedGroupUsers(db *gorm.DB, groups map[string]*store.Group, users []store.U
 			{"niels.kok", "lid", "Barmedewerker", ""},
 			{"jesse.vanleeuwen", "lid", "Barmedewerker", ""},
 		},
+		"Leukotheia": {
+			{"lotte", "lid", "Voorzitter", "voorzitter"},
+			{"ruben.bos", "lid", "Lid", ""},
+			{"eva.peters", "oud_lid", "Oud-lid", ""},
+		},
+		"Rongo": {
+			{"daan.visser", "lid", "Voorzitter", "voorzitter"},
+			{"thomas.mulder", "lid", "Lid", ""},
+			{"sem.vandijk", "meeloper", "Meeloper", ""},
+		},
+		"Valerius": {
+			{"noa.deboer", "lid", "Voorzitter", "voorzitter"},
+			{"iris.degroot", "lid", "Lid", ""},
+		},
 	}
 
 	groupOrder := []string{
@@ -487,6 +522,9 @@ func seedGroupUsers(db *gorm.DB, groups map[string]*store.Group, users []store.U
 		"Werkgroep Website",
 		"Werkgroep Feest",
 		"Barploeg Vrijdag",
+		"Leukotheia",
+		"Rongo",
+		"Valerius",
 	}
 
 	for _, groupName := range groupOrder {

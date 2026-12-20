@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"sjb_site/internal/store"
+	"strings"
 
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
@@ -68,5 +69,27 @@ func MustOpen(dbName string) *gorm.DB {
 		panic(err)
 	}
 
+	// GORM's AutoMigrate only checks the column's base type for enums, so
+	// changes to the allowed values have to be migrated explicitly.
+	if err := migrateGroupTypeEnum(db); err != nil {
+		panic(err)
+	}
+
 	return db
+}
+
+func migrateGroupTypeEnum(db *gorm.DB) error {
+	var columnType string
+	err := db.Raw(`
+		SELECT COLUMN_TYPE
+		FROM information_schema.columns
+		WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?
+	`, "groups", "group_type").Scan(&columnType).Error
+	if err != nil {
+		return err
+	}
+	if strings.Contains(strings.ToLower(columnType), "'ondervereniging'") {
+		return nil
+	}
+	return db.Migrator().AlterColumn(&store.Group{}, "GroupType")
 }

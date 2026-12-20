@@ -235,6 +235,7 @@ func AdminGroupTypeOptions() []AdminSelectOption {
 		{Value: "gilde", Label: "Gilden"},
 		{Value: "huis", Label: "Huizen"},
 		{Value: "jaarclub", Label: "Jaarclubs"},
+		{Value: "ondervereniging", Label: "Onderverenigingen"},
 		{Value: "overkoepelend", Label: "Overkoepelende groepen"},
 		{Value: "werkgroep", Label: "Werkgroepen"},
 	}

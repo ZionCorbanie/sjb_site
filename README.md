@@ -20,7 +20,7 @@ Momenteel werkt alleen de dev omgeving, maar er is ook een productie omgeving.
 
 ## Dev database
 
-In de development-omgeving vult de app bij het opstarten automatisch alle tabellen met voorbeelddata. Ontbrekende testleden en lidmaatschappen worden ook aangevuld als er al andere leden in de database staan. De testdata bevat leden uit meerdere jaarlagen (2021 t/m 2026) en lidmaatschappen van commissies, besturen, jaarclubs, het gilde, het huis, werkgroepen en de barploeg, inclusief historische lidmaatschappen en meelopers.
+In de development-omgeving vult de app bij het opstarten automatisch alle tabellen met voorbeelddata. Ontbrekende testleden en lidmaatschappen worden ook aangevuld als er al andere leden in de database staan. De testdata bevat leden uit meerdere jaarlagen (2021 t/m 2026) en lidmaatschappen van commissies, besturen, jaarclubs, het gilde, het huis, onderverenigingen, werkgroepen en de barploeg, inclusief historische lidmaatschappen en meelopers.
 
 Accounts met een vast wachtwoord:
 

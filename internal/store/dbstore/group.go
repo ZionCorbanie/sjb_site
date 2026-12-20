@@ -92,13 +92,17 @@ func (s *GroupStore) GetSimilarGroups(group *store.Group) (*[]store.Group, strin
 	var groups []store.Group
 	var title string
 	var err error
+	const activeEndDate = "(end_date IS NULL OR end_date = '0000-00-00 00:00:00')"
 	switch group.GroupType {
 	case "jaarclub":
 		err = s.db.Where("group_type = ? AND year(start_date) = year(?) AND id != ?", "jaarclub", group.StartDate, group.ID).Find(&groups).Error
 		title = "Jaarclubs uit " + group.StartDate.Format("2006")
 	case "barploeg":
-		err = s.db.Where("group_type = ? AND end_date IS NULL AND id != ?", "barploeg", group.ID).Find(&groups).Error
+		err = s.db.Where("group_type = ? AND "+activeEndDate+" AND id != ?", "barploeg", group.ID).Find(&groups).Error
 		title = "Barploegen"
+	case "ondervereniging":
+		err = s.db.Where("group_type = ? AND "+activeEndDate+" AND id != ?", "ondervereniging", group.ID).Find(&groups).Error
+		title = "Onderverenigingen"
 	case "commissie":
 		subquery := s.db.Select("parent_id").Table("parent_groups p").Where("p.child_id = ?", group.ID)
 		err = s.db.Joins("JOIN parent_groups pg ON groups.id = pg.child_id").
@@ -112,10 +116,10 @@ func (s *GroupStore) GetSimilarGroups(group *store.Group) (*[]store.Group, strin
 		err = s.db.Where("group_type = ? AND id != ?", "huis", group.ID).Find(&groups).Error
 		title = "Huizen"
 	case "gilde":
-		err = s.db.Where("group_type = ? AND end_date IS NULL AND id != ?", "gilde", group.ID).Find(&groups).Error
+		err = s.db.Where("group_type = ? AND "+activeEndDate+" AND id != ?", "gilde", group.ID).Find(&groups).Error
 		title = "Gilden"
 	case "werkgroep":
-		err = s.db.Where("group_type = ? AND end_date IS NULL AND id != ?", "werkgroep", group.ID).Find(&groups).Error
+		err = s.db.Where("group_type = ? AND "+activeEndDate+" AND id != ?", "werkgroep", group.ID).Find(&groups).Error
 		title = "Werkgroepen"
 	}
 

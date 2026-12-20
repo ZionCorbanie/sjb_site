@@ -8,12 +8,7 @@ import (
 )
 
 templ Group(group *store.Group, users *[]store.GroupUser, isVoorzitter bool) {
-	<div class="flex flex-row-reverse justify-between">
-		if middleware.IsAdmin(ctx) || isVoorzitter {
-			<a class="link" href={ templ.URL(fmt.Sprintf("/webalmanak/groep/%d/edit", group.ID)) }>
-				<span class="icon-[material-symbols-light--edit-square-outline-rounded]"></span>
-			</a>
-		}
+	<div class="flex flex-row justify-between">
 		<div class="mb-8">
 			<p class="mb-8">{ group.Description }</p>
 			<div class="space-y-2">
@@ -29,6 +24,11 @@ templ Group(group *store.Group, users *[]store.GroupUser, isVoorzitter bool) {
 				}
 			</div>
 		</div>
+		if middleware.IsAdmin(ctx) || isVoorzitter {
+			<a class="link" href={ templ.URL(fmt.Sprintf("/webalmanak/groep/%d/edit", group.ID)) }>
+				<span class="icon-[material-symbols-light--edit-square-outline-rounded]"></span>
+			</a>
+		}
 	</div>
 
 	if users != nil && len(*users) > 0 {

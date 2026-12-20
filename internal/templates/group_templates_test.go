@@ -19,22 +19,23 @@ func TestAdminGroupListViewCoversAllGroupTypesAndFilters(t *testing.T) {
 		{ID: 6, Name: "Huis aan de Oude Delft", GroupType: "huis", StartDate: start},
 		{ID: 7, Name: "De Vroege Vogels", GroupType: "jaarclub", StartDate: start},
 		{ID: 8, Name: "Werkgroep Website", GroupType: "werkgroep", StartDate: start},
+		{ID: 9, Name: "Leukotheia", GroupType: "ondervereniging", StartDate: start},
 	}
 	parents := []store.ParentGroup{{ParentID: 1, ChildID: 2}}
 
 	view := NewAdminGroupListView(&groups, &parents, "", "")
-	if view.Total != 8 || len(view.Sections) != 8 {
-		t.Fatalf("expected all 8 group types, got total=%d sections=%d", view.Total, len(view.Sections))
+	if view.Total != 9 || len(view.Sections) != 9 {
+		t.Fatalf("expected all 9 group types, got total=%d sections=%d", view.Total, len(view.Sections))
 	}
-	if len(view.TypeOptions) != 8 {
-		t.Fatalf("expected 8 type filter options, got %d", len(view.TypeOptions))
+	if len(view.TypeOptions) != 9 {
+		t.Fatalf("expected 9 type filter options, got %d", len(view.TypeOptions))
 	}
 
 	labels := make(map[string]bool)
 	for _, section := range view.Sections {
 		labels[section.Label] = true
 	}
-	for _, label := range []string{"Barploegen", "Besturen", "Commissies", "Gilden", "Huizen", "Jaarclubs", "Overkoepelende groepen", "Werkgroepen"} {
+	for _, label := range []string{"Barploegen", "Besturen", "Commissies", "Gilden", "Huizen", "Jaarclubs", "Onderverenigingen", "Overkoepelende groepen", "Werkgroepen"} {
 		if !labels[label] {
 			t.Fatalf("expected section label %q in %+v", label, labels)
 		}
@@ -66,8 +67,26 @@ func TestAdminGroupListViewCoversAllGroupTypesAndFilters(t *testing.T) {
 	}
 
 	invalidType := NewAdminGroupListView(&groups, &parents, "", "onbekend")
-	if invalidType.Type != "" || invalidType.Total != 8 {
+	if invalidType.Type != "" || invalidType.Total != 9 {
 		t.Fatalf("expected invalid type filter to be ignored, got %+v", invalidType)
+	}
+}
+
+func TestWebalmanakNavIncludesBarploegenAndOnderverenigingen(t *testing.T) {
+	expected := map[string]string{
+		"Barploegen":        "/webalmanak/barploeg",
+		"Onderverenigingen": "/webalmanak/ondervereniging",
+	}
+	for _, item := range webalmanakDrop {
+		if link, ok := expected[item.name]; ok {
+			if item.link != link {
+				t.Fatalf("expected %q to link to %q, got %q", item.name, link, item.link)
+			}
+			delete(expected, item.name)
+		}
+	}
+	if len(expected) != 0 {
+		t.Fatalf("expected Webalmanak navigation to include %+v", expected)
 	}
 }
 
@@ -97,6 +116,7 @@ func TestAdminGroupViewsRenderAllControlsAndRoles(t *testing.T) {
 		"Groep zoeken",
 		"Alle types",
 		"Overkoepelende groepen",
+		"Onderverenigingen",
 		"Barploegen",
 		"Commissies",
 		"Feestcommissie",
