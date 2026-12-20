@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sjb_site/internal/store"
 	"sjb_site/internal/templates/components"
+	"sjb_site/internal/middleware"
 )
 
 templ MenuCourse(label string, value string, divider bool) {
@@ -49,12 +50,15 @@ templ MenuDay(menu *store.Menu) {
 
 templ Eettafel(page int) {
 	@ContentLayout("Eettafel", "Elke werkdag schuift Sint Jansbrug aan voor het avondeten. Onze open eettafel aan de Oude Delft is er al sinds 1972 voor leden én externe gasten.", "/static/img/eettafelbord.jpg") {
+
+		if middleware.GetUser(ctx) == nil {
 		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
 			@components.StatCard("17:45 – 19:30", "Maandag t/m vrijdag")
 			@components.StatCard("€ 5,60", "Hoofdgerecht externen")
 			@components.StatCard("30+ jaar", "Kokkie in de keuken")
 			@components.StatCard("17:00 – 21:00", "Oele open")
 		</div>
+		}
 
 		@components.PageSection("Weekmenu", "Bekijk wat er deze week op tafel staat. Gebruik de knoppen om door de weken te bladeren.") {
 			<div hx-get={ fmt.Sprintf("/eettafel/%d", page) } hx-swap="outerHTML" hx-trigger="load">
