@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
@@ -44,44 +43,15 @@ func (s *stubHomeMenuStore) GetMenuRange(start int, length int) (*[]store.Menu, 
 }
 func (s *stubHomeMenuStore) CreateMenu(menu *store.Menu) error { return nil }
 
-type stubHomeSjaarschStore struct {
-	user     *store.User
-	jaarclub *store.Group
-	err      error
-	calls    int
-	days     []time.Time
-}
-
-func (s *stubHomeSjaarschStore) GetDailySjaarsch(day time.Time) (*store.DailySjaarsch, error) {
-	s.calls++
-	s.days = append(s.days, day)
-	if s.err != nil {
-		return nil, s.err
-	}
-	if s.user == nil {
-		return nil, nil
-	}
-	return &store.DailySjaarsch{User: s.user, Jaarclub: s.jaarclub}, nil
-}
-
-func (s *stubHomeSjaarschStore) ResetDailySjaarsch(day time.Time) (*store.DailySjaarsch, error) {
-	return nil, errors.New("not used")
-}
-
-func homeTestHandler(sjaarschStore store.SjaarschStore) *HomeHandler {
+func homeTestHandler() *HomeHandler {
 	return NewHomeHandler(&HomeHandlerParams{
-		PostStore:     &stubHomePostStore{},
-		MenuStore:     &stubHomeMenuStore{},
-		SjaarschStore: sjaarschStore,
+		PostStore: &stubHomePostStore{},
+		MenuStore: &stubHomeMenuStore{},
 	})
 }
 
-func TestHomeShowsDailySjaarschForLoggedInUser(t *testing.T) {
-	sjaarschStore := &stubHomeSjaarschStore{
-		user:     &store.User{ID: 8, Username: "daan.visser", FirstName: "Daan", LastName: "Visser", Image: "/static/uploads/user/daan.jpg"},
-		jaarclub: &store.Group{ID: 20, Name: "De Jonge Honden", GroupType: "jaarclub"},
-	}
-	handler := homeTestHandler(sjaarschStore)
+func TestHomeShowsSjaarschSkeletonForLoggedInUser(t *testing.T) {
+	handler := homeTestHandler()
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req = req.WithContext(context.WithValue(req.Context(), middleware.UserKey, &store.User{ID: 99, FirstName: "Ingelogd", LastName: "Lid", Username: "ingelogd"}))
@@ -91,24 +61,24 @@ func TestHomeShowsDailySjaarschForLoggedInUser(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
-	if sjaarschStore.calls != 1 {
-		t.Fatalf("expected daily sjaarsch lookup once, got %d", sjaarschStore.calls)
-	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "Daan Visser") || !strings.Contains(body, `href="/webalmanak/leden/8"`) {
-		t.Fatalf("expected daily sjaarsch card for Daan Visser in body")
+	for _, want := range []string{
+		`id="sjaarsch"`,
+		`hx-get="/sjaarsch"`,
+		`hx-swap="outerHTML"`,
+		`hx-trigger="load"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in homepage body", want)
+		}
 	}
-	if !strings.Contains(body, "Jaarclub: De Jonge Honden") {
-		t.Fatalf("expected daily sjaarsch card to mention jaarclub")
-	}
-	if strings.Contains(body, "JC incest") {
-		t.Fatalf("did not expect placeholder quote in daily sjaarsch card")
+	if strings.Contains(body, "Sjaarsch van de dag gevonden") {
+		t.Fatalf("homepage should only render the skeleton, not the daily sjaarsch result")
 	}
 }
 
-func TestHomeDoesNotSelectDailySjaarschForGuest(t *testing.T) {
-	sjaarschStore := &stubHomeSjaarschStore{err: errors.New("should not be called")}
-	handler := homeTestHandler(sjaarschStore)
+func TestHomeDoesNotShowSjaarschSkeletonForGuest(t *testing.T) {
+	handler := homeTestHandler()
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	rec := httptest.NewRecorder()
@@ -117,21 +87,7 @@ func TestHomeDoesNotSelectDailySjaarschForGuest(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
-	if sjaarschStore.calls != 0 {
-		t.Fatalf("expected no daily sjaarsch lookup for guest, got %d", sjaarschStore.calls)
-	}
-}
-
-func TestHomeReturnsErrorWhenDailySjaarschFails(t *testing.T) {
-	sjaarschStore := &stubHomeSjaarschStore{err: errors.New("database down")}
-	handler := homeTestHandler(sjaarschStore)
-
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req = req.WithContext(context.WithValue(req.Context(), middleware.UserKey, &store.User{ID: 5, Username: "lid"}))
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("expected 500, got %d", rec.Code)
+	if strings.Contains(rec.Body.String(), `hx-get="/sjaarsch"`) {
+		t.Fatalf("did not expect sjaarsch skeleton for guest")
 	}
 }

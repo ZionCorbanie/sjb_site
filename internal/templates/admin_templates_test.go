@@ -82,47 +82,22 @@ func TestAdminDashboardIncludesSjaarschResetButton(t *testing.T) {
 	}
 }
 
-func TestIndexRendersDailySjaarschAndEmptyState(t *testing.T) {
-	sjaarsch := &store.User{
-		ID:        8,
-		Username:  "daan.visser",
-		FirstName: "Daan",
-		LastName:  "Visser",
-		Image:     "/static/uploads/user/daan.jpg",
-	}
-	jaarclub := &store.Group{ID: 20, Name: "De Jonge Honden", GroupType: "jaarclub"}
+func TestIndexRendersSjaarschSkeleton(t *testing.T) {
 	menu := MenuDay(&store.Menu{})
 
-	body := renderTemplateComponent(t, Index(sjaarsch, jaarclub, nil, menu))
+	body := renderTemplateComponent(t, Index(nil, menu))
 	for _, want := range []string{
+		`id="sjaarsch"`,
+		`hx-get="/sjaarsch"`,
+		`hx-swap="outerHTML"`,
+		`hx-trigger="load"`,
 		"Sjaarsch van de dag",
-		"Daan Visser",
-		"Jaarclub: De Jonge Honden",
-		`href="/webalmanak/leden/8"`,
-		"/static/uploads/user/daan.jpg",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in rendered index", want)
 		}
 	}
-	if strings.Contains(body, "JC incest") {
-		t.Fatalf("did not expect JC incest placeholder in rendered index")
-	}
-
-	usernameOnly := &store.User{ID: 9, Username: "alleen.username"}
-	body = renderTemplateComponent(t, Index(usernameOnly, nil, nil, menu))
-	if !strings.Contains(body, "alleen.username") || !strings.Contains(body, "/static/img/placeholder-150x150.png") {
-		t.Fatalf("expected username and placeholder image fallback in rendered index")
-	}
-	if strings.Contains(body, "Jaarclub:") {
-		t.Fatalf("did not expect jaarclub label when member has no jaarclub")
-	}
-
-	emptyBody := renderTemplateComponent(t, Index(nil, nil, nil, menu))
-	if !strings.Contains(emptyBody, "Geen sjaarsch van de dag gevonden") {
-		t.Fatalf("expected empty state in rendered index")
-	}
-	if strings.Contains(emptyBody, `/webalmanak/leden/`) {
-		t.Fatalf("did not expect profile link for empty daily sjaarsch")
+	if strings.Contains(body, "Geen sjaarsch van de dag gevonden") {
+		t.Fatalf("did not expect daily sjaarsch result in rendered index")
 	}
 }

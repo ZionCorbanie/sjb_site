@@ -1,0 +1,55 @@
+package templates
+
+import (
+	"sjb_site/internal/store"
+)
+
+templ SjaarschSkeleton() {
+	<div id="sjaarsch" class="mb-4 bg-primary p-4 shadow-xl max-sm:w-screen lg:rounded-xl"
+		hx-get="/sjaarsch" hx-swap="outerHTML" hx-trigger="load">
+		<div class="text-xl font-medium text-red-700 underline">Sjaarsch van de dag</div>
+		<div class="mt-2 flex animate-pulse flex-col items-center justify-center">
+			<div class="size-40 rounded-full bg-stone-300"></div>
+			<div class="mt-2 h-4 w-28 rounded bg-stone-300"></div>
+			<div class="mt-1.5 h-3 w-20 rounded bg-stone-300"></div>
+		</div>
+	</div>
+}
+
+templ Sjaarsch(daily *store.DailySjaarsch) {
+	if daily != nil && daily.User != nil {
+		{{
+			sjaarsch := daily.User
+			jaarclub := daily.Jaarclub
+			image := sjaarsch.Image
+			if image == "" {
+				image = "/static/img/placeholder-150x150.png"
+			}
+			name := userFullName(sjaarsch.FirstName, sjaarsch.LastName)
+			if name == "" {
+				name = sjaarsch.Username
+			}
+		}}
+		<a id="sjaarsch" href={ templ.SafeURL(userLink("/webalmanak/leden/", sjaarsch.ID)) } class="group mb-4 bg-primary p-4 outline-red-600 shadow-xl hover:outline-2 max-sm:w-screen lg:rounded-xl">
+			<div class="text-xl font-medium text-red-700 underline">Sjaarsch van de dag</div>
+			<div class="mt-2 flex flex-col items-center justify-center">
+				<div class="size-40 overflow-hidden rounded-full">
+					<img class="h-full w-full transform object-cover transition-transform duration-300 group-hover:scale-120" src={ image } alt={ "Foto van " + name }/>
+				</div>
+				<div class="text-center text-red-600">{ name }</div>
+				if jaarclub != nil && jaarclub.Name != "" {
+					<div class="mt-1 text-center text-sm text-neutral-700">Jaarclub: { jaarclub.Name }</div>
+				}
+			</div>
+		</a>
+	} else {
+		<div id="sjaarsch" class="mb-4 bg-primary p-4 shadow-xl max-sm:w-screen lg:rounded-xl">
+			<div class="text-xl font-medium text-red-700 underline">Sjaarsch van de dag</div>
+			<div class="mt-2 flex flex-col items-center justify-center">
+				<div class="flex size-40 items-center justify-center overflow-hidden rounded-full bg-stone-100 p-4 text-center text-sm text-neutral-500">
+					Geen sjaarsch van de dag gevonden
+				</div>
+			</div>
+		</div>
+	}
+}

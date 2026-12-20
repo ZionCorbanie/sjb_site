@@ -146,9 +146,8 @@ func main() {
 		r.NotFound(handlers.NewNotFoundHandler().ServeHTTP)
 
 		r.Get("/", handlers.NewHomeHandler(&handlers.HomeHandlerParams{
-			PostStore:     postStore,
-			MenuStore:     menuStore,
-			SjaarschStore: sjaarschStore,
+			PostStore: postStore,
+			MenuStore: menuStore,
 		}).ServeHTTP)
 
 		r.Get("/about", handlers.NewAboutHandler().ServeHTTP)
@@ -228,6 +227,10 @@ func main() {
 				r.Get("/", handler.Show)
 				r.Get("/{promoId}", handler.Popup)
 			})
+
+			r.Get("/sjaarsch", handlers.NewSjaarschHandler(handlers.SjaarschHandlerParams{
+				SjaarschStore: sjaarschStore,
+			}).Show)
 
 			r.Route("/leden", func(r chi.Router) {
 				r.Get("/", handlers.StaticPage(templates.MemberHubPage()))
