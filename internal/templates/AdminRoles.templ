@@ -10,7 +10,6 @@ templ AdminRoles(view AdminRolesView) {
 		<div class="flex flex-wrap items-start justify-between gap-3">
 			@adminPageHeader("Rollen beheren", "Koppel rechten aan rollen en wijs rollen toe aan leden of groepen.")
 			<div class="flex flex-wrap items-center gap-4 text-sm">
-				<a href="/formulieren/beheer" class="link">Formulieren beheren</a>
 				<a href="/admin" class="link">Terug naar beheer</a>
 			</div>
 		</div>
@@ -120,33 +119,55 @@ templ AdminRoleEditor(view AdminRoleEditorView) {
 			<section class="space-y-3 rounded-md border border-stone-200 p-4">
 				<h2 class="text-lg font-medium text-neutral-900">Toewijzen aan groepen</h2>
 				<p class="text-xs text-neutral-500">Alle leden met status “lid” van een gekozen groep krijgen deze rol.</p>
+				<div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+					<div class="min-w-0 sm:flex-1">
+						<label for="role-group-search" class="block text-sm/6 font-medium text-gray-900">Zoek op groepsnaam</label>
+						<input id="role-group-search" type="search" placeholder="Zoek een groep..." autocomplete="off" class={ adminFieldInputClass }/>
+					</div>
+					<div>
+						<label for="role-group-type-filter" class="block text-sm/6 font-medium text-gray-900">Type groep</label>
+						<select id="role-group-type-filter" class={ adminFieldSelectClass }>
+							<option value="">Alle types</option>
+							for _, option := range AdminGroupTypeOptions() {
+								<option value={ option.Value }>{ option.Label }</option>
+							}
+						</select>
+					</div>
+				</div>
 				if len(view.AvailableGroups) == 0 {
 					@adminEmptyState("Geen groepen gevonden.")
 				} else {
-					<div class="grid max-h-80 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+					<div id="role-group-list" class="grid max-h-80 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
 						for _, group := range view.AvailableGroups {
-							<label class="flex cursor-pointer items-center gap-2 text-sm text-neutral-900">
+							<label class="role-group-option flex cursor-pointer items-center gap-2 text-sm text-neutral-900" data-group-name={ roleGroupSearchText(group) } data-group-type={ group.GroupType }>
 								<input type="checkbox" name="group_ids" value={ fmt.Sprintf("%d", group.ID) } checked?={ view.SelectedGroupIDs[group.ID] } class="size-4 rounded border-gray-300 text-red-600 focus:ring-red-600"/>
 								<span>{ GroupDisplayName(&group) }</span>
+								<span class="text-xs text-neutral-500">({ adminGroupTypeLabel(group.GroupType) })</span>
 							</label>
 						}
 					</div>
+					<p id="role-group-empty" class="hidden py-2 text-sm text-neutral-500">Geen groepen gevonden voor deze zoekopdracht.</p>
 				}
 			</section>
 
 			<section class="space-y-3 rounded-md border border-stone-200 p-4">
 				<h2 class="text-lg font-medium text-neutral-900">Toewijzen aan leden</h2>
+				<div>
+					<label for="role-user-search" class="block text-sm/6 font-medium text-gray-900">Zoek op naam</label>
+					<input id="role-user-search" type="search" placeholder="Zoek op naam, gebruikersnaam of e-mail" autocomplete="off" class={ adminFieldInputClass }/>
+				</div>
 				if len(view.AvailableUsers) == 0 {
 					@adminEmptyState("Geen leden gevonden.")
 				} else {
-					<div class="grid max-h-80 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+					<div id="role-user-list" class="grid max-h-80 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
 						for _, user := range view.AvailableUsers {
-							<label class="flex cursor-pointer items-center gap-2 text-sm text-neutral-900">
+							<label class="role-user-option flex cursor-pointer items-center gap-2 text-sm text-neutral-900" data-user-name={ roleUserSearchText(user) }>
 								<input type="checkbox" name="user_ids" value={ fmt.Sprintf("%d", user.ID) } checked?={ view.SelectedUserIDs[user.ID] } class="size-4 rounded border-gray-300 text-red-600 focus:ring-red-600"/>
 								<span>{ roleUserLabel(user) }</span>
 							</label>
 						}
 					</div>
+					<p id="role-user-empty" class="hidden py-2 text-sm text-neutral-500">Geen leden gevonden voor deze zoekopdracht.</p>
 				}
 			</section>
 
@@ -162,6 +183,7 @@ templ AdminRoleEditor(view AdminRoleEditorView) {
 			</form>
 		}
 	</div>
+	<script src="/static/script/role-filters.js"></script>
 }
 
 func roleEditorTitle(isNew bool) string {

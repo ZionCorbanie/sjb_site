@@ -38,34 +38,6 @@ type FormSubmission struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
-type Role struct {
-	ID          uint      `gorm:"primaryKey" json:"id"`
-	Name        string    `gorm:"type:varchar(255);uniqueIndex;not null" json:"name"`
-	Description string    `gorm:"type:varchar(512)" json:"description"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
-}
-
-type RolePermission struct {
-	RoleID     uint   `gorm:"primaryKey" json:"role_id"`
-	Permission string `gorm:"type:varchar(64);primaryKey" json:"permission"`
-}
-
-type UserRole struct {
-	UserID uint `gorm:"primaryKey" json:"user_id"`
-	RoleID uint `gorm:"primaryKey" json:"role_id"`
-}
-
-type GroupRole struct {
-	GroupID uint `gorm:"primaryKey" json:"group_id"`
-	RoleID  uint `gorm:"primaryKey" json:"role_id"`
-}
-
-type RoleAssignments struct {
-	Users  []User
-	Groups []Group
-}
-
 type FormStore interface {
 	CreateForm(form *Form) error
 	UpdateForm(form *Form) error
@@ -79,17 +51,4 @@ type FormStore interface {
 	GetSubmissions(formID uint) (*[]FormSubmission, error)
 	CreateSubmission(submission *FormSubmission) error
 	DeleteSubmission(formID uint, submissionID uint) error
-}
-
-type RoleStore interface {
-	GetUserPermissions(userID uint) ([]string, error)
-	ListRoles() (*[]Role, error)
-	ListAllUsers() (*[]User, error)
-	GetRole(id uint) (*Role, error)
-	GetRolePermissions(roleID uint) ([]string, error)
-	CreateRole(role *Role, permissions []string) error
-	UpdateRole(role *Role, permissions []string) error
-	DeleteRole(id uint) error
-	GetRoleAssignments(roleID uint) (*RoleAssignments, error)
-	SetRoleAssignments(role *Role, permissions []string, userIDs []uint, groupIDs []uint) error
 }

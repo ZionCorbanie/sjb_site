@@ -421,6 +421,7 @@ func main() {
 			r.Route("/leden", func(r chi.Router) {
 				handler := admin.NewUserHandler(admin.UserHandlerParams{
 					UserStore:     userStore,
+					RoleStore:     roleStore,
 					ActivityStore: activityStore,
 				})
 				r.Get("/", handler.List)
@@ -429,6 +430,7 @@ func main() {
 					r.Get("/", handler.Edit)
 					r.Patch("/", handler.Patch)
 					r.Delete("/", handler.Delete)
+					r.Post("/rollen", handler.UpdateRoles)
 				})
 			})
 			r.Route("/poll", func(r chi.Router) {

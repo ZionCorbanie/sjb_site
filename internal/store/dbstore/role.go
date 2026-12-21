@@ -3,6 +3,7 @@ package dbstore
 import (
 	"errors"
 	"sjb_site/internal/store"
+	"time"
 
 	"gorm.io/gorm"
 )
@@ -52,6 +53,120 @@ func (s *RoleStore) GetUserPermissions(userID uint) ([]string, error) {
 		result = append(result, permission)
 	}
 	return result, nil
+}
+
+func (s *RoleStore) GetUserRoleAccess(userID uint) (*store.UserRoleAccess, error) {
+	access := &store.UserRoleAccess{
+		DirectRoles: []store.RoleGrant{},
+		GroupRoles:  []store.GroupRoleGrant{},
+	}
+
+	var directRoles []store.Role
+	if err := s.db.Model(&store.Role{}).
+		Joins("JOIN user_roles ON user_roles.role_id = roles.id").
+		Where("user_roles.user_id = ?", userID).
+		Order("roles.name ASC, roles.id ASC").
+		Find(&directRoles).Error; err != nil {
+		return nil, err
+	}
+
+	type groupRoleRow struct {
+		GroupID         uint
+		GroupName       string
+		GroupPrefix     string
+		GroupType       string
+		RoleID          uint
+		RoleName        string
+		RoleDescription string
+		RoleCreatedAt   time.Time
+		RoleUpdatedAt   time.Time
+	}
+	var groupRows []groupRoleRow
+	if err := s.db.Table("group_roles").
+		Select("groups.id AS group_id, groups.name AS group_name, groups.prefix AS group_prefix, groups.group_type AS group_type, roles.id AS role_id, roles.name AS role_name, roles.description AS role_description, roles.created_at AS role_created_at, roles.updated_at AS role_updated_at").
+		Joins("JOIN groups ON groups.id = group_roles.group_id").
+		Joins("JOIN roles ON roles.id = group_roles.role_id").
+		Joins("JOIN group_users ON group_users.group_id = group_roles.group_id").
+		Where("group_users.user_id = ?", userID).
+		Where("(group_users.status IS NULL OR group_users.status = ?)", "lid").
+		Order("groups.name ASC, groups.id ASC, roles.name ASC, roles.id ASC").
+		Scan(&groupRows).Error; err != nil {
+		return nil, err
+	}
+
+	roleIDSet := map[uint]bool{}
+	for _, role := range directRoles {
+		roleIDSet[role.ID] = true
+	}
+	for _, row := range groupRows {
+		roleIDSet[row.RoleID] = true
+	}
+	roleIDs := make([]uint, 0, len(roleIDSet))
+	for roleID := range roleIDSet {
+		roleIDs = append(roleIDs, roleID)
+	}
+	permissionsByRole := map[uint][]string{}
+	if len(roleIDs) > 0 {
+		var permissions []store.RolePermission
+		if err := s.db.Where("role_id IN ?", roleIDs).Order("permission ASC").Find(&permissions).Error; err != nil {
+			return nil, err
+		}
+		for _, permission := range permissions {
+			permissionsByRole[permission.RoleID] = append(permissionsByRole[permission.RoleID], permission.Permission)
+		}
+	}
+
+	for _, role := range directRoles {
+		access.DirectRoles = append(access.DirectRoles, store.RoleGrant{
+			Role:        role,
+			Permissions: permissionsByRole[role.ID],
+		})
+	}
+	for _, row := range groupRows {
+		access.GroupRoles = append(access.GroupRoles, store.GroupRoleGrant{
+			Group: store.Group{
+				ID:        row.GroupID,
+				Name:      row.GroupName,
+				Prefix:    row.GroupPrefix,
+				GroupType: row.GroupType,
+			},
+			Role: store.Role{
+				ID:          row.RoleID,
+				Name:        row.RoleName,
+				Description: row.RoleDescription,
+				CreatedAt:   row.RoleCreatedAt,
+				UpdatedAt:   row.RoleUpdatedAt,
+			},
+			Permissions: permissionsByRole[row.RoleID],
+		})
+	}
+	return access, nil
+}
+
+func (s *RoleStore) SetUserDirectRoles(userID uint, roleIDs []uint) error {
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("user_id = ?", userID).Delete(&store.UserRole{}).Error; err != nil {
+			return err
+		}
+		seen := make(map[uint]bool, len(roleIDs))
+		for _, roleID := range roleIDs {
+			if roleID == 0 || seen[roleID] {
+				continue
+			}
+			seen[roleID] = true
+			var count int64
+			if err := tx.Model(&store.Role{}).Where("id = ?", roleID).Count(&count).Error; err != nil {
+				return err
+			}
+			if count == 0 {
+				continue
+			}
+			if err := tx.Create(&store.UserRole{UserID: userID, RoleID: roleID}).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (s *RoleStore) ListRoles() (*[]store.Role, error) {

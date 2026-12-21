@@ -11,23 +11,27 @@ import (
 	"sjb_site/internal/templates/components"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 )
 
 type UserHandler struct {
 	userStore     store.UserStore
+	roleStore     store.RoleStore
 	activityStore store.ActivityStore
 }
 
 type UserHandlerParams struct {
 	UserStore     store.UserStore
+	RoleStore     store.RoleStore
 	ActivityStore store.ActivityStore
 }
 
 func NewUserHandler(params UserHandlerParams) *UserHandler {
 	return &UserHandler{
 		userStore:     params.UserStore,
+		roleStore:     params.RoleStore,
 		activityStore: params.ActivityStore,
 	}
 }
@@ -63,9 +67,124 @@ func (h *UserHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	roles, err := h.roleStore.ListRoles()
+	if err != nil {
+		http.Error(w, "Error getting roles", http.StatusInternalServerError)
+		return
+	}
+	rolePermissions := map[uint][]string{}
+	for _, role := range *roles {
+		permissions, err := h.roleStore.GetRolePermissions(role.ID)
+		if err != nil {
+			http.Error(w, "Error getting role permissions", http.StatusInternalServerError)
+			return
+		}
+		rolePermissions[role.ID] = permissions
+	}
+	access, err := h.roleStore.GetUserRoleAccess(user.ID)
+	if err != nil {
+		http.Error(w, "Error getting user roles", http.StatusInternalServerError)
+		return
+	}
+	isSelf := false
+	if currentUser := middleware.GetUser(r.Context()); currentUser != nil && currentUser.ID == user.ID {
+		isSelf = true
+	}
+	rolesView := templates.NewAdminUserRolesView(*user, *roles, rolePermissions, access, isSelf)
+	rolesView.Saved = r.URL.Query().Get("roles_saved") == "1"
+
 	s := templates.AdminSidebarUser(user)
-	c := templates.UserEditAdmin(user)
+	c := templates.UserEditAdmin(user, rolesView)
 	handlers.RenderPage(w, r, "Sint Jansbrug", components.Card(components.Sidebar(c, s)))
+}
+
+func userTypeAfterAdminToggle(user *store.User, wantAdmin bool) string {
+	if wantAdmin {
+		return "admin"
+	}
+	if user.UserType != "admin" {
+		return user.UserType
+	}
+	if !user.EndDate.IsZero() && user.EndDate.Before(time.Now()) {
+		return "oud_lid"
+	}
+	return "lid"
+}
+
+func sameIDSet(a []uint, b []uint) bool {
+	seen := make(map[uint]bool, len(a))
+	for _, id := range a {
+		seen[id] = true
+	}
+	for _, id := range b {
+		if !seen[id] {
+			return false
+		}
+		delete(seen, id)
+	}
+	return len(seen) == 0
+}
+
+func (h *UserHandler) UpdateRoles(w http.ResponseWriter, r *http.Request) {
+	userID, err := parseIDParam(r, "userId")
+	if err != nil {
+		http.Error(w, "Ongeldig lid", http.StatusBadRequest)
+		return
+	}
+	user, err := h.userStore.GetUserById(strconv.FormatUint(uint64(userID), 10))
+	if err != nil {
+		handlers.RenderStatusCardPage(w, r, http.StatusNotFound, "Not Found", templates.NotFound())
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Ongeldig formulier", http.StatusBadRequest)
+		return
+	}
+	roleIDs := parseIDList(r.Form["role_ids"])
+	wantAdmin := false
+	switch strings.ToLower(strings.TrimSpace(r.FormValue("is_admin"))) {
+	case "1", "on", "true", "yes":
+		wantAdmin = true
+	}
+	newUserType := userTypeAfterAdminToggle(user, wantAdmin)
+
+	access, err := h.roleStore.GetUserRoleAccess(user.ID)
+	if err != nil {
+		http.Error(w, "Error getting user roles", http.StatusInternalServerError)
+		return
+	}
+	oldRoleIDs := make([]uint, 0, len(access.DirectRoles))
+	for _, grant := range access.DirectRoles {
+		oldRoleIDs = append(oldRoleIDs, grant.Role.ID)
+	}
+	rolesChanged := !sameIDSet(oldRoleIDs, roleIDs)
+	typeChanged := newUserType != user.UserType
+
+	if rolesChanged {
+		if err := h.roleStore.SetUserDirectRoles(user.ID, roleIDs); err != nil {
+			http.Error(w, "Error saving user roles", http.StatusInternalServerError)
+			return
+		}
+	}
+	if typeChanged {
+		if err := h.userStore.PatchUser(store.User{ID: user.ID, UserType: newUserType}); err != nil {
+			http.Error(w, "Error saving admin access", http.StatusInternalServerError)
+			return
+		}
+	}
+	if rolesChanged || typeChanged {
+		name := userDisplayName(user.FirstName, user.LastName, user.Username)
+		summary := fmt.Sprintf("Rollen van “%s” aangepast", name)
+		if typeChanged {
+			if newUserType == "admin" {
+				summary += " (beheerder gemaakt)"
+			} else {
+				summary += " (beheerderstoegang account ingetrokken)"
+			}
+		}
+		handlers.RecordActivity(h.activityStore, r, "user", "roles_updated", user.ID, summary)
+	}
+	http.Redirect(w, r, fmt.Sprintf("/admin/leden/%d?roles_saved=1", user.ID), http.StatusSeeOther)
 }
 
 func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {

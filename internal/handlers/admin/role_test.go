@@ -13,26 +13,43 @@ import (
 )
 
 type stubRoleStore struct {
-	roles       []store.Role
-	permissions map[uint][]string
-	assignments map[uint]*store.RoleAssignments
-	users       []store.User
-	nextID      uint
-	lastPerms   []string
-	lastUserIDs []uint
-	lastGroupID []uint
+	roles           []store.Role
+	permissions     map[uint][]string
+	assignments     map[uint]*store.RoleAssignments
+	userAccess      map[uint]*store.UserRoleAccess
+	users           []store.User
+	nextID          uint
+	lastPerms       []string
+	lastUserIDs     []uint
+	lastGroupID     []uint
+	lastDirectUser  uint
+	lastDirectRoles []uint
 }
 
 func newStubRoleStore() *stubRoleStore {
 	return &stubRoleStore{
 		permissions: map[uint][]string{},
 		assignments: map[uint]*store.RoleAssignments{},
+		userAccess:  map[uint]*store.UserRoleAccess{},
 		nextID:      1,
 	}
 }
 
 func (s *stubRoleStore) GetUserPermissions(userID uint) ([]string, error) {
 	return nil, nil
+}
+
+func (s *stubRoleStore) GetUserRoleAccess(userID uint) (*store.UserRoleAccess, error) {
+	if access, ok := s.userAccess[userID]; ok {
+		return access, nil
+	}
+	return &store.UserRoleAccess{DirectRoles: []store.RoleGrant{}, GroupRoles: []store.GroupRoleGrant{}}, nil
+}
+
+func (s *stubRoleStore) SetUserDirectRoles(userID uint, roleIDs []uint) error {
+	s.lastDirectUser = userID
+	s.lastDirectRoles = append([]uint(nil), roleIDs...)
+	return nil
 }
 
 func (s *stubRoleStore) ListRoles() (*[]store.Role, error) {
