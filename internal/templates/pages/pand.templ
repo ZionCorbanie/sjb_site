@@ -1,0 +1,85 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ PandPage() {
+	@templates.ContentLayout("Het pand", "Aan de Oude Delft 50-52-54 woont Sint Jansbrug al sinds 1955 in een uniek monumentaal pand, vol geschiedenis en eigenaardigheden.", "/static/img/pand.jpg") {
+		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+			@components.StatCard("3", "Panden aan de Oude Delft")
+			@components.StatCard("1536", "Kelders van vóór de stadsbrand")
+			@components.StatCard("1600", "Brouwerij In 't Dubbele Cruys")
+			@components.StatCard("16", "Bewoners van Fort Fox")
+		</div>
+
+		@components.PageSection("Drie panden, één vereniging", "") {
+			@components.Prose() {
+				<p>
+					Na een aantal verhuizingen in de eerste jaren van de vereniging werd in 1955 Oude Delft 52 aangekocht. In 1985 volgde het aangrenzende Oude Delft 50, dat in 1987 weer met nummer 52 werd herenigd – bijna 250 jaar nadat de panden in de 18e eeuw van elkaar gescheiden waren. Nummer 50 werd bewust ingericht als rustiger deel van het pand, met vergaderruimten en de bibliotheek, terwijl de drukkere ruimtes in 52 bleven.
+				</p>
+				<p>
+					In 2014 kwam daar Oude Delft 54 bij, dat na een lange verbouwing veranderde in het studentenhuis Fort Fox voor zestien leden. De drie panden samen vormen het kloppend hart van de vereniging, midden in het centrum van Delft.
+				</p>
+			}
+		}
+
+		@components.PageSection("Historische parels", "Het pand barst van de verhalen. Een paar bijzonderheden op een rij.") {
+			<div class="grid gap-4 md:grid-cols-2">
+				@components.InfoCard("icon-[material-symbols-light--sports-bar-outline]", "Brouwerij In 't Dubbele Cruys") {
+					<p>
+						Rond het jaar 1600 vormden de panden, waarschijnlijk samen met Oude Delft 48, een van de grotere brouwerijen van Delft. De lage balken en de schuine vloer in de sociëteit herinneren nog aan die tijd: biervaten werden over de vloer naar de achterkant van de brouwerij gerold, dus hoge balken waren niet nodig.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--castle-outline]", "Kelders van vóór 1536") {
+					<p>
+						Sommige kelders van Oude Delft 50 en 52 stammen van vóór de grote stadsbrand van 1536, die een groot deel van Delft in de as legde. De gebouwen zelf zijn later in de zestiende eeuw ontstaan en zijn in de loop der eeuwen samengevoegd tot één sociëteitspand.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--water-drop-outline]", "De Keulse goot") {
+					<p>
+						In Oude Delft 50 loopt een zogenaamde Keulse goot: een inpandige dakgoot die regenwater dwars door het pand naar de achterzijde voert. Vroeger mocht regenwater niet aan de voorkant worden geloosd, dus zocht men een weg binnendoor. Nog altijd stroomt het water door het huis.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--door-sliding-outline]", "Overkapte steeg") {
+					<p>
+						Links van het pand, tussen nummer 52 en 54, ligt een overkapte steeg. Dergelijke smalle overdekte doorgangen zijn in Nederland zeldzaam geworden en geven het pand een geheimzinnige charme.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--coffee-outline]", "Oele") {
+					<p>
+						De koffie- en theezolder Oele is vernoemd naar burgemeester Ad Oele. De zolder wordt helemaal gerund door eerste- en tweedejaars leden en is elke werkdag van 17:00 tot 21:00 open voor leden en externen. Op vrijdagavond wordt Oele omgetoverd tot weekendbar.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--fence-outline]", "Fort Fox") {
+					<p>
+						Oude Delft 54 draagt nog altijd de naam van de vorige bewoners, de familie Vos. Meneer en mevrouw Vos woonden sinds 1975 naast de vereniging, waren erelid en werden door leden geholpen toen dat nodig was. Na het overlijden van mevrouw Vos kreeg Sint Jansbrug de kans het huis te kopen.
+					</p>
+				}
+			</div>
+		}
+
+		@components.PageSection("Openingstijden", "De eettafel en Oele zijn doordeweeks voor iedereen toegankelijk. De sociëteit is een besloten vereniging voor leden en geïntroduceerde gasten.") {
+			<div class="grid gap-4 md:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--restaurant-outline]", "Eettafel") {
+					<p><strong>Maandag t/m vrijdag:</strong> 17:45 – 19:30</p>
+					<p>Open voor leden en niet-leden, met uitzondering van feestdagen en schoolvakanties.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--local-cafe-outline]", "Oele") {
+					<p><strong>Maandag t/m vrijdag:</strong> 17:00 – 21:00</p>
+					<p>Koffie, thee en gratis koekjes, voor leden en externen.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--nightlife-outline]", "Sociëteit") {
+					<p><strong>Maandag t/m vrijdag:</strong> vanaf 17:00</p>
+					<p>Voor leden en geïntroduceerde gasten. De bar sluit wanneer de sociëteit leeg is.</p>
+				}
+			</div>
+			<p class="text-sm text-neutral-600">
+				Tijdens de Open Monumentendag kun je het pand soms ook van binnen bekijken. Houd de aankondigingen in de gaten.
+			</p>
+		}
+
+		@components.CTASection("Kom het pand zelf bekijken", "Schuif aan bij de open eettafel of kom langs tijdens de OWee. Het bestuur vertelt je graag meer over het huis en de vereniging.", "Bekijk de eettafel", "/eettafel", "Contact opnemen", "/contact")
+	}
+}

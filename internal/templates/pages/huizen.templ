@@ -1,0 +1,65 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ HuizenPage() {
+	@templates.ContentLayout("Huizen", "Veel Sint Jansbruggers wonen samen in een verenigingshuis of ambassadeurshuis. Dat maakt van de vereniging niet alleen een sociëteit, maar ook een thuisbasis in Delft.", "/static/img/huizen.jpg") {
+		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+			@components.StatCard("13", "Verenigingshuizen")
+			@components.StatCard("5", "Ambassadeurshuizen")
+			@components.StatCard("16", "Bewoners van Fort Fox")
+			@components.StatCard("51%", "Minimaal aandeel SJB’ers in een verenigingshuis")
+		</div>
+
+		@components.PageSection("Verenigingshuizen", "Een verenigingshuis is een studentenhuis waar veel Sint Jansbruggers wonen. Als je huis aan de voorwaarden voldoet, krijg je een eigen huisbordje en een huispas.") {
+			@components.Prose() {
+				<ul>
+					<li>Een verenigingshuis heeft ten minste <strong>3 bewoners</strong>.</li>
+					<li>Minimaal <strong>51% van de bewoners</strong> is lid van Sint Jansbrug.</li>
+					<li>Je krijgt een metalen plaatje voor bij de deur en kunt een <strong>huispas</strong> aanvragen waarmee je met je huisgenoten kunt borrelen.</li>
+					<li>Je kunt instemmingen en activiteiten promoten via de SJB-kanalen, zoals de mededelingenmail.</li>
+					<li>Voldoet je huis aan de voorwaarden? Dan komt het bestuur langs voor een ontbijtje, koffietje of borreltje en overhandigt het huisbordje.</li>
+				</ul>
+			}
+			<div>
+				<h3 class="mb-2 font-semibold text-neutral-900">Bekende verenigingshuizen</h3>
+				<p class="text-neutral-700">
+					Maison Moonlight, Huize de Nulde, Huize Friso, Huize Kwak V, Huisje Boompje Adtje, Maison Revolution, Huize Halve Hendrick, Huize Muize en Huize de Breuk.
+				</p>
+			</div>
+			<p class="text-sm text-neutral-600">Aanvragen? Mail het bestuur via bestuur@sintjansbrug.nl.</p>
+		}
+
+		@components.PageSection("Ambassadeurshuizen", "Een ambassadeurshuis is een stap bovenop een verenigingshuis. Het huis vertegenwoordigt de vereniging in de stad en krijgt bijzondere privileges.") {
+			@components.Prose() {
+				<ul>
+					<li>Ten minste <strong>4 bewoners</strong>; alle bewoners zijn lid van Sint Jansbrug, met uitzondering van onderhuurders.</li>
+					<li>Een exclusieve <strong>ambassadeurshuisvlag</strong>, een gratis huispas en de mogelijkheid tot <strong>BEER</strong> (consumeren op rekening).</li>
+					<li>Een <strong>schildje</strong> in het pand om je huis te vereeuwigen.</li>
+					<li>Jaarlijks organiseer je een <strong>activiteit voor de andere ambassadeurshuizen</strong> – een mooie kans om elkaar te ontmoeten.</li>
+					<li>Tijdens de OWee mogen <strong>Sleep-Inners</strong> in het huis overnachten.</li>
+				</ul>
+			}
+			<div>
+				<h3 class="mb-2 font-semibold text-neutral-900">De vijf ambassadeurshuizen</h3>
+				<p class="text-neutral-700">
+					Casa Royale, Villa Verheven, Fort Fox, Huize HooggeAcht en Huize Koala.
+				</p>
+			</div>
+		}
+
+		@components.PageSection("Fort Fox: het huis naast de deur", "") {
+			@components.Prose() {
+				<p>
+					Het bekendste huis van Sint Jansbrug staat op Oude Delft 54, direct naast de sociëteit. Het was jarenlang het huis van meneer en mevrouw Vos, die als ereleden nauw bij de vereniging betrokken waren. In 2014 kocht Sint Jansbrug het pand en na een lange verbouwing werd het een studentenhuis voor zestien leden: Fort Fox. In 2024 vierde het huis zijn tienjarig bestaan.
+				</p>
+			}
+			@components.ArrowLink("Lees meer over het pand", "/pand", true, templ.Attributes{})
+		}
+
+		@components.CTASection("Op zoek naar een kamer in Delft?", "Word lid en ontdek de huizen en contacten binnen de vereniging. Het bestuur kan je vertellen hoe je een verenigings- of ambassadeurshuis start.", "Lid worden", "/lid-worden", "Contact opnemen", "/contact")
+	}
+}

@@ -3,23 +3,13 @@ package handlers
 import (
 	"log/slog"
 	"net/http"
+	"sjb_site/internal/format"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 	"strings"
 )
 
 const activityTextLimit = 255
-
-func truncateRunes(value string, max int) string {
-	runes := []rune(value)
-	if len(runes) <= max {
-		return value
-	}
-	if max <= 3 {
-		return string(runes[:max])
-	}
-	return string(runes[:max-3]) + "..."
-}
 
 // RecordActivity stores a meaningful mutation in the admin activity log.
 // Logging failures must never break the action that was already performed.
@@ -40,11 +30,11 @@ func RecordActivity(activityStore store.ActivityStore, r *http.Request, entityTy
 
 	entry := &store.ActivityLog{
 		ActorID:    actor.ID,
-		ActorName:  truncateRunes(actorName, activityTextLimit),
+		ActorName:  format.Truncate(actorName, activityTextLimit),
 		EntityType: entityType,
 		EntityID:   entityID,
 		Action:     action,
-		Summary:    truncateRunes(strings.TrimSpace(summary), activityTextLimit),
+		Summary:    format.Truncate(strings.TrimSpace(summary), activityTextLimit),
 	}
 
 	if err := activityStore.LogActivity(entry); err != nil {

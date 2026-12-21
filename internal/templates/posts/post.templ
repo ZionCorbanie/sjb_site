@@ -1,0 +1,111 @@
+package posts
+
+import (
+	"fmt"
+
+	"sjb_site/internal/format"
+	"sjb_site/internal/middleware"
+	"sjb_site/internal/store"
+	"sjb_site/internal/templates/components"
+)
+
+templ Post(post *store.Post) {
+	{{ currentUser := middleware.GetUser(ctx) }}
+	<div class="flex justify-between">
+		<div>
+			<a class="underline" href={ templ.URL(format.UserLink("/webalmanak/leden/", post.Author.ID)) }>{ format.PersonName(post.Author.FirstName, post.Author.LastName) }</a>
+			<p class="text-neutral-600">{ post.Date.Format("02-01-2006") }</p>
+		</div>
+		<div class="flex">
+			if middleware.IsAdmin(ctx) {
+				if post.Published {
+					<div><span class="icon-[material-symbols-light--lock-open-right-outline]"></span></div>
+				} else {
+					<div><span class="icon-[material-symbols-light--lock-outline]"></span></div>
+				}
+				if post.External {
+					<div><span class="icon-[tabler--world]"></span></div>
+				} else {
+					<div><span class="icon-[tabler--world-off]"></span></div>
+				}
+				<a class="link" href={ templ.SafeURL(fmt.Sprintf("/admin/post/%d", post.ID)) }><span class="icon-[material-symbols-light--edit-square-outline-rounded]"></span></a>
+			}
+		</div>
+	</div>
+	<link href="/static/css/quill.snow.css" rel="stylesheet"/>
+	<div id="editor" class="mt-5 md:mx-10">
+		{{ content := templ.Raw(post.Content) }}
+		@content
+	</div>
+	<script src="/static/script/quill.js"></script>
+	<script type="module">
+		const quill = new Quill('#editor', {
+			modules: {
+				toolbar: false
+			},
+			theme: 'snow'
+		});
+		quill.disable()
+	</script>
+
+	if currentUser != nil {
+		<hr class="my-5"/>
+
+		<h2 class="text-secondary-600">Laat een comment achter</h2>
+		<form hx-post={ fmt.Sprintf("/comments/%d", post.ID) }
+			hx-swap="innerHTML"
+			hx-target="#comments"
+			hx-target-error="#commentError"
+			hx-ext="response-targets">
+			<textarea id="content" class="mt-1 block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600 sm:text-sm/6" name="content" placeholder="Schrijf hier je comment"></textarea>
+			<button class="cursor-pointer text-secondary-600" type="submit"><span class="icon-[material-symbols-light--send-outline-rounded]"></span></button>
+		</form>
+		<div id="commentError"></div>
+
+		<h2 class="text-secondary-600">Comments</h2>
+		<div id="comments"
+			hx-get={ fmt.Sprintf("/comments/%d", post.ID) }
+			hx-trigger="load"
+			hx-swap="innerHTML">
+			<span class="icon-[line-md--loading-loop]"></span>
+		</div>
+	}
+}
+
+templ Comments(comments *[]store.Comment) {
+	if comments != nil {
+		for _, comment := range *comments {
+			@Comment(comment)
+		}
+	}
+}
+
+templ Comment(comment store.Comment) {
+	{{ currentUser := middleware.GetUser(ctx) }}
+	<div class="mt-5 flex flex-row flex-wrap">
+		<div class="flex flex-row">
+			<a href={ templ.URL(format.UserLink("/webalmanak/leden/", comment.Author.ID)) }>
+				@components.Avatar(comment.Author.Image, fmt.Sprintf("Foto van %s", comment.Author.Username), "size-12")
+			</a>
+			<div class="ml-2">
+				<a class="underline" href={ templ.URL(format.UserLink("/webalmanak/leden/", comment.Author.ID)) }>{ format.PersonName(comment.Author.FirstName, comment.Author.LastName) }</a>
+				<p class="text-neutral-600">{ comment.Date.Format("02-01-2006 15:04") }</p>
+				if currentUser != nil && (comment.Author.ID == currentUser.ID || middleware.IsAdmin(ctx)) {
+					<button type="button"
+						class="cursor-pointer text-secondary-600"
+						hx-delete={ fmt.Sprintf("/comments/%d/%d", comment.PostID, comment.ID) }
+						hx-swap="innerHTML"
+						hx-target="#comments"
+						hx-confirm="Ben je zeker dat je deze comment wil verwijderen?">
+						Delete
+					</button>
+				}
+			</div>
+		</div>
+		<p class="ml-10">{ comment.Content }</p>
+	</div>
+}
+
+templ CommentError(err string) {
+	<div class="text-red-600">{ err }</div>
+}

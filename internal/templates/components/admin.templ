@@ -1,0 +1,68 @@
+package components
+
+import (
+	"fmt"
+	"time"
+
+	"sjb_site/internal/store"
+)
+
+// Shared building blocks for the beheer pages so new admin screens keep the
+// same typography, spacing and section rhythm.
+
+templ AdminPageHeader(title string, description string) {
+	<div>
+		<h1 class="text-2xl text-secondary-600">{ title }</h1>
+		<p class="mt-1 text-sm text-neutral-500">{ description }</p>
+	</div>
+}
+
+templ AdminSectionTitle(title string) {
+	<h2 class="border-b border-stone-200 pb-2 text-lg font-medium text-neutral-900">{ title }</h2>
+}
+
+templ AdminEmptyState(text string) {
+	<p class="py-8 text-center text-sm text-neutral-500">{ text }</p>
+}
+
+templ AdminFormError(targetID string, message string) {
+	<div id={ targetID } class="mt-4 text-sm text-red-600" role="alert">{ message }</div>
+}
+
+templ AdminActivityEntries(activities *[]store.ActivityLog, emptyText string) {
+	if activities == nil || len(*activities) == 0 {
+		<p class="py-3 text-sm text-neutral-500">{ emptyText }</p>
+	} else {
+		<div class="divide-y divide-stone-100">
+			for _, entry := range *activities {
+				@adminActivityEntry(entry)
+			}
+		</div>
+	}
+}
+
+templ adminActivityEntry(entry store.ActivityLog) {
+	<div class="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+		<div class="min-w-0">
+			<p class="text-sm text-neutral-900">{ entry.Summary }</p>
+			<p class="mt-0.5 text-xs text-neutral-500">{ entry.ActorName }</p>
+		</div>
+		<time class="shrink-0 text-xs text-neutral-500" datetime={ entry.CreatedAt.Format(time.RFC3339) }>{ entry.CreatedAt.Format("02-01-2006 15:04") }</time>
+	</div>
+}
+
+templ AdminPagination(page int, totalPages int, prevURL string, nextURL string, target string) {
+	if totalPages > 1 {
+		<div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-3 text-sm text-neutral-500">
+			<span>Pagina { fmt.Sprintf("%d van %d", page, totalPages) }</span>
+			<div class="flex items-center gap-4">
+				if page > 1 {
+					<a href={ templ.URL(prevURL) } hx-get={ prevURL } hx-target={ target } hx-swap="innerHTML" hx-push-url="true" class="link">Vorige</a>
+				}
+				if page < totalPages {
+					<a href={ templ.URL(nextURL) } hx-get={ nextURL } hx-target={ target } hx-swap="innerHTML" hx-push-url="true" class="link">Volgende</a>
+				}
+			</div>
+		</div>
+	}
+}

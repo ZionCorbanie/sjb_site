@@ -4,14 +4,19 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"sjb_site/internal/format"
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 	"sjb_site/internal/templates"
+	admintemplates "sjb_site/internal/templates/admin"
 	"sjb_site/internal/templates/components"
-	"strconv"
-	"strings"
-	"time"
+	roletemplates "sjb_site/internal/templates/roles"
+	webalmanaktemplates "sjb_site/internal/templates/webalmanak"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -36,16 +41,8 @@ func NewUserHandler(params UserHandlerParams) *UserHandler {
 	}
 }
 
-func userDisplayName(firstName, lastName, fallback string) string {
-	name := strings.TrimSpace(firstName + " " + lastName)
-	if name == "" {
-		return fallback
-	}
-	return name
-}
-
 func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
-	handlers.RenderCardPage(w, r, "Sint Jansbrug", templates.UserDirectory(false, "/admin/leden", false))
+	handlers.RenderCardPage(w, r, "Sint Jansbrug", webalmanaktemplates.UserDirectory(false, "/admin/leden", false))
 }
 
 func (h *UserHandler) Search(w http.ResponseWriter, r *http.Request) {
@@ -56,7 +53,7 @@ func (h *UserHandler) Search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RenderTemplate(w, r, templates.UserCards(users, "/admin/leden/"))
+	handlers.RenderTemplate(w, r, webalmanaktemplates.UserCards(users, "/admin/leden/"))
 }
 
 func (h *UserHandler) Edit(w http.ResponseWriter, r *http.Request) {
@@ -90,11 +87,11 @@ func (h *UserHandler) Edit(w http.ResponseWriter, r *http.Request) {
 	if currentUser := middleware.GetUser(r.Context()); currentUser != nil && currentUser.ID == user.ID {
 		isSelf = true
 	}
-	rolesView := templates.NewAdminUserRolesView(*user, *roles, rolePermissions, access, isSelf)
+	rolesView := roletemplates.NewAdminUserRolesView(*user, *roles, rolePermissions, access, isSelf)
 	rolesView.Saved = r.URL.Query().Get("roles_saved") == "1"
 
-	s := templates.AdminSidebarUser(user)
-	c := templates.UserEditAdmin(user, rolesView)
+	s := admintemplates.AdminSidebarUser(user)
+	c := admintemplates.UserEditAdmin(user, rolesView)
 	handlers.RenderPage(w, r, "Sint Jansbrug", components.Card(components.Sidebar(c, s)))
 }
 
@@ -173,7 +170,7 @@ func (h *UserHandler) UpdateRoles(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if rolesChanged || typeChanged {
-		name := userDisplayName(user.FirstName, user.LastName, user.Username)
+		name := format.PersonNameOr(user.FirstName, user.LastName, user.Username)
 		summary := fmt.Sprintf("Rollen van “%s” aangepast", name)
 		if typeChanged {
 			if newUserType == "admin" {
@@ -251,7 +248,7 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	name := userDisplayName(firstname, lastname, username)
+	name := format.PersonNameOr(firstname, lastname, username)
 	handlers.RecordActivity(h.activityStore, r, "user", "updated", uint(userID), fmt.Sprintf("Lid “%s” aangepast", name))
 	handlers.SendPopup(w, fmt.Sprintf("Account van %s aangepast", firstname))
 	w.Header().Set("HX-Redirect", "/admin/leden/")
@@ -277,7 +274,7 @@ func (h *UserHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 	name := userID
 	if oldUser != nil {
-		name = userDisplayName(oldUser.FirstName, oldUser.LastName, oldUser.Username)
+		name = format.PersonNameOr(oldUser.FirstName, oldUser.LastName, oldUser.Username)
 	}
 	handlers.RecordActivity(h.activityStore, r, "user", "deleted", entityID, fmt.Sprintf("Lid “%s” verwijderd", name))
 

@@ -3,14 +3,16 @@ package admin
 import (
 	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 	"sjb_site/internal/templates"
 	"sjb_site/internal/templates/components"
-	"strconv"
-	"strings"
-	"time"
+	posttemplates "sjb_site/internal/templates/posts"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -33,7 +35,7 @@ func NewPostHandler(params PostHandlerParam) *PostHandler {
 }
 
 func (h *PostHandler) New(w http.ResponseWriter, r *http.Request) {
-	handlers.RenderCardPage(w, r, "Post toevoegen", templates.PostForm(nil))
+	handlers.RenderCardPage(w, r, "Post toevoegen", posttemplates.PostForm(nil))
 }
 
 func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -125,7 +127,7 @@ func (h *PostHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	c := templates.PostForm(post)
+	c := posttemplates.PostForm(post)
 	handlers.RenderTemplate(w, r, templates.NoFooter(components.Card(c), "Sint Jansbrug - post maken"))
 }
 

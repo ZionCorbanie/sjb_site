@@ -1,0 +1,297 @@
+package forms
+
+import (
+	"fmt"
+
+	"sjb_site/internal/templates/components"
+	formcore "sjb_site/internal/forms"
+)
+
+templ AdminForms(view AdminFormListView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			@components.AdminPageHeader("Formulieren beheren", "Maak formulieren, beheer de periode en bekijk of exporteer reacties.")
+			<div class="flex flex-wrap items-center gap-4 text-sm">
+				if view.IsAdmin {
+					<a href="/admin" class="link">Terug naar beheer</a>
+				} else {
+					<a href="/leden" class="link">Terug naar ledenportaal</a>
+				}
+			</div>
+		</div>
+
+		<div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-stone-200 pb-2">
+			<h2 class="text-lg font-medium text-neutral-900">Formulieren</h2>
+			<a href="/formulieren/beheer/nieuw" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Nieuw formulier</a>
+		</div>
+
+		if len(view.Forms) == 0 {
+			@components.AdminEmptyState("Nog geen formulieren aangemaakt.")
+		} else {
+			<div class="divide-y divide-stone-100">
+				for _, item := range view.Forms {
+					<div class="py-4">
+						<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+							<div class="min-w-0">
+								<a href={ templ.URL(fmt.Sprintf("/formulieren/beheer/%d", item.Form.ID)) } class="font-medium text-neutral-900 hover:text-red-700 hover:underline">{ item.Form.Title }</a>
+								if item.Form.Description != "" {
+									<p class="mt-0.5 text-sm text-neutral-500">{ item.Form.Description }</p>
+								}
+								<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500">
+									if item.Active {
+										<span class="font-medium text-green-700">{ item.Status }</span>
+									} else {
+										<span>{ item.Status }</span>
+									}
+									<span>-</span>
+									<span>{ formPeriodLabel(item.Form) }</span>
+									<span>-</span>
+									if item.Form.ExternalAllowed {
+										<span>Leden en externen</span>
+									} else {
+										<span>Alleen leden</span>
+									}
+									<span>-</span>
+									<span>{ fmt.Sprintf("%d reacties", item.ResponseCount) }</span>
+								</div>
+							</div>
+							<div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm sm:shrink-0 sm:justify-end">
+								<a href={ templ.URL(fmt.Sprintf("/formulieren/beheer/%d", item.Form.ID)) } class="text-neutral-600 hover:text-red-700 hover:underline">Bewerken</a>
+								<a href={ templ.URL(fmt.Sprintf("/formulieren/beheer/%d/reacties", item.Form.ID)) } class="text-neutral-600 hover:text-red-700 hover:underline">Reacties</a>
+								<a href={ templ.URL(fmt.Sprintf("/formulieren/beheer/%d/export.csv", item.Form.ID)) } class="text-neutral-600 hover:text-red-700 hover:underline">CSV</a>
+								<form method="post" action={ fmt.Sprintf("/formulieren/beheer/%d/delete", item.Form.ID) } class="inline" onsubmit="return confirm('Weet je zeker dat je dit formulier en alle reacties wilt verwijderen?')">
+									<button type="submit" class="cursor-pointer text-red-600 hover:text-red-700 hover:underline">Verwijderen</button>
+								</form>
+							</div>
+						</div>
+					</div>
+				}
+			</div>
+		}
+	</div>
+}
+
+templ AdminFormEditor(view AdminFormEditorView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			@components.AdminPageHeader(formEditorTitle(view.IsNew), "Stel de formuliervelden, voorwaarden en periode in. Wijzigingen zijn direct van toepassing op nieuwe reacties.")
+			<div class="flex flex-wrap items-center gap-4 text-sm">
+				<a href="/formulieren/beheer" class="link">Terug naar overzicht</a>
+				if !view.IsNew {
+					<a href={ templ.URL(fmt.Sprintf("/formulieren/beheer/%d/reacties", view.Form.ID)) } class="link">Reacties ({ fmt.Sprintf("%d", view.ResponseCount) })</a>
+				}
+			</div>
+		</div>
+
+		if view.ErrorMessage != "" {
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.ErrorMessage }</div>
+		}
+		if view.Saved {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Formulier opgeslagen.</div>
+		}
+
+		if !view.IsNew {
+			<section class="rounded-md border border-stone-200 p-4">
+				<h2 class="text-lg font-medium text-neutral-900">Invul-link en QR-code</h2>
+				<p class="mt-1 text-sm text-neutral-500">Deze link is alleen bedoeld voor mensen die het formulier mogen invullen. Deel hem niet openbaar als het formulier alleen intern is.</p>
+				<div class="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center">
+					<div class="min-w-0 flex-1">
+						<label for="form-fill-url" class="block text-sm/6 font-medium text-gray-900">Link</label>
+						<input id="form-fill-url" type="text" readonly value={ view.FillURL } class={ components.AdminFieldInputClass }/>
+					</div>
+					<img src={ fmt.Sprintf("/formulieren/beheer/%d/qr.png", view.Form.ID) } alt="QR-code van de invul-link" class="size-32 shrink-0 rounded-md border border-stone-200 bg-white p-1"/>
+				</div>
+			</section>
+		}
+
+		<form id="form-editor-form" method="post" action={ formEditorAction(view) } class="space-y-6">
+			<section class="space-y-4 rounded-md border border-stone-200 p-4">
+				<h2 class="text-lg font-medium text-neutral-900">Formuliergegevens</h2>
+				<div>
+					<label for="form-title" class="block text-sm/6 font-medium text-gray-900">Titel</label>
+					<input id="form-title" name="title" type="text" required maxlength="255" value={ view.Form.Title } class={ components.AdminFieldInputClass }/>
+				</div>
+				<div>
+					<label for="form-description" class="block text-sm/6 font-medium text-gray-900">Omschrijving</label>
+					<textarea id="form-description" name="description" rows="3" maxlength="2048" class={ components.AdminFieldInputClass }>{ view.Form.Description }</textarea>
+				</div>
+				<div class="grid gap-4 sm:grid-cols-2">
+					<div>
+						<label for="form-starts-at" class="block text-sm/6 font-medium text-gray-900">Actief vanaf</label>
+						<input id="form-starts-at" name="starts_at" type="datetime-local" required value={ formDateTimeInput(view.Form.StartsAt) } class={ components.AdminFieldInputClass }/>
+					</div>
+					<div>
+						<label for="form-ends-at" class="block text-sm/6 font-medium text-gray-900">Actief tot</label>
+						<input id="form-ends-at" name="ends_at" type="datetime-local" required value={ formDateTimeInput(view.Form.EndsAt) } class={ components.AdminFieldInputClass }/>
+					</div>
+				</div>
+				<p class="-mt-2 text-xs text-neutral-500">Het formulier is alleen invulbaar tussen deze tijdstippen.</p>
+				<div class="flex flex-col gap-2">
+					<label class="inline-flex cursor-pointer items-center gap-2 text-sm text-neutral-900">
+						<input type="checkbox" name="published" value="1" checked?={ view.Form.Published } class="size-4 rounded border-gray-300 text-red-600 focus:ring-red-600"/>
+						<span>Formulier publiceren (alleen gepubliceerde formulieren zijn invulbaar)</span>
+					</label>
+					<label class="inline-flex cursor-pointer items-center gap-2 text-sm text-neutral-900">
+						<input type="checkbox" name="external_allowed" value="1" checked?={ view.Form.ExternalAllowed } class="size-4 rounded border-gray-300 text-red-600 focus:ring-red-600"/>
+						<span>Externen mogen dit formulier invullen (vraagt om naam, uniek e-mailadres en uniek telefoonnummer)</span>
+					</label>
+				</div>
+			</section>
+
+			<section class="space-y-4 rounded-md border border-stone-200 p-4">
+				<div class="flex flex-wrap items-baseline justify-between gap-2">
+					<h2 class="text-lg font-medium text-neutral-900">Vragen</h2>
+					<p class="text-xs text-neutral-500">Sleep niet nodig: gebruik de pijltjes om vragen te verplaatsen.</p>
+				</div>
+				<div id="form-builder" data-form-builder></div>
+				<textarea id="form-schema-json" name="schema_json" class="hidden" hidden>{ view.SchemaJSON }</textarea>
+			</section>
+
+			<div class="flex flex-wrap items-center gap-4">
+				@components.SubmitButton(formEditorSubmitLabel(view.IsNew), templ.Attributes{})
+				<a href="/formulieren/beheer" class="text-sm link">Annuleren</a>
+			</div>
+		</form>
+
+		if !view.IsNew {
+			<form method="post" action={ fmt.Sprintf("/formulieren/beheer/%d/delete", view.Form.ID) } onsubmit="return confirm('Weet je zeker dat je dit formulier en alle reacties wilt verwijderen?')">
+				<button type="submit" class="cursor-pointer text-sm text-red-600 hover:text-red-700 hover:underline">Formulier verwijderen</button>
+			</form>
+		}
+	</div>
+	<script src="/static/script/form-builder.js"></script>
+}
+
+templ AdminFormResponses(view AdminFormResponsesView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			<div>
+				@components.AdminPageHeader("Reacties: "+view.Form.Title, "Bekijk ingestuurde antwoorden, zoek op naam of e-mail of download ze als CSV-bestand.")
+				<p class="mt-1 text-sm text-neutral-500">{ formResponsesCountLabel(view) }</p>
+			</div>
+			<div class="flex flex-wrap items-center gap-4 text-sm">
+				<a href={ templ.URL(view.EditURL) } class="link">Formulier bewerken</a>
+				<a href={ templ.URL(view.ExportURL) } class="font-medium text-red-600 hover:text-red-700 hover:underline">Exporteer CSV</a>
+				<a href="/formulieren/beheer" class="link">Terug naar overzicht</a>
+			</div>
+		</div>
+
+		<form method="get" action={ fmt.Sprintf("/formulieren/beheer/%d/reacties", view.Form.ID) } class="flex flex-wrap items-end gap-3">
+			<div class="min-w-0 sm:min-w-72 sm:flex-1">
+				<label for="response-search" class="block text-sm/6 font-medium text-gray-900">Zoek op naam of e-mail</label>
+				<input
+					id="response-search"
+					type="search"
+					name="q"
+					value={ view.SearchQuery }
+					placeholder="Naam of e-mailadres van de invuller"
+					class={ components.AdminFieldInputClass }
+				/>
+			</div>
+			<div class="flex items-center gap-3">
+				@components.SubmitButton("Zoeken", templ.Attributes{})
+				if view.SearchQuery != "" {
+					<a href={ templ.URL(fmt.Sprintf("/formulieren/beheer/%d/reacties", view.Form.ID)) } class="text-sm link">Wissen</a>
+				}
+			</div>
+		</form>
+
+		if view.TotalAll == 0 {
+			@components.AdminEmptyState("Nog geen reacties op dit formulier.")
+		} else if len(view.Items) == 0 {
+			@components.AdminEmptyState("Geen reacties gevonden voor deze zoekopdracht.")
+		} else {
+			<div class="max-h-[70vh] overflow-auto rounded-md border border-stone-200">
+				<table class="min-w-full divide-y divide-stone-200 text-left text-sm">
+					<thead class="sticky top-0 z-10 bg-stone-100 text-xs font-medium text-neutral-600">
+						<tr>
+							<th class="whitespace-nowrap px-3 py-2">Datum</th>
+							<th class="whitespace-nowrap px-3 py-2">Naam</th>
+							<th class="whitespace-nowrap px-3 py-2">Type</th>
+							<th class="whitespace-nowrap px-3 py-2">E-mail</th>
+							<th class="whitespace-nowrap px-3 py-2">Telefoon</th>
+							if len(view.Items) > 0 {
+								for _, answer := range view.Items[0].Answers {
+									<th class="whitespace-nowrap px-3 py-2">{ answer.Label }</th>
+								}
+							}
+							<th class="whitespace-nowrap px-3 py-2 text-right">Acties</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-stone-100 bg-white">
+						for _, item := range view.Items {
+							<tr class="align-top hover:bg-stone-50">
+								<td class="whitespace-nowrap px-3 py-2 text-neutral-500">{ item.CreatedAt }</td>
+								<td class="px-3 py-2 font-medium text-neutral-900">{ item.Submission.Name }</td>
+								<td class="whitespace-nowrap px-3 py-2 text-neutral-600">{ item.RespondentType }</td>
+								<td class="px-3 py-2 text-neutral-700">
+									if item.Email != "" {
+										{ item.Email }
+									} else {
+										<span class="text-neutral-400">—</span>
+									}
+								</td>
+								<td class="whitespace-nowrap px-3 py-2 text-neutral-700">
+									if item.Phone != "" {
+										{ item.Phone }
+									} else {
+										<span class="text-neutral-400">—</span>
+									}
+								</td>
+								for _, answer := range item.Answers {
+									<td class="max-w-72 px-3 py-2 text-neutral-900">
+										if answer.Value != "" {
+											<span title={ answer.Value }>{ truncateResponseText(answer.Value, 80) }</span>
+										} else {
+											<span class="text-neutral-400">—</span>
+										}
+									</td>
+								}
+								<td class="whitespace-nowrap px-3 py-2 text-right">
+									<form method="post" action={ fmt.Sprintf("/formulieren/beheer/%d/reacties/%d/delete", view.Form.ID, item.Submission.ID) } class="inline" onsubmit="return confirm('Weet je zeker dat je deze reactie wilt verwijderen?')">
+										if view.SearchQuery != "" {
+											<input type="hidden" name="q" value={ view.SearchQuery }/>
+										}
+										<button type="submit" class="cursor-pointer text-xs text-red-600 hover:text-red-700 hover:underline">Verwijderen</button>
+									</form>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</div>
+}
+
+func formEditorTitle(isNew bool) string {
+	if isNew {
+		return "Nieuw formulier"
+	}
+	return "Formulier bewerken"
+}
+
+func formEditorAction(view AdminFormEditorView) string {
+	if view.IsNew {
+		return "/formulieren/beheer"
+	}
+	return fmt.Sprintf("/formulieren/beheer/%d", view.Form.ID)
+}
+
+func formEditorSubmitLabel(isNew bool) string {
+	if isNew {
+		return "Formulier aanmaken"
+	}
+	return "Formulier opslaan"
+}
+
+func formFieldInputID(fieldID string) string {
+	return "field_" + fieldID
+}
+
+func formRequiredLabel(field formcore.Field) string {
+	if field.Required {
+		return field.Label + " *"
+	}
+	return field.Label
+}

@@ -1,0 +1,57 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ MemberWebshopPage() {
+	@templates.ContentLayout("Webshop", "Verenigingsmerch van Sint Jansbrug: van shirts en truien tot glazen en accessoires.", "/static/img/commissie.jpg") {
+		@components.PageSection("Merch", "De collectie wisselt per jaar en per lustrum. Dit zijn de klassiekers die regelmatig te bestellen zijn.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--checkroom-outline]", "Verenigingsshirt en polo") {
+					<p>Het klassieke SJB-shirt of een nette polo voor borrels, reizen en activiteiten. Vaak verkrijgbaar in meerdere maten en kleuren.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--dry-cleaning-outline]", "Trui of hoodie") {
+					<p>Voor koude dagen in Delft of een weekend weg met je jaarclub of gilde. Houd de aankondigingen in de gaten voor de actuele bestelronde.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--local-drink-outline]", "Glaswerk") {
+					<p>Een eigen SJB-glas of speciaalbierglas voor thuis, je huis of als cadeau voor een medelid.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--workspace-premium-outline]", "Lustrum- en evenementenmerch") {
+					<p>Bij lustra, het festival Aangeschoten Wild en andere bijzondere gelegenheden verschijnen vaak limited editions.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--inventory-2-outline]", "Accessoires") {
+					<p>Denk aan stickers, sleutelhangers, dasspelden, petten of andere kleine hebbedingetjes met het logo van de brug.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--sell-outline]", "Tweedehands of ruilen") {
+					<p>Heb je een shirt of trui die je niet meer past? Vraag via je jaarclub, gilde of de mededelingenmail of iemand anders er blij mee is.</p>
+				}
+			</div>
+		}
+
+		@components.PageSection("Zo bestel je", "De webshop opent periodiek met een bestelronde. De precieze link en deadline worden aangekondigd via de vereniging.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+				@components.InfoCard("icon-[material-symbols-light--campaign-outline]", "1. Houd aankondigingen in de gaten") {
+					<p>Bestelrondes worden gedeeld via de mededelingenmail, het prikbord, posts en de socials van Sint Jansbrug.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--straighten-outline]", "2. Kies je item en maat") {
+					<p>Bekijk de maattabel goed voordat je bestelt. Twijfel je over je maat? Vraag het even aan iemand die het item al heeft.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--edit-document-outline]", "3. Bestel en betaal") {
+					<p>Vul het bestelformulier uit de aankondiging in en betaal volgens de instructies. Zonder betaling is je bestelling niet definitief.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--inventory-2-outline]", "4. Haal je bestelling op") {
+					<p>Zodra de bestelling binnen is, hoor je wanneer en waar je hem kunt ophalen, meestal bij de brug of via de organiserende commissie.</p>
+				}
+			</div>
+		}
+
+		@components.Callout("Niets kunnen vinden of een vraag over je bestelling?", "icon-[material-symbols-light--mail-outline]") {
+			<p>
+				Mail het bestuur via <a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a>. Zij weten welke bestelronde op dit moment loopt en bij wie je terechtkunt met vragen over je bestelling.
+			</p>
+		}
+
+	}
+}

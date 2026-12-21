@@ -3,9 +3,10 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
+
 	"sjb_site/internal/templates"
 	"sjb_site/internal/templates/components"
-	"strings"
 
 	"github.com/a-h/templ"
 )

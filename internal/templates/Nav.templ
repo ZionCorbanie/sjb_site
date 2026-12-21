@@ -1,6 +1,7 @@
 package templates
 
 import (
+	"sjb_site/internal/format"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 )
@@ -56,7 +57,7 @@ var meerDrop = []dropDownItem{
 
 templ nav() {
 	{{ user := middleware.GetUser(ctx) }}
-	<div x-data="{ mobileOpen: false }">
+	<div data-nav>
 		<nav class="mt-4 flex justify-between border-t-4 border-red-600 px-4 lg:justify-center lg:pb-2">
 			<div class="flex w-full max-w-6xl justify-between lg:py-4">
 				<a class="static lg:ml-5" href="/">
@@ -93,7 +94,7 @@ templ nav() {
 					if user != nil {
 						<li class="group relative">
 							<span class="pointer-events-none absolute -left-3 -top-5 opacity-0 transition-opacity delay-300 duration-100 ease-in group-hover:opacity-100">Account</span>
-							<a class="flex items-center rounded-full text-red-600 hover:bg-stone-200" href={ templ.URL(userLink("/webalmanak/leden/", user.ID)) }><span class="icon-[material-symbols-light--account-circle]"></span></a>
+							<a class="flex items-center rounded-full text-red-600 hover:bg-stone-200" href={ templ.URL(format.UserLink("/webalmanak/leden/", user.ID)) }><span class="icon-[material-symbols-light--account-circle]"></span></a>
 						</li>
 						if middleware.IsAdmin(ctx) {
 							<li class="group relative">
@@ -112,7 +113,7 @@ templ nav() {
 						</li>
 					}
 				</ol>
-				<button type="button" class="cursor-pointer text-red-600 lg:hidden" aria-label="Menu openen" @click="mobileOpen = true">
+				<button type="button" class="cursor-pointer text-red-600 lg:hidden" aria-label="Menu openen" data-nav-open aria-expanded="false">
 					<span class="icon-[material-symbols-light--menu]"></span>
 				</button>
 			</div>
@@ -122,45 +123,18 @@ templ nav() {
 }
 
 templ dropDown(title string, link string, items *[]dropDownItem) {
-	<li
-		class="relative"
-		x-data="{
-			open: false,
-			toggle() {
-				if (this.open) {
-					return this.close()
-				}
-				this.$refs.button.focus()
-				this.open = true
-			},
-			close() {
-				if (!this.open) return
-				this.open = false
-			}
-		}"
-		x-on:keydown.escape.prevent.stop="close()"
-		x-on:focusin.window="! $refs.panel.contains($event.target) && close()"
-		x-id="['dropdown-button']"
-		x-on:mouseleave="close()"
-	>
+	<li class="relative" data-dropdown>
 		<a
 			href={ templ.URL(link) }
-			x-ref="button"
-			x-on:click="toggle()"
-			x-on:mouseover="open = true"
-			:aria-expanded="open"
-			:aria-controls="$id('dropdown-button')"
+			data-dropdown-toggle
+			aria-expanded="false"
 			class="flex items-center gap-2 px-2 link"
 		>
 			{ title }<span class="-ml-4 icon-[material-symbols-light--arrow-drop-down-rounded]"></span>
 		</a>
 		<ol
-			x-ref="panel"
-			x-show="open"
-			x-cloak
-			x-transition.origin.top.left
-			x-on:click.outside="close()"
-			:id="$id('dropdown-button')"
+			data-dropdown-panel
+			style="display: none"
 			class="absolute left-0 z-50 w-56 rounded-md bg-white py-1 shadow-md"
 		>
 			for _, item := range *items {
@@ -175,22 +149,16 @@ templ dropDown(title string, link string, items *[]dropDownItem) {
 }
 
 templ mobile(user *store.User) {
-	<button type="button" x-show="mobileOpen" x-cloak x-transition.opacity class="fixed inset-0 z-100 bg-black/30 lg:hidden" aria-label="Menu sluiten" @click="mobileOpen = false"></button>
+	<button type="button" data-nav-overlay data-nav-close style="display: none" class="fixed inset-0 z-100 bg-black/30 lg:hidden" aria-label="Menu sluiten"></button>
 	<aside
-		x-show="mobileOpen"
-		x-cloak
-		x-transition:enter="transition ease-out duration-150"
-		x-transition:enter-start="translate-x-full"
-		x-transition:enter-end="translate-x-0"
-		x-transition:leave="transition ease-in duration-100"
-		x-transition:leave-start="translate-x-0"
-		x-transition:leave-end="translate-x-full"
+		data-nav-drawer
+		style="display: none"
 		class="fixed right-0 top-0 z-100 flex h-dvh w-72 flex-col justify-between overflow-y-auto bg-white shadow-xl lg:hidden"
 	>
 		<div>
 			<div class="flex items-center justify-between border-b border-stone-200 px-4 py-3">
 				<span class="font-serif text-lg font-medium text-red-700">Menu</span>
-				<button type="button" class="cursor-pointer text-red-600" aria-label="Menu sluiten" @click="mobileOpen = false">
+				<button type="button" class="cursor-pointer text-red-600" aria-label="Menu sluiten" data-nav-close>
 					<span class="icon-[material-symbols--close-rounded]"></span>
 				</button>
 			</div>
@@ -222,7 +190,7 @@ templ mobile(user *store.User) {
 			if user != nil {
 				<ol class="space-y-1">
 					<li>
-						<a class="flex items-center gap-2 rounded-md px-2 py-2 text-red-700 hover:bg-stone-100" href={ templ.URL(userLink("/webalmanak/leden/", user.ID)) }>
+						<a class="flex items-center gap-2 rounded-md px-2 py-2 text-red-700 hover:bg-stone-100" href={ templ.URL(format.UserLink("/webalmanak/leden/", user.ID)) }>
 							<span class="icon-[material-symbols-light--account-circle]"></span>
 							<span>Mijn profiel</span>
 						</a>
@@ -253,12 +221,12 @@ templ mobile(user *store.User) {
 }
 
 templ mobileDropDown(title string, items *[]dropDownItem) {
-	<li x-data="{ open: false }">
-		<button type="button" class="flex w-full cursor-pointer items-center gap-1 rounded-md px-2 py-2 text-left hover:bg-stone-100 hover:text-red-700" @click="open = !open" :aria-expanded="open">
-			<span class="transition-transform duration-200 ease-in-out icon-[material-symbols-light--arrow-drop-down-rounded]" :class="open ? 'rotate-0' : '-rotate-90'"></span>
+	<li data-collapsible>
+		<button type="button" class="flex w-full cursor-pointer items-center gap-1 rounded-md px-2 py-2 text-left hover:bg-stone-100 hover:text-red-700" data-collapsible-toggle aria-expanded="false">
+			<span class="transition-transform duration-200 ease-in-out icon-[material-symbols-light--arrow-drop-down-rounded] -rotate-90" data-collapsible-icon data-icon-open-class="rotate-0" data-icon-closed-class="-rotate-90"></span>
 			<span>{ title }</span>
 		</button>
-		<ol x-show="open" x-cloak x-transition.opacity class="ml-7 mt-1 space-y-1 border-l border-stone-200 pl-3">
+		<ol data-collapsible-panel style="display: none" class="ml-7 mt-1 space-y-1 border-l border-stone-200 pl-3">
 			for _, item := range *items {
 				<li>
 					<a class="block rounded-md px-2 py-1.5 text-sm text-neutral-700 hover:bg-stone-100 hover:text-red-700" href={ templ.URL(item.link) }>

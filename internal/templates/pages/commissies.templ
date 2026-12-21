@@ -1,0 +1,59 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ CommissiesPage() {
+	@templates.ContentLayout("Commissies", "Ruim veertig commissies organiseren alles wat Sint Jansbrug draaiende houdt: van feesten en de OWee tot de bar, het verenigingsblad en studiebegeleiding.", "/static/img/commissie.jpg") {
+		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+			@components.StatCard("40+", "Commissies")
+			@components.StatCard("1e jaar", "Ook als eerstejaars welkom")
+			@components.StatCard("0", "Ervaring vereist")
+			@components.StatCard("Elke interesse", "Van feest tot financiën")
+		</div>
+
+		@components.PageSection("Iets voor ieder wat wils", "Commissies zijn de plek waar je de vereniging echt leert kennen en waar je leert samenwerken, plannen en ondernemen.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--celebration-outline]", "Feesten en evenementen") {
+					<p>De OWee-commissie, festivalcommissie van Aangeschoten Wild, feestcommissies, gala- en wintersportcommissie zetten de grootste en gezelligste evenementen van het jaar neer.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--local-bar-outline]", "Bar en eettafel") {
+					<p>Barploegen houden de sociëteit draaiende, leden helpen in de keuken en de eerste- en tweedejaars runnen de koffie- en theezolder Oele.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--school-outline]", "Studie en carrière") {
+					<p>De studiebegeleidingscommissie organiseert bijspijkeravonden, mentorgroepen en studiesessies. De carrièrecommissie regelt inhouse-dagen, stageborrels, cv-workshops en sollicitatietrainingen.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--photo-camera-outline]", "Media en redactie") {
+					<p>Commissies maken foto’s en video’s van activiteiten, schrijven het verenigingsblad en jaarboek en beheren de website en socials.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--construction-outline]", "Pand en techniek") {
+					<p>Van onderhoud en duurzaamheid tot licht en geluid: deze commissies zorgen dat het monumentale pand en de apparatuur in goede staat blijven.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--balance-outline]", "Bestuur en advies") {
+					<p>Kascommissie, adviesraden en vertrouwenscontactpersonen ondersteunen en controleren het bestuur en zorgen voor een veilige vereniging.</p>
+				}
+			</div>
+		}
+
+		@components.PageSection("Wat leer je ervan?", "") {
+			@components.Prose() {
+				<p>
+					Een commissie draaien betekent samenwerken met commissiegenoten, deadlines halen, een budget bewaken en mensen enthousiast krijgen voor een plan. Precies die vaardigheden komen bij de TU Delft of hogeschool minder aan bod, maar maken je als ingenieur en als mens een stuk completer.
+				</p>
+				<p>
+					Je hoeft geen ervaring te hebben: ouderejaars en het bestuur helpen je op weg. Of je nu een eerstejaars bent die een feest wil organiseren of een masterstudent die een carrière-event opzet, er is altijd een commissie waar je terechtkunt.
+				</p>
+			}
+		}
+
+		@components.Callout("Zo vind je een commissie", "icon-[material-symbols-light--search-outline]") {
+			<p>
+				Tijdens de introductieperiode presenteren veel commissies zich. Later kun je in de Webalmanak zien welke commissies er zijn en wie je kunt benaderen. Ook kun je altijd bij het bestuur vragen welke commissie nog mensen zoekt.
+			</p>
+		}
+
+		@components.CTASection("Wil jij iets organiseren?", "Word lid en sluit je aan bij een van de ruim veertig commissies. Samen maken jullie de vereniging mooier.", "Lid worden", "/lid-worden", "Contact opnemen", "/contact")
+	}
+}

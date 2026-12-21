@@ -1,0 +1,61 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ OnderverenigingenPage() {
+	@templates.ContentLayout("Onderverenigingen", "Sport, spel, cultuur en hobby komen samen in onze veertien onderverenigingen. Er is altijd wel een club die bij je past – en mis je iets, dan richt je gewoon een nieuwe op.", "/static/img/commissie2.jpg") {
+		@components.PageSection("Van zeilen tot bierbrouwen", "Elke ondervereniging heeft een eigen karakter en organiseert wekelijkse trainingen, periodieke activiteiten of jaarlijkse evenementen. Alle leden kunnen zich aansluiten.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--sailing-outline]", "Leukotheia · zeilen") {
+					<p>Zeilen op de Delftse watersportplas en daarbuiten. Leukotheia organiseert trainingen, wedstrijden en gezellige zeilweekenden.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--sports-soccer-outline]", "Rongo · voetbal") {
+					<p>Voetbalplezier voor elk niveau: van fanatieke wedstrijden tot een gezellige training en derde helft in de sociëteit.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--directions-bike-outline]", "Spaeck · wielrennen") {
+					<p>De wielrenondervereniging van Sint Jansbrug. Samen fietsen door de omgeving van Delft, trainingsrondjes en langere tochten.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--music-note-outline]", "Valerius · muziek") {
+					<p>Muziek maken, jammen en optreden. Valerius organiseert jamsessies en brengt muzikale leden bij elkaar.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--two-wheeler-outline]", "MoVe · motorrijden") {
+					<p>Voor liefhebbers van motoren: tochten maken, sleutelen en verhalen uitwisselen met mede-motorrijders.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--hiking-outline]", "Camicaze · klimmen en boulderen") {
+					<p>Klimmen en boulderen in de klimhal en daarbuiten. Van eerste greep tot gevorderde klimmer, samen ga je de hoogte in.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--extension-outline]", "MAT · schaken") {
+					<p>Schaken, analyseren en toernooien spelen. Voor wie van een goed potje denksport houdt – of het nou wil leren of al kan.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--soup-kitchen-outline]", "Mess · koken") {
+					<p>Samen koken, nieuwe gerechten ontdekken en gezellig tafelen. Mess is de culinaire ondervereniging van de brug.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--sports-bar-outline]", "'t Dubbele Cruys · bierbrouwen") {
+					<p>Bierbrouwen in het pand waar ooit brouwerij In 't Dubbele Cruys stond. Van eigen recept bedenken tot proeven en presenteren.</p>
+				}
+			</div>
+		}
+
+		@components.PageSection("Meer dan sport en bier", "") {
+			@components.Prose() {
+				<p>
+					Naast deze onderverenigingen zijn er door de jaren heen altijd clubs ontstaan voor wie iets miste: cabaret en toneel, Dungeons &amp; Dragons, hardlopen, squash, tekenen, wijnproeven en goede doelen. Ook de grootste internationale studenten zeilwedstrijd van Delft, de ZeeZeilRace, is aan de vereniging verbonden.
+				</p>
+				<p>
+					Het mooiste van de onderverenigingen is dat ze door leden zelf worden gedragen. Iedereen kan lid worden van een bestaande club, en als jouw hobby er nog niet tussen staat, is er altijd ruimte om zelf iets nieuws op te richten.
+				</p>
+			}
+		}
+
+		@components.Callout("Zo sluit je je aan", "icon-[material-symbols-light--how-to-reg-outline]") {
+			<p>
+				Tijdens de introductieperiode en de OWee presenteren veel onderverenigingen zich. Als lid kun je je daarna altijd aanmelden via de contactgegevens in de Webalmanak of gewoon langskomen bij een activiteit. Iets nieuws oprichten? Bespreek je idee met het bestuur.
+			</p>
+		}
+
+		@components.CTASection("Vind jouw club", "Word lid van Sint Jansbrug en ontdek welke ondervereniging bij je past.", "Lid worden", "/lid-worden", "Bekijk commissies", "/commissies")
+	}
+}

@@ -1,0 +1,28 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ AgendaPage() {
+	@templates.ContentLayout("Agenda", "Alle aankomende activiteiten, borrels, feesten, vergaderingen en evenementen van Sint Jansbrug op een rij.", "/static/img/bestuur.jpg") {
+		@components.PageSection("Aankomende activiteiten", "Klik op een activiteit voor meer informatie over tijd, locatie en omschrijving.") {
+			<div class="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
+				<div id="agenda-page" class="divide-y divide-stone-200" hx-get="/agenda/0" hx-swap="innerHTML" hx-trigger="load">
+					<div class="flex items-center justify-center p-8 text-neutral-500">
+						<span class="size-8 icon-[line-md--loading-loop]"></span>
+						<span class="ml-2">Agenda laden...</span>
+					</div>
+				</div>
+			</div>
+		}
+
+		@components.Callout("Zelf iets in de agenda?", "icon-[material-symbols-light--campaign-outline]") {
+			<p>
+				Organiseer je een activiteit met je jaarclub, gilde, ondervereniging of commissie? Zorg dat de activiteit tijdig bekend is en overleg met het bestuur of de activiteit in de agenda en via de aankondigingen kan worden geplaatst.
+			</p>
+		}
+
+	}
+}

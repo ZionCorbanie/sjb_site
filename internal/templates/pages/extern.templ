@@ -1,0 +1,66 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ ExternPage() {
+	@templates.ContentLayout("Extern en partners", "Sint Jansbrug werkt graag samen met bedrijven, organisaties en initiatieven die studenten in Delft een stap verder helpen.", "/static/img/bestuur.jpg") {
+		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+			@components.StatCard("650+", "Betrokken leden")
+			@components.StatCard("1947", "Opgericht")
+			@components.StatCard("40+", "Commissies")
+			@components.StatCard("1000", "Bezoekers bij ons festival")
+		</div>
+
+		@components.PageSection("Samenwerken met Sint Jansbrug", "") {
+			@components.Prose() {
+				<p>
+					Sint Jansbrug is met ruim 650 leden een van de grootste studentenverenigingen van Delft. Al sinds 1947 staan we voor ambitie, een open karakter, zelfontplooiing, ongedwongenheid en vernieuwing. Die veelzijdigheid koesteren we nog steeds en klinkt door in alles wat we doen.
+				</p>
+				<p>
+					Onze leden organiseren vanaf hun eerste jaar een breed scala aan activiteiten: van bijlescursussen tot feesten en van sportwedstrijden tot culturele optredens. Daardoor ontwikkelen ze organisatorische vaardigheden, ondernemerschap en een kritische houding – precies wat ze tot interessante potentiële werknemers maakt.
+				</p>
+			}
+		}
+
+		@components.PageSection("Wat we voor elkaar kunnen betekenen", "") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--handshake-outline]", "Carrièreactiviteiten") {
+					<p>Elk jaar organiseren we carrièreactiviteiten en diners waarbij je direct in gesprek gaat met onze leden, van eerstejaars tot bijna-afgestudeerden.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--campaign-outline]", "Zichtbaarheid") {
+					<p>Adverteer op verenigingsdrukwerk, de website, social media, de carrièremailing of tijdens open evenementen zoals de jaarlijkse OWee.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--celebration-outline]", "Evenementen en sponsoring") {
+					<p>Van lokale ondernemers tot grote multinationals: samenwerken kan van beperkt tot uitgebreid budget. Denk aan sponsoring van activiteiten, feesten of ons festival.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--groups-outline]", "Een interessante vijver") {
+					<p>Onze leden combineren een analytische achtergrond vanuit een technische of hogere studie met praktijkervaring in teams en commissies.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--wifi-tethering-outline]", "Bereik een brede doelgroep") {
+					<p>Naast leden bereiken we via de open eettafel, Oele en onze evenementen ook veel niet-leden en bezoekers in Delft.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--storefront-outline]", "Lokale partners") {
+					<p>We werken graag samen met Delftse organisaties en ondernemers. Een mooi voorbeeld is Drukbedrijf, dat ons ondersteunt met drukwerk.</p>
+				}
+			</div>
+		}
+
+		@components.Callout("Eens praten?", "icon-[material-symbols-light--mail-outline]") {
+			<p>
+				Onze enthousiaste acquisitiecommissie staat voor je klaar. Mail naar <a class="link" href="mailto:acquisitie@sintjansbrug.nl">acquisitie@sintjansbrug.nl</a> of bel <a class="link" href="tel:+31152120619">+31 15 212 06 19</a>. We bespreken graag hoe we elkaar kunnen helpen.
+			</p>
+		}
+
+		@components.PageSection("Zaal of ruimte nodig?", "") {
+			<p>
+				Naast samenwerking met bedrijven kun je bij ons ook terecht voor de verhuur van ruimtes in ons monumentale pand, bijvoorbeeld voor een borrel, diner of algemene ledenvergadering.
+			</p>
+			@components.ArrowLink("Bekijk de mogelijkheden voor ruimteverhuur", "/ruimteverhuur", true, templ.Attributes{})
+		}
+
+		@components.CTASection("Laten we kennismaken", "Vertel ons wat je organisatie doet en wat je zoekt; wij denken graag mee over een passende samenwerking.", "Mail de acquisitiecommissie", "mailto:acquisitie@sintjansbrug.nl", "Bekijk ruimteverhuur", "/ruimteverhuur")
+	}
+}

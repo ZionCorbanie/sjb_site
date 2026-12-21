@@ -1,0 +1,162 @@
+package menu
+
+import (
+	"fmt"
+
+	"sjb_site/internal/middleware"
+	"sjb_site/internal/store"
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ MenuCourse(label string, value string, divider bool) {
+	if value != "" {
+		if divider {
+			<div class="col-span-2 border-t border-black/50"></div>
+		}
+		<div class="font-semibold">{ label }:</div>
+		<div>{ value }</div>
+	}
+}
+
+templ MenuDay(menu *store.Menu) {
+	<div id="menu" class="mb-4 min-h-70 w-screen overflow-hidden rounded-none bg-[url(/static/img/eettafelbord.jpg)] bg-cover bg-clip-border shadow-xl md:w-110 md:rounded-xl">
+		<div class="flex h-full min-h-70 w-screen flex-col justify-between bg-white/60 px-4 align-end font-medium backdrop-blur-xs md:w-full">
+			<div class="my-2 text-xl">
+				<span>Menu: </span><span class="font-normal text-red-700 underline">{ menu.Name }</span>
+			</div>
+			<div class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+				@MenuCourse("Basis", menu.Basis, false)
+				@MenuCourse("Vlees", menu.Vlees, true)
+				@MenuCourse("Vega", menu.Vega, true)
+				@MenuCourse("Toe", menu.Toe, true)
+			</div>
+
+			<div class="m-2 flex w-full items-center justify-center">
+				<button type="button" class="cursor-pointer rounded-full bg-black/40 text-white hover:bg-black/50" aria-label="Vorige dag"
+					hx-get={ fmt.Sprintf("/menu/%d", menu.ID-1) } hx-swap="outerHTML" hx-trigger="click" hx-target="#menu">
+					<span class="inline-block align-middle icon-[material-symbols-light--chevron-left-rounded]"></span>
+				</button>
+				<div class="mx-2">{ menu.Date.Format("02-01-2006") }</div>
+				<button type="button" class="cursor-pointer rounded-full bg-black/40 text-white hover:bg-black/50" aria-label="Volgende dag"
+					hx-get={ fmt.Sprintf("/menu/%d", menu.ID+1) } hx-swap="outerHTML" hx-trigger="click" hx-target="#menu">
+					<span class="inline-block align-middle icon-[material-symbols-light--chevron-right-rounded]"></span>
+				</button>
+			</div>
+			<p class="pb-3 text-center text-xs text-neutral-700">
+				Heb je een allergie? Bel voor 14:00 naar <a class="underline" href="tel:+31152120619">(+31) 15 212 06 19</a>.
+			</p>
+		</div>
+	</div>
+}
+
+templ Eettafel(page int) {
+	@templates.ContentLayout("Eettafel", "Elke werkdag schuift Sint Jansbrug aan voor het avondeten. Onze open eettafel aan de Oude Delft is er al sinds 1972 voor leden én externe gasten.", "/static/img/eettafelbord.jpg") {
+
+		if middleware.GetUser(ctx) == nil {
+		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+			@components.StatCard("17:45 – 19:30", "Maandag t/m vrijdag")
+			@components.StatCard("€ 5,60", "Hoofdgerecht externen")
+			@components.StatCard("30+ jaar", "Kokkie in de keuken")
+			@components.StatCard("17:00 – 21:00", "Oele open")
+		</div>
+		}
+
+		@components.PageSection("Weekmenu", "Bekijk wat er deze week op tafel staat. Gebruik de knoppen om door de weken te bladeren.") {
+			<div hx-get={ fmt.Sprintf("/eettafel/%d", page) } hx-swap="outerHTML" hx-trigger="load">
+				<div class="flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 p-6 text-neutral-500">
+					<span class="size-6 icon-[line-md--loading-loop]"></span>
+					<span>Menu laden...</span>
+				</div>
+			</div>
+		}
+
+		@components.PageSection("Zien we je aan tafel?", "") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--restaurant-outline]", "Openingstijden en locatie") {
+					<p>Maandag tot en met vrijdag van <strong>17:45 tot 19:30 uur</strong> aan de Oude Delft 50-52 in Delft.</p>
+					<p>Op feestdagen en tijdens de zomer-, voorjaars- en kerstvakantie is de eettafel gesloten.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--euro-outline]", "Prijzen") {
+					<p>Voor externe gasten kost een hoofdgerecht <strong>€ 5,60</strong>, inclusief salade. Basis en groente kun je onbeperkt bijvullen.</p>
+					<p>Een dessert kost € 0,80. Op maandag, woensdag en vrijdag is er een luxe dessert voor € 1,50 en luxe soep voor € 0,95. Gebottelde drankjes kosten € 1,20.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--warning-outline]", "Allergieën en dieetwensen") {
+					<p>Heb je een allergie of speciaal dieet? Bel dan op de dag zelf <strong>vóór 14:00 uur</strong> naar <a class="link" href="tel:+31152120619">(+31) 15 212 06 19</a>, zodat de keuken er rekening mee kan houden.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--soup-kitchen-outline]", "Kokkie en de keuken") {
+					<p>Al meer dan dertig jaar staat onze vaste kok Kokkie achter de pannen. Nieuwe leden draaien mee in de keuken, dus het is altijd een gezamenlijke inspanning.</p>
+					<p>De eettafel is sinds 1972 open voor niet-leden. Vroeger werd na het eten nog fanatiek gedebatteerd; de tafel is nog steeds de plek waar iedereen samenkomt.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--groups-outline]", "Drukke avonden") {
+					<p>Vooral op dinsdag en donderdag kan het gezellig druk zijn. Kom je met een grote groep of wil je zeker weten dat er plek is? Kom dan iets eerder.</p>
+					<p>Je kunt gewoon binnenlopen; reserveren is niet nodig.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--local-cafe-outline]", "Oele en de sociëteit") {
+					<p><strong>Oele</strong>, de koffie- en theezolder, is maandag tot en met vrijdag van 17:00 tot 21:00 uur open voor leden en externen. Op vrijdagavond wordt Oele de weekendbar.</p>
+					<p>De <strong>sociëteit</strong> is van maandag tot en met vrijdag vanaf 17:00 uur open voor leden en geïntroduceerde gasten.</p>
+				}
+			</div>
+		}
+
+		@components.Callout("Iets te vieren of een ruimte nodig?", "icon-[material-symbols-light--celebration-outline]") {
+			<p>
+				Naast de open eettafel kun je bij Sint Jansbrug ook terecht voor een borrel, diner of vergadering in onze sociëteit. Kijk op de pagina <a class="link" href="/ruimteverhuur">ruimteverhuur</a> voor de mogelijkheden.
+			</p>
+		}
+
+		@components.CTASection("Kom langs of word lid", "Schuif gewoon aan bij de eettafel of ontdek hoe je lid kunt worden van Sint Jansbrug.", "Lid worden", "/lid-worden", "Neem contact op", "/contact")
+	}
+}
+
+templ WeekMenu(menus *[]store.Menu) {
+	<div id="menu" class="space-y-4">
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<h3 class="text-2xl text-red-700">Menu</h3>
+			if menus != nil && len(*menus) > 0 {
+				<div class="flex gap-2">
+					@components.Button("Vorige week", templ.Attributes{
+						"hx-get": fmt.Sprintf("/eettafel/%d", (*menus)[0].ID-7),
+						"hx-swap": "outerHTML",
+						"hx-trigger": "click",
+						"hx-target": "#menu",
+					})
+					@components.Button("Volgende week", templ.Attributes{
+						"hx-get": fmt.Sprintf("/eettafel/%d", (*menus)[0].ID+7),
+						"hx-swap": "outerHTML",
+						"hx-trigger": "click",
+						"hx-target": "#menu",
+					})
+				</div>
+			}
+		</div>
+		<div class="w-full overflow-x-auto">
+			<table class="w-full min-w-130 text-left">
+				<thead>
+					<tr class="border-b border-stone-300">
+						<th class="p-2">Datum</th>
+						<th class="p-2">Gerecht</th>
+						<th class="p-2">Basis</th>
+						<th class="p-2">Vlees</th>
+						<th class="p-2">Vega</th>
+						<th class="p-2">Toe</th>
+					</tr>
+				</thead>
+				<tbody>
+					if menus != nil {
+						for _, menu := range *menus {
+							<tr class="border-b border-stone-200">
+								<td class="p-2 whitespace-nowrap">{ menu.Date.Format("02-01-2006") }</td>
+								<td class="p-2">{ menu.Name }</td>
+								<td class="p-2">{ menu.Basis }</td>
+								<td class="p-2">{ menu.Vlees }</td>
+								<td class="p-2">{ menu.Vega }</td>
+								<td class="p-2">{ menu.Toe }</td>
+							</tr>
+						}
+					}
+				</tbody>
+			</table>
+		</div>
+	</div>
+}

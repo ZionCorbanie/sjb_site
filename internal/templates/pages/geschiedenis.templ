@@ -1,0 +1,41 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ GeschiedenisPage() {
+	@templates.ContentLayout("Geschiedenis", "Van een studentenhuis aan de Oude Delft 89 tot een vereniging met ruim 650 leden: de geschiedenis van Sint Jansbrug is er een van vriendschap, lef en een frisse blik.", "/static/img/pand.jpg") {
+		@components.PageSection("Ontstaan na de oorlog", "") {
+			@components.Prose() {
+				<p>
+					Na de Tweede Wereldoorlog kwamen veel studenten naar Delft die door de oorlogsjaren eerder niet aan een studie waren toegekomen. Een groep nieuwkomers, de zogenaamde ‘nuldejaars’, was wat ouder en kon zich moeilijk vinden in de opvattingen van de traditionele verenigingen. Ze sloten zich niet aan, maar ze zochten wel elkaars gezelschap.
+				</p>
+				<p>
+					In hun studentenhuis aan Oude Delft 89 gebruikten ze de keuken als eettafel waar ook andere studenten welkom waren. Er ontstonden steeds meer activiteiten en een hechte groep. Op 15 oktober 1947 besloten zij hun eigen vereniging op te richten, vernoemd naar de Sint Jansbrug vlak voor het pand. Een vereniging zonder religieuze of politieke kleur, opgebouwd uit vriendschap en samenwerking, waarin kritische discussies niet uit de weg werden gegaan.
+				</p>
+			}
+		}
+
+		@components.PageSection("De weg naar vandaag", "") {
+			@components.Timeline(geschiedenisEntries)
+		}
+
+		@components.Callout("Broederlijcken Liiefde", "icon-[material-symbols-light--menu-book-outline]") {
+			<p>
+				De geschiedenis van Sint Jansbrug is vastgelegd in het boek <em>Broederlijcken Liiefde</em> (1997), ter gelegenheid van het vijftigjarig bestaan. In 2007 verscheen bovendien de documentaire <em>Liieve Leden</em> over het reilen en zeilen binnen de vereniging.
+			</p>
+		}
+
+		@components.PageSection("Verder lezen", "") {
+			<div class="grid gap-4 md:grid-cols-3">
+				@components.LinkCard("icon-[material-symbols-light--home-outline]", "Het pand", "Lees over de monumentale panden aan de Oude Delft en hun bijzondere geschiedenis.", "/pand", "Naar het pand")
+				@components.LinkCard("icon-[material-symbols-light--groups-outline]", "Structuur", "Ontdek hoe jaarclubs, gilden, commissies en onderverenigingen de vereniging vormen.", "/structuur", "Bekijk de structuur")
+				@components.LinkCard("icon-[material-symbols-light--favorite-outline]", "Over Sint Jansbrug", "Alles over de vereniging, haar karakter en waar je terechtkomt.", "/about", "Lees meer")
+			</div>
+		}
+
+		@components.CTASection("Onderdeel worden van de geschiedenis?", "Elk jaar schrijven nieuwe studenten zich in. Misschien schrijf jij wel het volgende hoofdstuk.", "Lid worden", "/lid-worden", "Contact opnemen", "/contact")
+	}
+}

@@ -1,0 +1,69 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ OudLedenPage() {
+	@templates.ContentLayout("Oud-leden", "Blijf verbonden met Sint Jansbrug via de Oudledenvereniging (OLV): reünies, regionale borrels, het JOL-feest en een nieuwsbrief vol verhalen.", "/static/img/178155_3864228971980_1032291266_o.jpg") {
+		@components.PageSection("De Oudledenvereniging", "") {
+			@components.Prose() {
+				<p>
+					De Oudledenvereniging der D.S.V. Sint Jansbrug, kortweg OLV, heeft tot doel de band tussen oud-leden onderling en met het huidige Sint Jansbrug te bevorderen. Dat doet de OLV door financiële steun en advies en door het organiseren van activiteiten.
+				</p>
+				<p>
+					Ben je oud-lid en heb je (nog) geen inloggegevens? Meld je dan aan via het aanmeldformulier van de oud-leden of neem contact op met het bestuur via bestuur@sintjansbrug.nl.
+				</p>
+			}
+		}
+
+		@components.PageSection("Wat organiseert de OLV?", "") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--celebration-outline]", "Jaarlijkse reünie") {
+					<p>De reünie met de jaarlijkse algemene ledenvergadering, een middagactiviteit, een diner en natuurlijk een borrel.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--location-on-outline]", "Regioborrels") {
+					<p>Verspreid over het jaar worden er in het hele land regioborrels georganiseerd: een laagdrempelige manier om mede-oud-leden in je regio te ontmoeten.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--nightlife-outline]", "JOL-feest") {
+					<p>Voor jongere oud-leden is er het jaarlijkse Jong-Oud Leden feest in mei, plus een borrel voor masterstudenten en jonge oud-leden.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--lightbulb-outline]", "Dragon’s Den") {
+					<p>Leden pitchen hun ideeën voor de vereniging en kunnen een bijdrage uit de OLV winnen. Zo ondersteunt de OLV vernieuwing binnen Sint Jansbrug.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--newspaper-outline]", "Nieuwsbrief") {
+					<p>Samen met het verenigingsbestuur verstuurt de OLV een periodieke nieuwsbrief met artikelen over wat er speelt binnen de OLV en de vereniging.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--volunteer-activism-outline]", "Steun en advies") {
+					<p>De OLV ondersteunt de vereniging met advies en financiële steun, onder meer via het Dragon’s Den-fonds.</p>
+				}
+			</div>
+		}
+
+		@components.PageSection("Hoe word je oud-lid en lid van de OLV?", "") {
+			@components.Prose() {
+				<ol>
+					<li>Wanneer je afstudeert, kun je het oud-lidmaatschap aanvragen door een mail te sturen naar <a class="link" href="mailto:secretaris@sintjansbrug.nl">secretaris@sintjansbrug.nl</a>. Je ontvangt dan informatie over het oud-lidmaatschap.</li>
+					<li>Zodra je oud-lidmaatschap is aangevraagd, kom je automatisch op de adreslijst van de OLV te staan en ontvang je de nieuwsbrief.</li>
+					<li>Je kunt lid worden van de Oudledenvereniging met een bijdrage van minimaal € 25 per jaar. Aanmelden kan via het <a class="link" href="https://www.sintjansbrug.nl/oud-leden/aanmelden/">aanmeldformulier op sintjansbrug.nl</a>, het <a class="link" href="https://sintjansbrug.nl/wp-content/uploads/2021/05/SEPA-machtiging-OLV-digitaal.pdf">SEPA-machtigingsformulier</a> of via <a class="link" href="mailto:OLVbestuur@sintjansbrug.nl">OLVbestuur@sintjansbrug.nl</a>.</li>
+				</ol>
+				<p>
+					Ben je nog geen oud-lid en heb je vragen over je lidmaatschap of uitschrijving? Neem contact op met de secretaris. Wie zich vóór het afstuderen uitschrijft, wordt ex-lid; na het afstuderen kun je oud-lid worden.
+				</p>
+			}
+		}
+
+		@components.Callout("Blijf op de hoogte", "icon-[material-symbols-light--campaign-outline]") {
+			<p>
+				De vereniging laat oud-leden regelmatig weten wat er speelt via nieuwsbrieven, sociale media en het verenigingsblad. Sommige gilden bestaan al sinds de jaren zestig en organiseren nog altijd reünies: via je oude gilde of jaarclub vind je vaak de snelste weg terug naar oude vrienden.
+			</p>
+		}
+
+		@components.PageSection("Veelgestelde vragen", "") {
+			@components.FAQ(faqOudLeden)
+		}
+
+		@components.CTASection("We horen graag van je", "Vragen over je oud-lidmaatschap, de OLV of je oude gilde? Mail de OLV of het bestuur; we helpen je graag verder.", "Mail de OLV", "mailto:OLVbestuur@sintjansbrug.nl", "Aanmelden als oud-lid", "https://www.sintjansbrug.nl/oud-leden/aanmelden/")
+	}
+}

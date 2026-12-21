@@ -1,0 +1,59 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ MemberBromtolPage() {
+	@templates.ContentLayout("Bromtol Kroegentocht", "Elk voorjaar trekt de jaarlijkse Bromtol Kroegentocht door de kroegen van Delft, met je jaarclub, gilde, commissie of een eigen team.", "/static/img/178155_3864228971980_1032291266_o.jpg") {
+		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+			@components.StatCard("Jaarlijks", "Terugkerend evenement")
+			@components.StatCard("Voorjaar", "Meestal in mei")
+			@components.StatCard("Delft", "Langs de kroegen")
+			@components.StatCard("Team", "Met je groep")
+		</div>
+
+		@components.PageSection("Wat is de Bromtol?", "") {
+			@components.Prose() {
+				<p>
+					De Bromtol Kroegentocht is de jaarlijkse kroegentocht van Sint Jansbrug. In het voorjaar, meestal in mei, gaan leden in teams langs verschillende kroegen in Delft. De datum staat ieder jaar in de agenda en wordt daarnaast aangekondigd via de vereniging.
+				</p>
+				<p>
+					Je doet mee met je jaarclub, gilde, commissie of een zelf samengesteld team. De nadruk ligt op gezelligheid, samenwerking en de stad ontdekken. Een echte bromtol meenemen is niet nodig — je eigen benen en een goede voorbereiding brengen je een heel eind.
+				</p>
+			}
+		}
+
+		@components.PageSection("Zo doe je mee", "") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--groups-outline]", "Stel een team samen") {
+					<p>Vraag je jaarclub, gilde of commissie mee, of vorm een team met vrienden uit verschillende groepen. Spreek van tevoren een teamnaam en verzamelpunt af.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--theater-comedy-outline]", "Bedenk een thema") {
+					<p>Een thema, outfit of ludieke opdracht maakt de tocht extra leuk. Houd het praktisch: je moet er de hele tocht mee kunnen lopen.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--edit-document-outline]", "Meld je team aan") {
+					<p>Houd de agenda, mededelingenmail en aankondigingen in de gaten voor de aanmelding. Daar staat ook hoe je team zich opgeeft en wat er van je wordt verwacht.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--map-outline]", "Bekijk de route") {
+					<p>De route voert langs kroegen in Delft. Spreek met je team af hoe jullie van kroeg naar kroeg gaan en houd rekening met drukte in het centrum.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--local-drink-outline]", "Drink verantwoord") {
+					<p>Gezelligheid staat voorop. Zorg dat je genoeg water drinkt, eet en op elkaar let. Niemand hoeft iets te drinken wat hij of zij niet wil.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--favorite-outline]", "Zorg voor elkaar") {
+					<p>Ga je met een groep op pad, spreek dan af dat iedereen veilig thuiskomt. Voel je je niet goed of moet je eerder weg? Zeg het tegen je teamgenoten.</p>
+				}
+			</div>
+		}
+
+		@components.Callout("Staat de volgende editie al in je agenda?", "icon-[material-symbols-light--calendar-month-outline]") {
+			<p>
+				De datum van de Bromtol Kroegentocht en andere activiteiten vind je in de agenda. Neem bij twijfel of vragen contact op met het bestuur via <a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a>.
+			</p>
+			@components.ArrowLink("Bekijk de agenda", "/agenda", true, templ.Attributes{})
+		}
+
+	}
+}

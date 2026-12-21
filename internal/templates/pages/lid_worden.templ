@@ -1,0 +1,79 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ LidWordenPage() {
+	@templates.ContentLayout("Lid worden", "Word lid van D.S.V. Sint Jansbrug en geef je studententijd in Delft een vliegende start. Je vindt hier alles over inschrijven, de OWee en de introductieperiode.", "/static/img/bestuur.jpg") {
+		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+			@components.StatCard("650+", "Leden")
+			@components.StatCard("14", "Onderverenigingen")
+			@components.StatCard("40+", "Commissies")
+			@components.StatCard("1947", "Sinds jaar en dag")
+		</div>
+
+		@components.PageSection("Waarom lid worden bij Sint Jansbrug?", "") {
+			@components.Prose() {
+				<p>
+					Sint Jansbrug heeft de ideale grootte: groot genoeg om een festival voor duizend mensen neer te zetten en veertien onderverenigingen te hebben, maar klein genoeg om iedereen snel te leren kennen. Daardoor heerst er een fijne, gemoedelijke sfeer.
+				</p>
+				<p>
+					Als lid maak je al snel vrienden met wie je kunt studeren, ontspannen en feesten. Veel eerstejaars vormen samen zelfs een huis. Of je nou graag in jasje-dasje borrelt of in je korte broek aanschuift, bij Sint Jansbrug kan het allemaal. De een zit liever zo lang mogelijk op de koffie- en theezolder Oele, de ander staat het liefst aan de bar: ze zitten bij elkaar in de jaarclub, commissie of het gilde.
+				</p>
+				<p>
+					Verschillen tussen mensen worden bij ons gewaardeerd. Het maakt niet uit wat je achtergrond, politieke voorkeur of geaardheid is: iedereen kan zijn of haar plek vinden. Je beslist zelf over je geld en je hoeft je aan geen kledingvoorschriften te houden.
+				</p>
+			}
+		}
+
+		@components.PageSection("Zo werkt inschrijven", "Lid worden kan via de OWee. Schrijf je in via inschrijvingen.sintjansbrug.nl; de inschrijvingen zijn jaarlijks geopend vanaf 17 april tot en met de OWee.") {
+			<div class="grid gap-4 md:grid-cols-2">
+				@components.InfoCard("icon-[material-symbols-light--edit-document-outline]", "1. Schrijf je online in") {
+					<p>
+						Vul het inschrijfformulier in op <a class="link" href="https://inschrijvingen.sintjansbrug.nl/">inschrijvingen.sintjansbrug.nl</a>. Twijfel je nog of Sint Jansbrug iets voor jou is? Schrijf je dan in voor de <a class="link" href="https://www.sintjansbrug.nl/interesselijst/">interesselijst</a>; dan houden we je op de hoogte van activiteiten.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--celebration-outline]", "2. Ontdek de vereniging in de OWee") {
+					<p>
+						Tijdens de OWee organiseren we activiteiten waar je ons en de vereniging kunt leren kennen: van helium-karaoke en shirts bedrukken tot feesten en ontspannen op de borrelboot. Bekijk het programma op <a class="link" href="https://owee.sintjansbrug.nl/">owee.sintjansbrug.nl</a>.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--groups-outline]", "3. Introductieperiode") {
+					<p>
+						Na de OWee start de introductieperiode met kamp en de verenigingstijd (VT). Je leert je jaargenoten goed kennen via activiteiten, borrels en feesten. Aan het eind van de periode vormen jullie je eigen jaarclub.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--volunteer-activism-outline]", "4. Doe wat bij je past") {
+					<p>
+						Eenmaal lid kun je je aansluiten bij een van de veertien onderverenigingen, een commissie of – vanaf je tweede jaar – een gilde. Je kiest zelf wat je doet en hoeveel tijd je erin steekt.
+					</p>
+				}
+			</div>
+		}
+
+		@components.PageSection("Goed om te weten", "") {
+			@components.Prose() {
+				<ul>
+					<li>De introductieperiode wordt aan het begin van het collegejaar afgestemd op het rooster van de TU Delft en andere instellingen. Je hoeft dus niet bang te zijn dat je studie in het gedrang komt.</li>
+					<li>Sint Jansbrug is open voor studenten van de TU Delft en hogescholen in de regio, inclusief internationale studenten.</li>
+					<li>Het bestuur is zeven dagen per week bereikbaar van 10:00 tot 17:00 uur, telefonisch op +31 15 212 06 19 of per mail op bestuur@sintjansbrug.nl.</li>
+					<li>De vereniging heeft een gedragscode (Code of Ethics) opgesteld samen met andere Delftse verenigingen en de TU Delft. Saillant detail: Sint Jansbrug was in 1969 de eerste Delftse vereniging waar vrouwen lid konden worden en in 1976 de eerste die hbo-studenten toeliet.</li>
+				</ul>
+			}
+		}
+
+		@components.Callout("Twijfel je nog?", "icon-[material-symbols-light--help-outline]") {
+			<p>
+				Kom langs bij de open eettafel (maandag tot en met vrijdag van 17:45 tot 19:30 uur) of schrijf je in voor de interesselijst. Je bent altijd welkom om de sfeer te komen proeven – ook als je nog geen lid bent.
+			</p>
+		}
+
+		@components.PageSection("Veelgestelde vragen", "") {
+			@components.FAQ(faqLidWorden)
+		}
+
+		@components.CTASection("Klaar voor je eigen Sint Jansbrug-tijd?", "Schrijf je in via de OWee of neem contact op met het bestuur. We zien je graag bij de brug!", "Inschrijven", "https://inschrijvingen.sintjansbrug.nl/", "OWee-website", "https://owee.sintjansbrug.nl/")
+	}
+}

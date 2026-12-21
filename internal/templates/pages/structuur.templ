@@ -1,0 +1,47 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ StructuurPage() {
+	@templates.ContentLayout("Structuur", "Sint Jansbrug is een vereniging van groepen: horizontaal in jaarclubs, verticaal in gilden, en daarnaast volop ruimte voor onderverenigingen, commissies en huizen.", "/static/img/gilde.jpg") {
+		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+			@components.StatCard("14", "Onderverenigingen")
+			@components.StatCard("40+", "Commissies")
+			@components.StatCard("14+", "Gilden")
+			@components.StatCard("13 + 5", "Verenigings- en ambassadeurshuizen")
+		</div>
+
+		@components.PageSection("De bouwstenen van de vereniging", "Iedere Sint Jansbrugger heeft een jaarclub. Daarnaast kies je zelf welke andere groepen bij je passen.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.LinkCard("icon-[material-symbols-light--groups-outline]", "Jaarclubs", "Vroeg in je eerste jaar vorm je met ongeveer twaalf jaargenoten een jaarclub. Je kiest zelf met wie. Veel jaarclubs groeien uit tot vriendengroepen voor het leven.", "/jaarclubs", "Lees over jaarclubs")
+				@components.LinkCard("icon-[material-symbols-light--diversity-3-outline]", "Gilden", "Vanaf het tweede jaar kun je per persoon worden uitgenodigd voor een gilde: een groep leden uit verschillende jaarlagen met gedeelde interesses.", "/gilden", "Lees over gilden")
+				@components.LinkCard("icon-[material-symbols-light--sports-soccer-outline]", "Onderverenigingen", "Veertien clubs voor sport, cultuur en hobby, van zeilen en voetbal tot schaken, koken en bierbrouwen. Iedereen kan meedoen.", "/onderverenigingen", "Bekijk onderverenigingen")
+				@components.LinkCard("icon-[material-symbols-light--volunteer-activism-outline]", "Commissies", "Ruim veertig commissies organiseren activiteiten, houden de bar draaiende, verzorgen studiebegeleiding en schrijven het verenigingsblad.", "/commissies", "Bekijk commissies")
+				@components.LinkCard("icon-[material-symbols-light--home-outline]", "Huizen", "Dertien verenigingshuizen en vijf ambassadeurshuizen vormen een thuisbasis voor veel leden, naast Fort Fox aan de Oude Delft.", "/huizen", "Lees over huizen")
+				@components.LinkCard("icon-[material-symbols-light--account-balance-outline]", "Bestuur", "Zeven bestuursleden leiden de vereniging, ondersteund door commissies en adviesraden. Het bestuur is zeven dagen per week bereikbaar.", "/contact", "Contact met het bestuur")
+			</div>
+		}
+
+		@components.PageSection("Horizontaal en verticaal", "") {
+			@components.Prose() {
+				<p>
+					De <strong>jaarclub</strong> is het horizontale verband: een groep leden uit dezelfde jaarlaag. De <strong>gilde</strong> is het verticale verband: leden uit verschillende jaren die elkaar leren kennen en samen activiteiten ondernemen. Uniek aan Sint Jansbrug is dat al deze groepen gemengd of ongemengd kunnen zijn; de meeste jaarclubs zijn gemengd.
+				</p>
+				<p>
+					Daarnaast zijn er de <strong>onderverenigingen</strong> voor gedeelde hobby’s en sporten, de <strong>commissies</strong> waar je je organisatietalent inzet, en de <strong>huizen</strong> waar leden samenwonen. Zo heeft elke fase van je studententijd en elke interesse een eigen plek binnen dezelfde vereniging.
+				</p>
+			}
+		}
+
+		@components.Callout("Iedereen doet mee op zijn eigen manier", "icon-[material-symbols-light--star-outline]") {
+			<p>
+				Je hoeft niet alles te doen. De een gaat volledig op in zijn jaarclub en gilde, de ander organiseert het festival Aangeschoten Wild of zit in drie commissies. Sint Jansbrug is bewust ongedwongen: jij bepaalt zelf hoeveel tijd en energie je in de vereniging steekt.
+			</p>
+		}
+
+		@components.CTASection("Ontdek welke groep bij jou past", "Tijdens de introductieperiode maak je kennis met jaarclubs, commissies en onderverenigingen. Daarna kies je zelf je eigen weg.", "Lid worden", "/lid-worden", "Bekijk alle pagina’s", "/about")
+	}
+}

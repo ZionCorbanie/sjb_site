@@ -1,0 +1,84 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ ContactPage() {
+	@templates.ContentLayout("Contact", "Vragen over de vereniging, lid worden, ruimteverhuur of samenwerking? Het bestuur van Sint Jansbrug staat je graag te woord.", "/static/img/pand.jpg") {
+		<div class="grid gap-4 md:grid-cols-2">
+			@components.InfoCard("icon-[material-symbols-light--location-on-outline]", "Bezoek- en postadres") {
+				<p>
+					D.S.V. Sint Jansbrug<br/>
+					Oude Delft 50-52<br/>
+					2611 CD Delft
+				</p>
+				<p><a class="link" href="https://www.google.com/maps/search/?api=1&amp;query=Oude+Delft+50-52+Delft">Bekijk de route</a></p>
+			}
+			@components.InfoCard("icon-[material-symbols-light--call-outline]", "Telefoon en e-mail") {
+				<p><a class="link" href="tel:+31152120619">(+31) 15 212 06 19</a></p>
+				<p><a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a></p>
+				<p>KvK: 40397063<br/>BTW: NL006899675B01</p>
+			}
+		</div>
+
+		@components.PageSection("Bereikbaarheid en openingstijden", "") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+				@components.InfoCard("icon-[material-symbols-light--schedule-outline]", "Bestuur") {
+					<p>Zeven dagen per week van 10:00 tot 17:00 uur. Op maandag is het bestuur tot 13:30 uur niet telefonisch bereikbaar.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--restaurant-outline]", "Eettafel") {
+					<p>Maandag t/m vrijdag van 17:45 tot 19:30 uur, met uitzondering van feestdagen en de zomer-, voorjaars- en kerstvakantie.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--local-cafe-outline]", "Oele") {
+					<p>De koffie- en theezolder is maandag t/m vrijdag open van 17:00 tot 21:00 uur, voor leden en externen.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--nightlife-outline]", "Sociëteit") {
+					<p>Voor leden en geïntroduceerde gasten van maandag tot en met vrijdag vanaf 17:00 uur.</p>
+				}
+			</div>
+		}
+
+		@components.PageSection("Het bestuur", "Het bestuur is zeven dagen per week bereikbaar. De huidige bestuursleden vind je in de Webalmanak.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--star-outline]", "President") {
+					<p>Algemene verenigingszaken</p>
+					<p><a class="link" href="mailto:president@sintjansbrug.nl">president@sintjansbrug.nl</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--description-outline]", "Secretaris") {
+					<p>Administratie en externe betrekkingen</p>
+					<p><a class="link" href="mailto:secretaris@sintjansbrug.nl">secretaris@sintjansbrug.nl</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--payments-outline]", "Thesaurier Vereniging") {
+					<p>Verenigingsfinanciën en acquisitie</p>
+					<p><a class="link" href="mailto:theve@sintjansbrug.nl">theve@sintjansbrug.nl</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--groups-outline]", "Commissaris Intern") {
+					<p>Eettafel- en commissiebeleid</p>
+					<p><a class="link" href="mailto:intern@sintjansbrug.nl">intern@sintjansbrug.nl</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--account-balance-wallet-outline]", "Thesaurier Exploitatie") {
+					<p>Sociëteits- en eettafelfinanciën</p>
+					<p><a class="link" href="mailto:theex@sintjansbrug.nl">theex@sintjansbrug.nl</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--home-repair-service-outline]", "Commissaris Horizontaal") {
+					<p>Pandbeheer, onderhoud en duurzaamheid</p>
+					<p><a class="link" href="mailto:hori@sintjansbrug.nl">hori@sintjansbrug.nl</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--local-bar-outline]", "Commissaris Verticaal") {
+					<p>Sociëteitsinkoop en -beleid</p>
+					<p><a class="link" href="mailto:verti@sintjansbrug.nl">verti@sintjansbrug.nl</a></p>
+				}
+			</div>
+		}
+
+		@components.Callout("Vertrouwenscontactpersonen", "icon-[material-symbols-light--favorite-outline]") {
+			<p>
+				De vereniging heeft vertrouwenscontactpersonen die altijd een luisterend oor bieden. Als er iets met jou of iemand die je kent aan de hand is, kun je hen altijd bereiken via <a class="link" href="mailto:vertrouwenspersonen@sintjansbrug.nl">vertrouwenspersonen@sintjansbrug.nl</a>. Voor externe, gratis hulp kun je terecht bij <a class="link" href="https://stichtingpraaterover.nl/" target="_blank" rel="noopener">Stichting PraatErover!</a>. Liever bellen of whatsappen? De contactgegevens staan in de Webalmanak.
+			</p>
+		}
+
+		@components.CTASection("Staat je vraag er niet bij?", "Mail het bestuur en we zorgen dat je vraag bij de juiste persoon terechtkomt.", "Mail het bestuur", "mailto:bestuur@sintjansbrug.nl", "Bekijk het pand", "/pand")
+	}
+}

@@ -1,0 +1,63 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ MemberBeerEnPasPage() {
+	@templates.ContentLayout("BEER en pas", "Twee begrippen die je als bewoner van een verenigingshuis of ambassadeurshuis tegenkomt: consumeren op rekening (BEER) en de huispas waarmee je met je huisgenoten kunt borrelen.", "/static/img/huizen.jpg") {
+		@components.PageSection("Wat is BEER?", "BEER staat voor consumeren op rekening.") {
+			@components.Prose() {
+				<p>
+					Ambassadeurshuizen van Sint Jansbrug kunnen gebruikmaken van <strong>BEER</strong>: bij een bezoek aan de sociëteit consumeer je dan op rekening van je huis. De mogelijkheid tot BEER is een van de privileges die hoort bij het ambassadeurshuis.
+				</p>
+				<p>
+					De precieze afspraken over gebruik, limieten en afrekening maakt het bestuur met elk ambassadeurshuis. Vraag dit daarom altijd na bij het bestuur voordat je op rekening consumeert. Je bent en blijft zelf verantwoordelijk voor wat je bestelt.
+				</p>
+			}
+		}
+
+		@components.PageSection("De huispas", "Met een huispas kunnen bewoners van een verenigingshuis of ambassadeurshuis samen borrelen.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--confirmation-number-outline]", "Wat is de huispas?") {
+					<p>De huispas is bedoeld voor het huis: je laat er als huisgenoten mee zien dat jullie bij een verenigingshuis of ambassadeurshuis horen en kunt er samen mee borrelen.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--home-outline]", "Wie kan hem aanvragen?") {
+					<p>Verenigingshuizen kunnen een huispas aanvragen. Ambassadeurshuizen krijgen een gratis huispas als onderdeel van hun status.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--mail-outline]", "Hoe vraag je hem aan?") {
+					<p>Stuur een mail naar <a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a> met de naam en het adres van je huis en de namen van de bewoners.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--flag-outline]", "Vlag en schildje") {
+					<p>Een ambassadeurshuis krijgt een exclusieve ambassadeurshuisvlag en kan een schildje in het pand ophangen. Een verenigingshuis krijgt een metalen huisbordje bij de deur.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--celebration-outline]", "Activiteit en OWee") {
+					<p>Ambassadeurshuizen organiseren jaarlijks een activiteit voor de andere ambassadeurshuizen en vangen tijdens de OWee Sleep-Inners op.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--shield-outline]", "Goed gebruik") {
+					<p>Gebruik de pas alleen waarvoor hij bedoeld is en geef hem niet door aan anderen. Ben je je pas kwijt? Meld het direct bij het bestuur.</p>
+				}
+			</div>
+		}
+
+		@components.PageSection("Verenigingshuis of ambassadeurshuis?", "Een ambassadeurshuis is een stap bovenop een verenigingshuis. Dit zijn de verschillen.") {
+			<div class="grid gap-4 md:grid-cols-2">
+				@components.InfoCard("icon-[material-symbols-light--home-outline]", "Verenigingshuis") {
+					<p>Ten minste <strong>3 bewoners</strong>, waarvan minimaal <strong>51% lid</strong> is van Sint Jansbrug. Je krijgt een huisbordje en kunt een huispas aanvragen.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--verified-outline]", "Ambassadeurshuis") {
+					<p>Ten minste <strong>4 bewoners</strong> die allemaal lid zijn (met uitzondering van onderhuurders). Daarnaast: vlag, gratis huispas, schildje, BEER, een jaarlijkse activiteit en Sleep-Inners tijdens de OWee.</p>
+				}
+			</div>
+			@components.ArrowLink("Lees meer over de huizen van Sint Jansbrug", "/huizen", true, templ.Attributes{})
+		}
+
+		@components.Callout("Aanvragen of vragen?", "icon-[material-symbols-light--mail-outline]") {
+			<p>
+				Wil je dat je huis een verenigingshuis of ambassadeurshuis wordt, of heb je vragen over BEER of je huispas? Mail het bestuur via <a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a>. Als je huis aan de voorwaarden voldoet, komt het bestuur langs voor een ontbijtje, koffietje of borreltje.
+			</p>
+		}
+
+	}
+}

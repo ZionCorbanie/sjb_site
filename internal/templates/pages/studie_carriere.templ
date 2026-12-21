@@ -1,0 +1,55 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ StudieCarrierePage() {
+	@templates.ContentLayout("Studie en carrière", "Studeren in Delft is meer dan alleen tentamens halen. Sint Jansbrug helpt je om studie, ontplooiing en gezelligheid samen te brengen.", "/static/img/DSC04328.JPG") {
+		@components.PageSection("Studie staat voorop", "") {
+			@components.Prose() {
+				<p>
+					Iedereen die lid is van Sint Jansbrug is naar Delft gekomen om te studeren: dat is wat ons bindt. Studie staat dan ook op de eerste plaats. De studiebegeleidingscommissie biedt gedurende het eerste jaar meerdere bijspijkeravonden en computercursussen aan.
+				</p>
+				<p>
+					Alle eerstejaars worden bovendien ingedeeld bij een mentorgroep met een ouderejaars student die dezelfde studie volgt. Die mentor kan al je vragen over studie en verenigingsleven beantwoorden, en binnen de mentorgroep worden studieboeken makkelijk uitgeleend. Rond tentamenperiodes studeren veel leden samen in kleine en grote groepen. Die sociale controle helpt: leden halen vaker hun bindend studieadvies en het percentage eerstejaars dat stopt ligt lager dan gemiddeld op de TU Delft.
+				</p>
+			}
+		}
+
+		@components.PageSection("Verder kijken dan de studie", "") {
+			@components.Prose() {
+				<p>
+					Je studententijd is bij uitstek de tijd om ook aan je soft skills te werken. Door het jaar heen organiseert de carrièrecommissie interessante activiteiten: van een inhouse-dag en stageborrel tot een cv-workshop en sollicitatietraining.
+				</p>
+				<p>
+					Sint Jansbrug ondersteunt leden met een rijk netwerk van leeftijdsgenoten en oud-leden, en moedigt aan om buiten de verenigingsmuren te kijken. Tientallen leden zijn actief in de universiteitspolitiek, de gemeentepolitiek, dreamteams en startups. Die maatschappelijke betrokkenheid kenmerkt Sint Jansbrug.
+				</p>
+			}
+		}
+
+		<div class="grid gap-4 md:grid-cols-2">
+			@components.InfoCard("icon-[material-symbols-light--school-outline]", "Studiebegeleiding") {
+				<p>Bijspijkeravonden, computercursussen en mentorgroepen met een ouderejaars van dezelfde studie.</p>
+			}
+			@components.InfoCard("icon-[material-symbols-light--work-outline]", "Carrièreactiviteiten") {
+				<p>Inhouse-dagen, stageborrels, cv-workshops en sollicitatietrainingen door de carrièrecommissie.</p>
+			}
+			@components.InfoCard("icon-[material-symbols-light--groups-outline]", "Samen studeren") {
+				<p>Studiegroepen en sociale controle zorgen voor structuur en focus, zeker rond tentamenperiodes.</p>
+			}
+			@components.InfoCard("icon-[material-symbols-light--rocket-launch-outline]", "Ontplooiing") {
+				<p>Commissies, onderverenigingen en bestuursfuncties leren je organiseren, samenwerken en leidinggeven.</p>
+			}
+		</div>
+
+		@components.Callout("Studentenleven en studie in balans", "icon-[material-symbols-light--balance-outline]") {
+			<p>
+				De combinatie van studie en vereniging is juist de kracht van Sint Jansbrug. Het bestuur en de studiebegeleidingscommissie denken graag mee als je vastloopt of je afvraagt hoe je alles kunt combineren.
+			</p>
+		}
+
+		@components.CTASection("Studeren en ondernemen tegelijk", "Ontdek hoe Sint Jansbrug je studie een boost geeft en je netwerk vergroot.", "Lid worden", "/lid-worden", "Neem contact op", "/contact")
+	}
+}

@@ -1,0 +1,37 @@
+package auth
+
+import (
+	"fmt"
+
+	"sjb_site/internal/templates/components"
+)
+
+templ Login(target string) {
+	<div class="flex min-h-full flex-col justify-center px-6 py-12 lg:px-8">
+		<div class="sm:mx-auto sm:w-full sm:max-w-sm">
+			<h2 class="mt-10 text-center text-2xl/9 font-bold tracking-tight text-gray-900">Inloggen</h2>
+		</div>
+
+		<div class="mt-10 sm:mx-auto sm:w-full sm:max-w-sm" hx-ext="response-targets">
+			<form class="space-y-6"
+				hx-post={ fmt.Sprintf("/login?redirect=%s", target) }
+				hx-trigger="submit"
+				hx-target-error="#login-error"
+				hx-swap="innerHTML">
+				<div id="login-error"></div>
+				@components.InputField("Gebruikersnaam", "username", "username", "", "text", "", templ.Attributes{"autocomplete": "username", "required": true})
+				@components.InputField("Wachtwoord", "password", "password", "", "password", "", templ.Attributes{"autocomplete": "current-password", "required": true})
+				<div class="text-sm">
+					<a href="/wachtwoord-vergeten" class="font-semibold text-red-600 hover:text-red-500">Wachtwoord vergeten?</a>
+				</div>
+				<div>
+					@components.SubmitButton("Inloggen", templ.Attributes{})
+				</div>
+			</form>
+		</div>
+	</div>
+}
+
+templ LoginError() {
+	<p class="text-sm text-red-600" role="alert">Ongeldige gebruikersnaam of wachtwoord</p>
+}

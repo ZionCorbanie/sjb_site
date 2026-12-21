@@ -8,7 +8,7 @@ import (
 
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/store"
-	"sjb_site/internal/templates"
+	roletemplates "sjb_site/internal/templates/roles"
 )
 
 type RoleHandler struct {
@@ -37,7 +37,7 @@ func (h *RoleHandler) List(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error getting roles", http.StatusInternalServerError)
 		return
 	}
-	items := make([]templates.AdminRoleListItem, 0, len(*roles))
+	items := make([]roletemplates.AdminRoleListItem, 0, len(*roles))
 	for _, role := range *roles {
 		permissions, err := h.roleStore.GetRolePermissions(role.ID)
 		if err != nil {
@@ -49,14 +49,14 @@ func (h *RoleHandler) List(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Error getting role assignments", http.StatusInternalServerError)
 			return
 		}
-		items = append(items, templates.AdminRoleListItem{
+		items = append(items, roletemplates.AdminRoleListItem{
 			Role:        role,
 			Permissions: permissions,
 			Users:       assignments.Users,
 			Groups:      assignments.Groups,
 		})
 	}
-	handlers.RenderCardPage(w, r, "Sint Jansbrug - Rollen beheren", templates.AdminRoles(templates.AdminRolesView{
+	handlers.RenderCardPage(w, r, "Sint Jansbrug - Rollen beheren", roletemplates.AdminRoles(roletemplates.AdminRolesView{
 		Roles: items,
 		Saved: r.URL.Query().Get("saved") == "1",
 	}))
@@ -80,7 +80,7 @@ func (h *RoleHandler) New(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error loading role data", http.StatusInternalServerError)
 		return
 	}
-	view := templates.AdminRoleEditorView{
+	view := roletemplates.AdminRoleEditorView{
 		IsNew:            true,
 		Permissions:      map[string]bool{},
 		SelectedUserIDs:  map[uint]bool{},
@@ -88,7 +88,7 @@ func (h *RoleHandler) New(w http.ResponseWriter, r *http.Request) {
 		AvailableUsers:   users,
 		AvailableGroups:  groups,
 	}
-	handlers.RenderCardPage(w, r, "Sint Jansbrug - Nieuwe rol", templates.AdminRoleEditor(view))
+	handlers.RenderCardPage(w, r, "Sint Jansbrug - Nieuwe rol", roletemplates.AdminRoleEditor(view))
 }
 
 func (h *RoleHandler) Edit(w http.ResponseWriter, r *http.Request) {
@@ -133,7 +133,7 @@ func (h *RoleHandler) Edit(w http.ResponseWriter, r *http.Request) {
 	for _, group := range assignments.Groups {
 		groupSet[group.ID] = true
 	}
-	view := templates.AdminRoleEditorView{
+	view := roletemplates.AdminRoleEditorView{
 		Role:             *role,
 		Permissions:      permSet,
 		SelectedUserIDs:  userSet,
@@ -141,7 +141,7 @@ func (h *RoleHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		AvailableUsers:   users,
 		AvailableGroups:  groups,
 	}
-	handlers.RenderCardPage(w, r, "Sint Jansbrug - Rol bewerken", templates.AdminRoleEditor(view))
+	handlers.RenderCardPage(w, r, "Sint Jansbrug - Rol bewerken", roletemplates.AdminRoleEditor(view))
 }
 
 func parseIDList(values []string) []uint {
@@ -180,7 +180,7 @@ func parseRoleRequest(r *http.Request) (name string, description string, permiss
 	seenPermissions := map[string]bool{}
 	for _, permission := range r.Form["permissions"] {
 		permission = strings.TrimSpace(permission)
-		if !templates.AdminPermissionIsValid(permission) || seenPermissions[permission] {
+		if !roletemplates.AdminPermissionIsValid(permission) || seenPermissions[permission] {
 			continue
 		}
 		seenPermissions[permission] = true
@@ -230,7 +230,7 @@ func (h *RoleHandler) renderCreateError(w http.ResponseWriter, r *http.Request, 
 		http.Error(w, "Error loading role data", http.StatusInternalServerError)
 		return
 	}
-	view := templates.AdminRoleEditorView{
+	view := roletemplates.AdminRoleEditorView{
 		Role:             store.Role{Name: name, Description: description},
 		IsNew:            true,
 		Permissions:      selectedPermissionMap(permissions),
@@ -240,7 +240,7 @@ func (h *RoleHandler) renderCreateError(w http.ResponseWriter, r *http.Request, 
 		AvailableGroups:  groups,
 		ErrorMessage:     errorMessage,
 	}
-	handlers.RenderStatusCardPage(w, r, http.StatusBadRequest, "Sint Jansbrug - Nieuwe rol", templates.AdminRoleEditor(view))
+	handlers.RenderStatusCardPage(w, r, http.StatusBadRequest, "Sint Jansbrug - Nieuwe rol", roletemplates.AdminRoleEditor(view))
 }
 
 func (h *RoleHandler) Update(w http.ResponseWriter, r *http.Request) {
@@ -281,7 +281,7 @@ func (h *RoleHandler) renderUpdateError(w http.ResponseWriter, r *http.Request, 
 	}
 	role.Name = name
 	role.Description = description
-	view := templates.AdminRoleEditorView{
+	view := roletemplates.AdminRoleEditorView{
 		Role:             role,
 		Permissions:      selectedPermissionMap(permissions),
 		SelectedUserIDs:  selectedIDMap(userIDs),
@@ -290,7 +290,7 @@ func (h *RoleHandler) renderUpdateError(w http.ResponseWriter, r *http.Request, 
 		AvailableGroups:  groups,
 		ErrorMessage:     errorMessage,
 	}
-	handlers.RenderStatusCardPage(w, r, http.StatusBadRequest, "Sint Jansbrug - Rol bewerken", templates.AdminRoleEditor(view))
+	handlers.RenderStatusCardPage(w, r, http.StatusBadRequest, "Sint Jansbrug - Rol bewerken", roletemplates.AdminRoleEditor(view))
 }
 
 func (h *RoleHandler) Delete(w http.ResponseWriter, r *http.Request) {

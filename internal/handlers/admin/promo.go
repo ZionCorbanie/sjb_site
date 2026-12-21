@@ -3,12 +3,13 @@ package admin
 import (
 	"fmt"
 	"net/http"
-	"sjb_site/internal/handlers"
-	"sjb_site/internal/store"
-	"sjb_site/internal/templates"
 	"strconv"
 	"strings"
 	"time"
+
+	"sjb_site/internal/handlers"
+	"sjb_site/internal/store"
+	promotemplates "sjb_site/internal/templates/promo"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -32,7 +33,7 @@ func NewPromoHandler(params PromoHandlerParams) *PromoHandler {
 
 func (h *PromoHandler) New(w http.ResponseWriter, r *http.Request) {
 	if handlers.IsHTMX(r) {
-		handlers.RenderTemplate(w, r, templates.AdminPromoEditor(nil))
+		handlers.RenderTemplate(w, r, promotemplates.AdminPromoEditor(nil))
 		return
 	}
 
@@ -42,7 +43,7 @@ func (h *PromoHandler) New(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RenderCardPage(w, r, "Sint Jansbrug - Prikbord beheren", templates.AdminPromos(promos))
+	handlers.RenderCardPage(w, r, "Sint Jansbrug - Prikbord beheren", promotemplates.AdminPromos(promos))
 }
 
 func (h *PromoHandler) Edit(w http.ResponseWriter, r *http.Request) {
@@ -54,7 +55,7 @@ func (h *PromoHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RenderTemplate(w, r, templates.AdminPromoEditor(promo))
+	handlers.RenderTemplate(w, r, promotemplates.AdminPromoEditor(promo))
 }
 
 func (h *PromoHandler) Put(w http.ResponseWriter, r *http.Request) {
@@ -140,7 +141,7 @@ func (h *PromoHandler) Put(w http.ResponseWriter, r *http.Request) {
 		handlers.RecordActivity(h.activityStore, r, "promo", "updated", promo.ID, fmt.Sprintf("Promo “%s” aangepast", title))
 		handlers.SendPopup(w, "Promo aangepast")
 	}
-	handlers.RenderTemplate(w, r, templates.AdminPromos(promos))
+	handlers.RenderTemplate(w, r, promotemplates.AdminPromos(promos))
 }
 
 func (h *PromoHandler) Delete(w http.ResponseWriter, r *http.Request) {
@@ -166,7 +167,7 @@ func (h *PromoHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	handlers.RecordActivity(h.activityStore, r, "promo", "deleted", promo.ID, fmt.Sprintf("Promo “%s” verwijderd", promo.Title))
 	handlers.SendPopup(w, "Promo verwijderd")
-	handlers.RenderTemplate(w, r, templates.AdminPromos(promos))
+	handlers.RenderTemplate(w, r, promotemplates.AdminPromos(promos))
 }
 
 func (h *PromoHandler) DeleteInactive(w http.ResponseWriter, r *http.Request) {
@@ -198,5 +199,5 @@ func (h *PromoHandler) DeleteInactive(w http.ResponseWriter, r *http.Request) {
 
 	handlers.RecordActivity(h.activityStore, r, "promo", "deleted", 0, "Inactieve promo's verwijderd")
 	handlers.SendPopup(w, "Inactieve promo's verwijderd")
-	handlers.RenderTemplate(w, r, templates.AdminPromos(promos))
+	handlers.RenderTemplate(w, r, promotemplates.AdminPromos(promos))
 }

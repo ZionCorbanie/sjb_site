@@ -3,11 +3,14 @@ package admin
 import (
 	"fmt"
 	"net/http"
-	"sjb_site/internal/handlers"
-	"sjb_site/internal/store"
-	"sjb_site/internal/templates"
 	"strconv"
 	"strings"
+
+	"sjb_site/internal/format"
+	"sjb_site/internal/handlers"
+	"sjb_site/internal/handlers/webalmanak"
+	"sjb_site/internal/store"
+	webalmanaktemplates "sjb_site/internal/templates/webalmanak"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -43,14 +46,6 @@ func parseIDParam(r *http.Request, name string) (uint, error) {
 	return uint(value), nil
 }
 
-func groupMemberName(member store.GroupUser) string {
-	name := userDisplayName(member.User.FirstName, member.User.LastName, member.User.Username)
-	if name == "" {
-		return fmt.Sprintf("Lid #%d", member.UserID)
-	}
-	return name
-}
-
 func (h *GroupHandler) List(w http.ResponseWriter, r *http.Request) {
 	groups, err := h.groupStore.GetAllGroups()
 	if err != nil {
@@ -65,14 +60,14 @@ func (h *GroupHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	values := r.URL.Query()
-	listView := templates.NewAdminGroupListView(groups, parents, values.Get("q"), values.Get("type"))
+	listView := webalmanaktemplates.NewAdminGroupListView(groups, parents, values.Get("q"), values.Get("type"))
 	if handlers.IsHTMX(r) {
-		handlers.RenderTemplate(w, r, templates.AdminGroupList(listView))
+		handlers.RenderTemplate(w, r, webalmanaktemplates.AdminGroupList(listView))
 		return
 	}
 
-	editorView := templates.NewAdminGroupEditorView(nil, 0, nil, groups)
-	handlers.RenderCardPage(w, r, "Sint Jansbrug - Groepen beheren", templates.AdminGroups(listView, editorView))
+	editorView := webalmanaktemplates.NewAdminGroupEditorView(nil, 0, nil, groups)
+	handlers.RenderCardPage(w, r, "Sint Jansbrug - Groepen beheren", webalmanaktemplates.AdminGroups(listView, editorView))
 }
 
 func (h *GroupHandler) New(w http.ResponseWriter, r *http.Request) {
@@ -82,9 +77,9 @@ func (h *GroupHandler) New(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	editorView := templates.NewAdminGroupEditorView(nil, 0, nil, groups)
+	editorView := webalmanaktemplates.NewAdminGroupEditorView(nil, 0, nil, groups)
 	if handlers.IsHTMX(r) {
-		handlers.RenderTemplate(w, r, templates.AdminGroupEditor(editorView))
+		handlers.RenderTemplate(w, r, webalmanaktemplates.AdminGroupEditor(editorView))
 		return
 	}
 
@@ -93,8 +88,8 @@ func (h *GroupHandler) New(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error getting group hierarchy", http.StatusInternalServerError)
 		return
 	}
-	listView := templates.NewAdminGroupListView(groups, parents, "", "")
-	handlers.RenderCardPage(w, r, "Sint Jansbrug - Groepen beheren", templates.AdminGroups(listView, editorView))
+	listView := webalmanaktemplates.NewAdminGroupListView(groups, parents, "", "")
+	handlers.RenderCardPage(w, r, "Sint Jansbrug - Groepen beheren", webalmanaktemplates.AdminGroups(listView, editorView))
 }
 
 func (h *GroupHandler) Edit(w http.ResponseWriter, r *http.Request) {
@@ -132,9 +127,9 @@ func (h *GroupHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	editorView := templates.NewAdminGroupEditorView(group, parentID, members, groups)
+	editorView := webalmanaktemplates.NewAdminGroupEditorView(group, parentID, members, groups)
 	if handlers.IsHTMX(r) {
-		handlers.RenderTemplate(w, r, templates.AdminGroupEditor(editorView))
+		handlers.RenderTemplate(w, r, webalmanaktemplates.AdminGroupEditor(editorView))
 		return
 	}
 
@@ -143,8 +138,8 @@ func (h *GroupHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error getting group hierarchy", http.StatusInternalServerError)
 		return
 	}
-	listView := templates.NewAdminGroupListView(groups, parents, "", "")
-	handlers.RenderCardPage(w, r, "Sint Jansbrug - Groepen beheren", templates.AdminGroups(listView, editorView))
+	listView := webalmanaktemplates.NewAdminGroupListView(groups, parents, "", "")
+	handlers.RenderCardPage(w, r, "Sint Jansbrug - Groepen beheren", webalmanaktemplates.AdminGroups(listView, editorView))
 }
 
 func (h *GroupHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -207,14 +202,14 @@ func (h *GroupHandler) saveGroup(w http.ResponseWriter, r *http.Request, groupID
 		return
 	}
 
-	details, err := handlers.ParseGroupDetails(r)
+	details, err := webalmanak.ParseGroupDetails(r)
 	if err != nil {
 		renderFormError(w, r, "group-form-error", err.Error())
 		return
 	}
 
 	groupType := strings.TrimSpace(r.FormValue("group_type"))
-	if !templates.AdminGroupTypeIsValid(groupType) {
+	if !webalmanaktemplates.AdminGroupTypeIsValid(groupType) {
 		renderFormError(w, r, "group-form-error", "Kies een geldig groepstype.")
 		return
 	}
@@ -280,8 +275,8 @@ func (h *GroupHandler) saveGroup(w http.ResponseWriter, r *http.Request, groupID
 		return
 	}
 
-	listView := templates.NewAdminGroupListView(groups, parents, "", "")
-	editorView := templates.NewAdminGroupEditorView(group, parentID, members, groups)
+	listView := webalmanaktemplates.NewAdminGroupListView(groups, parents, "", "")
+	editorView := webalmanaktemplates.NewAdminGroupEditorView(group, parentID, members, groups)
 
 	if groupID == 0 {
 		handlers.RecordActivity(h.activityStore, r, "group", "created", group.ID, fmt.Sprintf("Groep “%s” aangemaakt", group.Name))
@@ -290,7 +285,7 @@ func (h *GroupHandler) saveGroup(w http.ResponseWriter, r *http.Request, groupID
 		handlers.RecordActivity(h.activityStore, r, "group", "updated", group.ID, fmt.Sprintf("Groep “%s” aangepast", group.Name))
 		handlers.SendPopup(w, "Groep aangepast")
 	}
-	handlers.RenderTemplate(w, r, templates.AdminGroups(listView, editorView))
+	handlers.RenderTemplate(w, r, webalmanaktemplates.AdminGroups(listView, editorView))
 }
 
 func (h *GroupHandler) Delete(w http.ResponseWriter, r *http.Request) {
@@ -323,12 +318,12 @@ func (h *GroupHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	listView := templates.NewAdminGroupListView(groups, parents, "", "")
-	editorView := templates.NewAdminGroupEditorView(nil, 0, nil, groups)
+	listView := webalmanaktemplates.NewAdminGroupListView(groups, parents, "", "")
+	editorView := webalmanaktemplates.NewAdminGroupEditorView(nil, 0, nil, groups)
 
 	handlers.RecordActivity(h.activityStore, r, "group", "deleted", group.ID, fmt.Sprintf("Groep “%s” verwijderd", group.Name))
 	handlers.SendPopup(w, "Groep verwijderd")
-	handlers.RenderTemplate(w, r, templates.AdminGroups(listView, editorView))
+	handlers.RenderTemplate(w, r, webalmanaktemplates.AdminGroups(listView, editorView))
 }
 
 func (h *GroupHandler) AddMember(w http.ResponseWriter, r *http.Request) {
@@ -383,10 +378,10 @@ func (h *GroupHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	name := userDisplayName(user.FirstName, user.LastName, user.Username)
+	name := format.PersonNameOr(user.FirstName, user.LastName, user.Username)
 	handlers.RecordActivity(h.activityStore, r, "group", "member_added", group.ID, fmt.Sprintf("Lid “%s” toegevoegd aan groep “%s”", name, group.Name))
 	handlers.SendPopup(w, "Lid toegevoegd")
-	handlers.RenderTemplate(w, r, templates.AdminGroupMembers(group, *members))
+	handlers.RenderTemplate(w, r, webalmanaktemplates.AdminGroupMembers(group, *members))
 }
 
 func (h *GroupHandler) UpdateMembers(w http.ResponseWriter, r *http.Request) {
@@ -402,9 +397,9 @@ func (h *GroupHandler) UpdateMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updates, err := handlers.ParseGroupMemberUpdates(r)
+	updates, err := webalmanak.ParseGroupMemberUpdates(r)
 	if err != nil {
-		if message, ok := handlers.GroupMemberInputMessage(err); ok {
+		if message, ok := webalmanak.GroupMemberInputMessage(err); ok {
 			renderFormError(w, r, "group-members-error", message)
 			return
 		}
@@ -412,9 +407,9 @@ func (h *GroupHandler) UpdateMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	changed, err := handlers.ApplyGroupMemberUpdates(group.ID, h.groupUserStore, updates)
+	changed, err := webalmanak.ApplyGroupMemberUpdates(group.ID, h.groupUserStore, updates)
 	if err != nil {
-		if message, ok := handlers.GroupMemberInputMessage(err); ok {
+		if message, ok := webalmanak.GroupMemberInputMessage(err); ok {
 			renderFormError(w, r, "group-members-error", message)
 			return
 		}
@@ -429,14 +424,14 @@ func (h *GroupHandler) UpdateMembers(w http.ResponseWriter, r *http.Request) {
 	}
 
 	for _, member := range changed {
-		handlers.RecordActivity(h.activityStore, r, "group", "member_updated", group.ID, fmt.Sprintf("Lid “%s” in groep “%s” aangepast", groupMemberName(member), group.Name))
+		handlers.RecordActivity(h.activityStore, r, "group", "member_updated", group.ID, fmt.Sprintf("Lid “%s” in groep “%s” aangepast", format.PersonNameOr(member.User.FirstName, member.User.LastName, member.User.Username), group.Name))
 	}
 	if len(changed) > 0 {
 		handlers.SendPopup(w, "Leden opgeslagen")
 	} else {
 		handlers.SendPopup(w, "Geen wijzigingen")
 	}
-	handlers.RenderTemplate(w, r, templates.AdminGroupMembers(group, *members))
+	handlers.RenderTemplate(w, r, webalmanaktemplates.AdminGroupMembers(group, *members))
 }
 
 func (h *GroupHandler) DeleteMember(w http.ResponseWriter, r *http.Request) {
@@ -474,9 +469,9 @@ func (h *GroupHandler) DeleteMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RecordActivity(h.activityStore, r, "group", "member_removed", group.ID, fmt.Sprintf("Lid “%s” uit groep “%s” verwijderd", groupMemberName(*member), group.Name))
+	handlers.RecordActivity(h.activityStore, r, "group", "member_removed", group.ID, fmt.Sprintf("Lid “%s” uit groep “%s” verwijderd", format.PersonNameOr(member.User.FirstName, member.User.LastName, member.User.Username), group.Name))
 	handlers.SendPopup(w, "Lid verwijderd")
-	handlers.RenderTemplate(w, r, templates.AdminGroupMembers(group, *members))
+	handlers.RenderTemplate(w, r, webalmanaktemplates.AdminGroupMembers(group, *members))
 }
 
 func (h *GroupHandler) SearchUsers(w http.ResponseWriter, r *http.Request) {
@@ -494,7 +489,7 @@ func (h *GroupHandler) SearchUsers(w http.ResponseWriter, r *http.Request) {
 
 	query := strings.TrimSpace(r.FormValue("q"))
 	if query == "" {
-		handlers.RenderTemplate(w, r, templates.AdminGroupUserResults(nil, group.ID, ""))
+		handlers.RenderTemplate(w, r, webalmanaktemplates.AdminGroupUserResults(nil, group.ID, ""))
 		return
 	}
 
@@ -529,5 +524,5 @@ func (h *GroupHandler) SearchUsers(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	handlers.RenderTemplate(w, r, templates.AdminGroupUserResults(matches, group.ID, query))
+	handlers.RenderTemplate(w, r, webalmanaktemplates.AdminGroupUserResults(matches, group.ID, query))
 }

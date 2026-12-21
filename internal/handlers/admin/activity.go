@@ -2,11 +2,12 @@ package admin
 
 import (
 	"net/http"
-	"sjb_site/internal/handlers"
-	"sjb_site/internal/store"
-	"sjb_site/internal/templates"
 	"strconv"
 	"strings"
+
+	"sjb_site/internal/handlers"
+	"sjb_site/internal/store"
+	admintemplates "sjb_site/internal/templates/admin"
 )
 
 const adminLogPerPage = 20
@@ -33,18 +34,18 @@ func (h *ActivityHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if handlers.IsHTMX(r) {
-		handlers.RenderTemplate(w, r, templates.AdminLogResults(view))
+		handlers.RenderTemplate(w, r, admintemplates.AdminLogResults(view))
 		return
 	}
 
-	handlers.RenderCardPage(w, r, "Sint Jansbrug - Activiteitenlog", templates.AdminLog(view))
+	handlers.RenderCardPage(w, r, "Sint Jansbrug - Activiteitenlog", admintemplates.AdminLog(view))
 }
 
 func validActivityEntity(entityType string) bool {
 	if entityType == "" {
 		return true
 	}
-	for _, option := range templates.AdminLogEntityOptions() {
+	for _, option := range admintemplates.AdminLogEntityOptions() {
 		if option.Value == entityType {
 			return true
 		}
@@ -52,7 +53,7 @@ func validActivityEntity(entityType string) bool {
 	return false
 }
 
-func (h *ActivityHandler) buildLogView(r *http.Request) (templates.AdminLogView, error) {
+func (h *ActivityHandler) buildLogView(r *http.Request) (admintemplates.AdminLogView, error) {
 	values := r.URL.Query()
 	search := strings.TrimSpace(values.Get("q"))
 	entityType := strings.TrimSpace(values.Get("type"))
@@ -75,7 +76,7 @@ func (h *ActivityHandler) buildLogView(r *http.Request) (templates.AdminLogView,
 
 	entries, total, err := h.activityStore.GetActivities(filter)
 	if err != nil {
-		return templates.AdminLogView{}, err
+		return admintemplates.AdminLogView{}, err
 	}
 
 	totalPages := int((total + int64(perPage) - 1) / int64(perPage))
@@ -84,17 +85,17 @@ func (h *ActivityHandler) buildLogView(r *http.Request) (templates.AdminLogView,
 		filter.Page = page - 1
 		entries, total, err = h.activityStore.GetActivities(filter)
 		if err != nil {
-			return templates.AdminLogView{}, err
+			return admintemplates.AdminLogView{}, err
 		}
 	}
 
-	return templates.AdminLogView{
+	return admintemplates.AdminLogView{
 		Entries:       *entries,
 		Total:         total,
 		Page:          page,
 		TotalPages:    totalPages,
 		Query:         search,
 		EntityType:    entityType,
-		EntityOptions: templates.AdminLogEntityOptions(),
+		EntityOptions: admintemplates.AdminLogEntityOptions(),
 	}, nil
 }

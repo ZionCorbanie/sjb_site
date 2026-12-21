@@ -1,0 +1,59 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ GildenPage() {
+	@templates.ContentLayout("Gilden", "Waar je jaarclub horizontaal is, daar is je gilde verticaal: een hechte groep leden uit verschillende jaarlagen die samen eet, borrelt, reist en feest.", "/static/img/gilde.jpg") {
+		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+			@components.StatCard("14+", "Gilden en groeiende clubs")
+			@components.StatCard("2e jaar", "Vanaf dan kun je worden gevraagd")
+			@components.StatCard("Per persoon", "Uitnodiging, niet per jaarclub")
+			@components.StatCard("Eigen karakter", "Van groot tot klein en van sportief tot cultureel")
+		</div>
+
+		@components.PageSection("Verticaal verband", "") {
+			@components.Prose() {
+				<p>
+					Gilden zijn de verticale verbanden binnen Sint Jansbrug. Dat betekent dat een gilde bestaat uit leden van verschillende jaren. Leden kunnen vanaf hun tweede jaar worden meegevraagd. In tegenstelling tot veel andere grote verenigingen gebeurt dat per persoon, en niet per jaarclub: niet iedereen wordt gevraagd en niet iedereen die gevraagd wordt, wordt lid van een gilde.
+				</p>
+				<p>
+					Sint Jansbrug telt op dit moment veertien gilden en regelmatig is er één in oprichting. De gilden verschillen sterk van elkaar, zowel qua grootte als qua interesses. Net als bij de jaarclubs bestaan er gemengde en ongemengde gilden. Sommige gilden dragen hun eigen stropdas of shirt en hebben een schild dat in de sociëteit hangt.
+				</p>
+			}
+		}
+
+		@components.PageSection("Wat doen gilden?", "") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--restaurant-outline]", "Samen eten en borrelen") {
+					<p>De meeste gilden eten en borrelen een avond in de week samen. Het is dé plek om leden uit andere jaarlagen goed te leren kennen.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--celebration-outline]", "Feesten en lustra") {
+					<p>Gilden organiseren tal van activiteiten voor zichzelf of voor de hele vereniging, zoals een gilde-lustrum: een feestweek voor alle leden.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--explore-outline]", "Uitjes en reizen") {
+					<p>Weekenden weg, vakanties, museum- of concertbezoeken: de invulling verschilt per gilde en wordt vaak samen bedacht.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--history-edu-outline]", "Blijvende band") {
+					<p>Veel oud-leden blijven via hun gilde verbonden aan studiegenoten en de vereniging. Sommige gilden bestaan al sinds de jaren zestig en organiseren nog altijd reünies.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--handshake-outline]", "De GOED") {
+					<p>Tijdens kennismakingsavonden zoals de GOED borrelt de nieuwe lichting met verschillende gilden om te ontdekken welk gilde bij hen past.</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--palette-outline]", "Eigen identiteit") {
+					<p>Elk gilde heeft een eigen karakter, geschiedenis en soms eigen kleding. Die verscheidenheid maakt het gildenleven bijzonder.</p>
+				}
+			</div>
+		}
+
+		@components.Callout("Gilde of geen gilde?", "icon-[material-symbols-light--info-outline]") {
+			<p>
+				Een gilde is geen verplichting. Sommige leden vinden hun vrienden vooral in hun jaarclub, anderen halen juist veel uit hun gilde. Omdat de uitnodiging per persoon gaat, is er geen enkele druk: je kunt rustig afwachten wat er op je pad komt.
+			</p>
+		}
+
+		@components.CTASection("Benieuwd naar de gilden?", "Als lid maak je vanaf je tweede jaar kans om te worden uitgenodigd. Tijdens de GOED en andere avonden maak je alvast kennis met de verschillende gilden.", "Lid worden", "/lid-worden", "Bekijk de structuur", "/structuur")
+	}
+}

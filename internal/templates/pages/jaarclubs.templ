@@ -1,0 +1,55 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ JaarclubsPage() {
+	@templates.ContentLayout("Jaarclubs", "Je jaarclub is de groep waarmee je je eerste jaar in Delft doorbrengt: ongeveer twaalf jaargenoten die al snel echte vrienden worden.", "/static/img/jaarclub.jpg") {
+		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+			@components.StatCard("± 12", "Leden per jaarclub")
+			@components.StatCard("1e jaar", "Je vormt je jaarclub")
+			@components.StatCard("Dinsdag", "De vaste borrelavond")
+			@components.StatCard("Voor het leven", "Vaak blijvende vriendschappen")
+		</div>
+
+		@components.PageSection("De leukste manier om de vereniging te leren kennen", "") {
+			@components.Prose() {
+				<p>
+					Vroeg in je eerste jaar worden jaarclubs gevormd, met ongeveer twaalf andere jaargenoten. Tijdens de introductieperiode leer je elkaar en de vereniging goed kennen. Daarna kies je zelf met wie je een jaarclub wilt vormen. Je sluit je dus niet vooraf vast aan een groep, maar bouwt de groep op met de mensen bij wie je je thuis voelt.
+				</p>
+				<p>
+					In tegenstelling tot veel andere Delftse verenigingen kent Sint Jansbrug zowel ongemengde als gemengde jaarclubs. De meeste leden kiezen voor een gemengde jaarclub. Veel jaarclubs borrelen wekelijks – meestal op dinsdag – en gaan samen op weekend, op vakantie of gewoon bij elkaar over de vloer. Regelmatig groeien jaarclubs uit tot vriendengroepen voor het leven.
+				</p>
+			}
+		}
+
+		@components.PageSection("Hoe ziet een jaarclubjaar eruit?", "") {
+			<div class="grid gap-4 md:grid-cols-2">
+				@components.InfoCard("icon-[material-symbols-light--celebration-outline]", "Introductieperiode") {
+					<p>
+						Na de OWee start de introductieperiode met onder andere een kamp en de verenigingstijd. Je leert je jaargenoten kennen via activiteiten, borrels en feesten. Aan het eind van de periode vorm je je jaarclub.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--restaurant-outline]", "Samen eten en borrelen") {
+					<p>
+						De meeste jaarclubs spreken elkaar wekelijks, vaak op dinsdag. Je eet samen aan de eettafel, drinkt iets in de sociëteit of zakt neer op Oele met koffie en thee.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--luggage-outline]", "Weekenden en vakanties") {
+					<p>
+						Jaarclubs ondernemen veel samen: een weekend weg, een vakantie met de groep of een dagje uit. Juist die momenten buiten de vereniging smeden de vriendschappen.
+					</p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--diversity-3-outline]", "Gemengd of ongemengd") {
+					<p>
+						Je kunt kiezen voor een gemengde jaarclub of een ongemengde groep. Beide zijn volwaardig; de meeste leden vormen een gemengde jaarclub.
+					</p>
+				}
+			</div>
+		}
+
+		@components.CTASection("Klaar om je eigen jaarclub te vormen?", "Schrijf je in voor de OWee of de interesselijst en ontdek tijdens de introductieperiode met wie jij je eerste jaar samen wilt doorbrengen.", "Lid worden", "/lid-worden", "Bekijk de OWee", "https://owee.sintjansbrug.nl/")
+	}
+}

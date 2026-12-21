@@ -5,10 +5,15 @@ import (
 
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/handlers/admin"
+	"sjb_site/internal/handlers/auth"
+	"sjb_site/internal/handlers/content"
+	"sjb_site/internal/handlers/forms"
+	"sjb_site/internal/handlers/pages"
+	"sjb_site/internal/handlers/webalmanak"
 	"sjb_site/internal/hash"
 	m "sjb_site/internal/middleware"
 	"sjb_site/internal/store"
-	"sjb_site/internal/templates"
+	pagetemplates "sjb_site/internal/templates/pages"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -20,6 +25,7 @@ type routerDeps struct {
 	auth              *m.AuthMiddleware
 	passwordHash      hash.PasswordHash
 	sessionCookieName string
+	development       bool
 }
 
 // newRouter builds the full route tree. Routes are grouped by access level:
@@ -52,58 +58,60 @@ func newRouter(d routerDeps) chi.Router {
 func registerPublicRoutes(r chi.Router, d routerDeps) {
 	s := d.stores
 
-	r.Get("/", handlers.NewHomeHandler(&handlers.HomeHandlerParams{
+	r.Get("/", content.NewHomeHandler(&content.HomeHandlerParams{
 		PostStore: s.posts,
 		MenuStore: s.menus,
 	}).ServeHTTP)
 
-	r.Get("/about", handlers.NewAboutHandler().ServeHTTP)
-	r.Get("/info", handlers.NewInfoHandler().ServeHTTP)
+	r.Get("/about", pages.NewAboutHandler().ServeHTTP)
+	r.Get("/info", pages.NewInfoHandler().ServeHTTP)
 
-	r.Get("/geschiedenis", handlers.StaticPage(templates.GeschiedenisPage()))
-	r.Get("/pand", handlers.StaticPage(templates.PandPage()))
-	r.Get("/structuur", handlers.StaticPage(templates.StructuurPage()))
-	r.Get("/jaarclubs", handlers.StaticPage(templates.JaarclubsPage()))
-	r.Get("/gilden", handlers.StaticPage(templates.GildenPage()))
-	r.Get("/onderverenigingen", handlers.StaticPage(templates.OnderverenigingenPage()))
-	r.Get("/commissies", handlers.StaticPage(templates.CommissiesPage()))
-	r.Get("/huizen", handlers.StaticPage(templates.HuizenPage()))
-	r.Get("/lid-worden", handlers.StaticPage(templates.LidWordenPage()))
-	r.Get("/studie-carriere", handlers.StaticPage(templates.StudieCarrierePage()))
-	r.Get("/extern", handlers.StaticPage(templates.ExternPage()))
-	r.Get("/oud-leden", handlers.StaticPage(templates.OudLedenPage()))
-	r.Get("/contact", handlers.StaticPage(templates.ContactPage()))
-	r.Get("/ruimteverhuur", handlers.StaticPage(templates.RuimteverhuurPage()))
-	r.Get("/privacy", handlers.StaticPage(templates.PrivacyPage()))
-	r.Get("/wachtwoord-vergeten", handlers.StaticPage(templates.WachtwoordVergetenPage()))
+	r.Get("/geschiedenis", handlers.StaticPage(pagetemplates.GeschiedenisPage()))
+	r.Get("/pand", handlers.StaticPage(pagetemplates.PandPage()))
+	r.Get("/structuur", handlers.StaticPage(pagetemplates.StructuurPage()))
+	r.Get("/jaarclubs", handlers.StaticPage(pagetemplates.JaarclubsPage()))
+	r.Get("/gilden", handlers.StaticPage(pagetemplates.GildenPage()))
+	r.Get("/onderverenigingen", handlers.StaticPage(pagetemplates.OnderverenigingenPage()))
+	r.Get("/commissies", handlers.StaticPage(pagetemplates.CommissiesPage()))
+	r.Get("/huizen", handlers.StaticPage(pagetemplates.HuizenPage()))
+	r.Get("/lid-worden", handlers.StaticPage(pagetemplates.LidWordenPage()))
+	r.Get("/studie-carriere", handlers.StaticPage(pagetemplates.StudieCarrierePage()))
+	r.Get("/extern", handlers.StaticPage(pagetemplates.ExternPage()))
+	r.Get("/oud-leden", handlers.StaticPage(pagetemplates.OudLedenPage()))
+	r.Get("/contact", handlers.StaticPage(pagetemplates.ContactPage()))
+	r.Get("/ruimteverhuur", handlers.StaticPage(pagetemplates.RuimteverhuurPage()))
+	r.Get("/privacy", handlers.StaticPage(pagetemplates.PrivacyPage()))
+	r.Get("/wachtwoord-vergeten", handlers.StaticPage(pagetemplates.WachtwoordVergetenPage()))
 
-	r.Get("/post/{postId}", handlers.NewPostHandler(handlers.PostHandlerParams{
+	r.Get("/post/{postId}", content.NewPostHandler(content.PostHandlerParams{
 		PostStore: s.posts,
 	}).Show)
 
 	r.Route("/posts", func(r chi.Router) {
-		handler := handlers.NewPostHandler(handlers.PostHandlerParams{PostStore: s.posts})
+		handler := content.NewPostHandler(content.PostHandlerParams{PostStore: s.posts})
 		r.Get("/", handler.List)
 	})
 
-	r.Get("/menu/{menuId}", handlers.NewMenuHandler(handlers.MenuHandlerParams{MenuStore: s.menus}).Day)
-	r.Get("/eettafel", handlers.NewMenuHandler(handlers.MenuHandlerParams{MenuStore: s.menus}).Eettafel)
-	r.Get("/eettafel/{pageId}", handlers.NewMenuHandler(handlers.MenuHandlerParams{MenuStore: s.menus}).Week)
+	r.Get("/menu/{menuId}", content.NewMenuHandler(content.MenuHandlerParams{MenuStore: s.menus}).Day)
+	r.Get("/eettafel", content.NewMenuHandler(content.MenuHandlerParams{MenuStore: s.menus}).Eettafel)
+	r.Get("/eettafel/{pageId}", content.NewMenuHandler(content.MenuHandlerParams{MenuStore: s.menus}).Week)
 
-	publicFormHandler := handlers.NewFormHandler(handlers.FormHandlerParams{FormStore: s.forms})
+	publicFormHandler := forms.NewFormHandler(forms.FormHandlerParams{FormStore: s.forms})
 	r.Get("/formulieren/{token}", publicFormHandler.Show)
 	r.Post("/formulieren/{token}", publicFormHandler.Submit)
 }
 
-// registerAuthRoutes holds login, logout and registration.
+// registerAuthRoutes holds login, logout and, during development, registration.
 func registerAuthRoutes(r chi.Router, d routerDeps) {
-	r.Route("/register", func(r chi.Router) {
-		handler := handlers.NewRegisterHandler(handlers.RegisterHandlerParams{UserStore: d.stores.users})
-		r.Get("/", handler.Show)
-		r.Post("/", handler.Register)
-	})
+	if d.development {
+		r.Route("/register", func(r chi.Router) {
+			handler := auth.NewRegisterHandler(auth.RegisterHandlerParams{UserStore: d.stores.users})
+			r.Get("/", handler.Show)
+			r.Post("/", handler.Register)
+		})
+	}
 
-	loginHandler := handlers.NewLoginHandler(handlers.LoginHandlerParams{
+	loginHandler := auth.NewLoginHandler(auth.LoginHandlerParams{
 		UserStore:         d.stores.users,
 		SessionStore:      d.stores.sessions,
 		PasswordHash:      d.passwordHash,
@@ -122,7 +130,7 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 		r.Use(d.auth.LoggedIn)
 
 		r.Route("/comments/{postId}", func(r chi.Router) {
-			handler := handlers.NewCommentHandler(handlers.CommentHandlerParams{
+			handler := content.NewCommentHandler(content.CommentHandlerParams{
 				CommentStore:  s.comments,
 				ActivityStore: s.activity,
 			})
@@ -132,7 +140,7 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 		})
 
 		r.Route("/poll", func(r chi.Router) {
-			handler := handlers.NewPollHandler(handlers.PollHandlerParams{PollStore: s.polls})
+			handler := content.NewPollHandler(content.PollHandlerParams{PollStore: s.polls})
 			r.Get("/", handler.Show)
 			r.Route("/{pollId}", func(r chi.Router) {
 				r.Post("/", handler.Vote)
@@ -141,28 +149,28 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 		})
 
 		r.Route("/promo", func(r chi.Router) {
-			handler := handlers.NewPromoHandler(handlers.PromoHandlerParams{PromoStore: s.promos})
+			handler := content.NewPromoHandler(content.PromoHandlerParams{PromoStore: s.promos})
 			r.Get("/", handler.Show)
 			r.Get("/{promoId}", handler.Popup)
 		})
 
-		r.Get("/sjaarsch", handlers.NewSjaarschHandler(handlers.SjaarschHandlerParams{SjaarschStore: s.sjaarsch}).Show)
+		r.Get("/sjaarsch", content.NewSjaarschHandler(content.SjaarschHandlerParams{SjaarschStore: s.sjaarsch}).Show)
 
 		registerFormsManageRoutes(r, d)
 
 		r.Route("/leden", func(r chi.Router) {
-			r.Get("/", handlers.StaticPage(templates.MemberHubPage()))
-			r.Get("/help", handlers.StaticPage(templates.MemberHelpPage()))
-			r.Get("/tradities", handlers.StaticPage(templates.MemberTraditiesPage()))
-			r.Get("/downloads", handlers.StaticPage(templates.MemberDownloadsPage()))
-			r.Get("/afschrijfmap", handlers.StaticPage(templates.MemberAfschrijfmapPage()))
-			r.Get("/beer-en-pas", handlers.StaticPage(templates.MemberBeerEnPasPage()))
-			r.Get("/webshop", handlers.StaticPage(templates.MemberWebshopPage()))
-			r.Get("/bromtol", handlers.StaticPage(templates.MemberBromtolPage()))
+			r.Get("/", handlers.StaticPage(pagetemplates.MemberHubPage()))
+			r.Get("/help", handlers.StaticPage(pagetemplates.MemberHelpPage()))
+			r.Get("/tradities", handlers.StaticPage(pagetemplates.MemberTraditiesPage()))
+			r.Get("/downloads", handlers.StaticPage(pagetemplates.MemberDownloadsPage()))
+			r.Get("/afschrijfmap", handlers.StaticPage(pagetemplates.MemberAfschrijfmapPage()))
+			r.Get("/beer-en-pas", handlers.StaticPage(pagetemplates.MemberBeerEnPasPage()))
+			r.Get("/webshop", handlers.StaticPage(pagetemplates.MemberWebshopPage()))
+			r.Get("/bromtol", handlers.StaticPage(pagetemplates.MemberBromtolPage()))
 		})
 
 		r.Route("/agenda", func(r chi.Router) {
-			handler := handlers.NewCalendarHandler(handlers.CalendarHandlerParams{CalendarStore: s.calendar})
+			handler := content.NewCalendarHandler(content.CalendarHandlerParams{CalendarStore: s.calendar})
 			r.Get("/", handler.Show)
 			r.Get("/{day}", handler.Day)
 			r.Get("/{eventId}/popup", handler.Popup)
@@ -177,7 +185,7 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 func registerFormsManageRoutes(r chi.Router, d routerDeps) {
 	r.Route("/formulieren/beheer", func(r chi.Router) {
 		r.Use(m.RequirePermission(store.PermissionFormsManage))
-		handler := handlers.NewFormsManageHandler(handlers.FormsManageHandlerParams{
+		handler := forms.NewFormsManageHandler(forms.FormsManageHandlerParams{
 			FormStore:     d.stores.forms,
 			ActivityStore: d.stores.activity,
 		})
@@ -200,7 +208,7 @@ func registerWebalmanakRoutes(r chi.Router, d routerDeps) {
 
 	r.Route("/webalmanak", func(r chi.Router) {
 		r.Route("/leden", func(r chi.Router) {
-			handler := handlers.NewUserHandler(handlers.UserHandlerParams{
+			handler := webalmanak.NewUserHandler(webalmanak.UserHandlerParams{
 				UserStore:      s.users,
 				GroupUserStore: s.groupUsers,
 				ActivityStore:  s.activity,
@@ -213,18 +221,18 @@ func registerWebalmanakRoutes(r chi.Router, d routerDeps) {
 			r.Patch("/{userId}/edit", handler.Patch)
 		})
 
-		groupHandler := handlers.NewGroupHandler(handlers.GroupHandlerParams{
+		groupHandler := webalmanak.NewGroupHandler(webalmanak.GroupHandlerParams{
 			GroupStore:     s.groups,
 			GroupUserStore: s.groupUsers,
 			UserStore:      s.users,
 			ActivityStore:  s.activity,
 		})
 		r.Route("/jaarclubs", func(r chi.Router) {
-			r.Get("/", handlers.NewJaarclubsHandler(handlers.GetJaarclubsHandlerParams{GroupStore: s.groups}).ServeHTTP)
-			r.Get("/{jaarlaag}", handlers.NewJaarclubsHandler(handlers.GetJaarclubsHandlerParams{GroupStore: s.groups}).ServeHTTP)
+			r.Get("/", webalmanak.NewJaarclubsHandler(webalmanak.GetJaarclubsHandlerParams{GroupStore: s.groups}).ServeHTTP)
+			r.Get("/{jaarlaag}", webalmanak.NewJaarclubsHandler(webalmanak.GetJaarclubsHandlerParams{GroupStore: s.groups}).ServeHTTP)
 		})
 		r.Route("/commissies", func(r chi.Router) {
-			r.Get("/", handlers.NewCommissiesHandler(handlers.GetCommissiesHandlerParams{GroupStore: s.groups}).ServeHTTP)
+			r.Get("/", webalmanak.NewCommissiesHandler(webalmanak.GetCommissiesHandlerParams{GroupStore: s.groups}).ServeHTTP)
 		})
 		r.Route("/{groupType}", func(r chi.Router) {
 			r.Get("/", groupHandler.List)

@@ -3,12 +3,13 @@ package admin
 import (
 	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
+
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/store"
 	"sjb_site/internal/store/dbstore"
-	"sjb_site/internal/templates"
-	"strconv"
-	"strings"
+	polltemplates "sjb_site/internal/templates/poll"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -45,7 +46,7 @@ func pollOptionsFromForm(r *http.Request) []store.PollOption {
 
 func (h *PollHandler) New(w http.ResponseWriter, r *http.Request) {
 	if handlers.IsHTMX(r) {
-		handlers.RenderTemplate(w, r, templates.AdminPollEditor(nil))
+		handlers.RenderTemplate(w, r, polltemplates.AdminPollEditor(nil))
 		return
 	}
 
@@ -55,7 +56,7 @@ func (h *PollHandler) New(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RenderCardPage(w, r, "Sint Jansbrug - Polls beheren", templates.AdminPolls(polls))
+	handlers.RenderCardPage(w, r, "Sint Jansbrug - Polls beheren", polltemplates.AdminPolls(polls))
 }
 
 func (h *PollHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -89,7 +90,7 @@ func (h *PollHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	handlers.RecordActivity(h.activityStore, r, "poll", "created", poll.ID, fmt.Sprintf("Poll “%s” aangemaakt", title))
 	handlers.SendPopup(w, "Poll aangemaakt")
-	handlers.RenderTemplate(w, r, templates.AdminPolls(polls))
+	handlers.RenderTemplate(w, r, polltemplates.AdminPolls(polls))
 }
 
 func (h *PollHandler) Edit(w http.ResponseWriter, r *http.Request) {
@@ -100,7 +101,7 @@ func (h *PollHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RenderTemplate(w, r, templates.AdminPollEditor(poll))
+	handlers.RenderTemplate(w, r, polltemplates.AdminPollEditor(poll))
 }
 
 func (h *PollHandler) Put(w http.ResponseWriter, r *http.Request) {
@@ -145,7 +146,7 @@ func (h *PollHandler) Put(w http.ResponseWriter, r *http.Request) {
 
 	handlers.RecordActivity(h.activityStore, r, "poll", "updated", uint(pollID), fmt.Sprintf("Poll “%s” aangepast", title))
 	handlers.SendPopup(w, "Poll aangepast")
-	handlers.RenderTemplate(w, r, templates.AdminPolls(polls))
+	handlers.RenderTemplate(w, r, polltemplates.AdminPolls(polls))
 }
 
 func (h *PollHandler) Delete(w http.ResponseWriter, r *http.Request) {
@@ -170,7 +171,7 @@ func (h *PollHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	handlers.RecordActivity(h.activityStore, r, "poll", "deleted", poll.ID, fmt.Sprintf("Poll “%s” verwijderd", poll.Title))
 	handlers.SendPopup(w, "Poll verwijderd")
-	handlers.RenderTemplate(w, r, templates.AdminPolls(polls))
+	handlers.RenderTemplate(w, r, polltemplates.AdminPolls(polls))
 }
 
 func (h *PollHandler) Activate(w http.ResponseWriter, r *http.Request) {
@@ -195,5 +196,5 @@ func (h *PollHandler) Activate(w http.ResponseWriter, r *http.Request) {
 
 	handlers.RecordActivity(h.activityStore, r, "poll", "activated", poll.ID, fmt.Sprintf("Poll “%s” geactiveerd", poll.Title))
 	handlers.SendPopup(w, "Poll geactiveerd")
-	handlers.RenderTemplate(w, r, templates.AdminPollList(polls))
+	handlers.RenderTemplate(w, r, polltemplates.AdminPollList(polls))
 }

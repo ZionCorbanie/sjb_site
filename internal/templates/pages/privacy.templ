@@ -1,0 +1,69 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ PrivacyPage() {
+	@templates.ContentLayout("Privacy en cookies", "We gaan zorgvuldig om met je gegevens. Op deze pagina leggen we uit welke gegevens we verwerken, waarom we dat doen en welke rechten je hebt.", "/static/img/delft_background.jpg") {
+		@components.PageSection("Wie is verantwoordelijk?", "") {
+			@components.Prose() {
+				<p>
+					Deze website wordt beheerd door D.S.V. Sint Jansbrug, gevestigd aan Oude Delft 50-52, 2611 CD Delft (KvK 40397063). Heb je vragen over privacy of over je gegevens? Neem dan contact op met het bestuur via <a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a> of met de secretaris via <a class="link" href="mailto:secretaris@sintjansbrug.nl">secretaris@sintjansbrug.nl</a>.
+				</p>
+			}
+		}
+
+		@components.PageSection("Welke gegevens verwerken we?", "") {
+			@components.Prose() {
+				<ul>
+					<li><strong>Accountgegevens:</strong> je gebruikersnaam, wachtwoord (versleuteld opgeslagen), eventueel e-mailadres en profielfoto.</li>
+					<li><strong>Lidmaatschapsgegevens:</strong> je naam, lidmaatschapsdata en je indeling in jaarclubs, gilden, commissies, huizen en besturen.</li>
+					<li><strong>Inhoud die je deelt:</strong> berichten, reacties, stemmen in polls en andere bijdragen op de site.</li>
+					<li><strong>Technische gegevens:</strong> noodzakelijke sessiegegevens om je ingelogd te houden en basisgegevens die nodig zijn om de website veilig te laten werken.</li>
+				</ul>
+			}
+		}
+
+		@components.PageSection("Waarom verwerken we deze gegevens?", "") {
+			@components.Prose() {
+				<p>
+					We gebruiken je gegevens om je account en de ledenomgeving van Sint Jansbrug te laten werken, om de vereniging en haar activiteiten te organiseren, om contact met je op te nemen over je lidmaatschap en om de website veilig en betrouwbaar te houden. Daarnaast kunnen gegevens worden gebruikt voor de administratie van de vereniging en de oud-ledenvereniging, voor zover dat nodig is voor hun doelstellingen.
+				</p>
+			}
+		}
+
+		@components.PageSection("Hoe lang bewaren we gegevens?", "") {
+			@components.Prose() {
+				<p>
+					We bewaren je gegevens niet langer dan nodig is voor de doeleinden waarvoor ze zijn verzameld, of zolang als de wet ons daartoe verplicht. Als je geen lid meer bent, kunnen je gegevens worden verwijderd of geanonimiseerd, tenzij we ze moeten bewaren voor de administratie of een wettelijke verplichting.
+				</p>
+			}
+		}
+
+		@components.PageSection("Delen we gegevens?", "") {
+			@components.Prose() {
+				<p>
+					We verkopen je gegevens niet en delen ze niet met derden voor commerciële doeleinden. Gegevens zijn alleen zichtbaar voor leden binnen de beveiligde ledenomgeving voor zover dat binnen de vereniging gebruikelijk is, en voor bestuursleden die ze nodig hebben voor hun taak. Met externe partijen delen we alleen gegevens als dat nodig is om de website te laten werken of als we daartoe wettelijk verplicht zijn.
+				</p>
+			}
+		}
+
+		@components.PageSection("Cookies", "") {
+			@components.Prose() {
+				<p>
+					Deze website gebruikt alleen functionele cookies. We plaatsen een sessiecookie om je te kunnen laten inloggen en ingelogd te houden. We gebruiken geen analytics-, tracking- of advertentiecookies en delen geen gegevens met advertentienetwerken. De gebruikte scripts, zoals htmx, worden lokaal vanaf onze eigen server geladen.
+				</p>
+			}
+		}
+
+		@components.PageSection("Jouw rechten", "") {
+			@components.Prose() {
+				<p>
+					Je hebt het recht om je gegevens in te zien, te laten corrigeren of te laten verwijderen. Ook kun je bezwaar maken tegen de verwerking of vragen om beperking daarvan. Stuur hiervoor een mail naar de secretaris via <a class="link" href="mailto:secretaris@sintjansbrug.nl">secretaris@sintjansbrug.nl</a>. We reageren zo snel mogelijk op je verzoek.
+				</p>
+			}
+		}
+	}
+}

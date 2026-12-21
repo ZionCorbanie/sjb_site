@@ -2,9 +2,10 @@ package admin
 
 import (
 	"net/http"
+
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/store"
-	"sjb_site/internal/templates"
+	admintemplates "sjb_site/internal/templates/admin"
 )
 
 type AdminHandler struct {
@@ -55,5 +56,5 @@ func (h *AdminHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RenderCardPage(w, r, "Sint Jansbrug - Beheer", templates.Admin(posts, comments, activities, stats))
+	handlers.RenderCardPage(w, r, "Sint Jansbrug - Beheer", admintemplates.Admin(posts, comments, activities, stats))
 }

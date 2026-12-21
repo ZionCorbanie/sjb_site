@@ -1,0 +1,28 @@
+package admin
+
+import (
+	"strings"
+	"testing"
+
+	"sjb_site/internal/store"
+	"sjb_site/internal/templates/templatetest"
+)
+
+func TestAdminDashboardIncludesSjaarschResetButton(t *testing.T) {
+	body := templatetest.Render(t, Admin(nil, nil, nil, store.AdminStats{}))
+
+	for _, want := range []string{
+		"Sjaarsch van de dag",
+		"Opnieuw schudden",
+		`hx-post="/admin/sjaarsch/reset"`,
+		`hx-swap="none"`,
+		"opnieuw wilt schudden",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in rendered admin dashboard", want)
+		}
+	}
+	if strings.Contains(body, `hx-post="/admin/sjaarsch/reset" hx-target`) {
+		t.Fatalf("reset should not swap a target")
+	}
+}

@@ -26,7 +26,8 @@ func main() {
 	db := database.MustOpen(cfg.DatabaseName)
 	passwordHash := passwordhash.NewHPasswordHash()
 
-	if os.Getenv("ENVIRONMENT") == "development" {
+	development := os.Getenv("ENVIRONMENT") == "development"
+	if development {
 		if err := database.SeedDev(db, passwordHash); err != nil {
 			logger.Error("Failed to seed development database", slog.Any("err", err))
 		}
@@ -40,6 +41,7 @@ func main() {
 		auth:              auth,
 		passwordHash:      passwordHash,
 		sessionCookieName: cfg.SessionCookieName,
+		development:       development,
 	})
 
 	runServer(logger, cfg.Port, router)

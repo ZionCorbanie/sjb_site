@@ -3,6 +3,7 @@ package admin
 import (
 	"fmt"
 	"net/http"
+	"sjb_site/internal/format"
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/store"
 	"time"
@@ -40,7 +41,7 @@ func (h *SjaarschHandler) Reset(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sjaarsch := daily.User
-	name := userDisplayName(sjaarsch.FirstName, sjaarsch.LastName, sjaarsch.Username)
+	name := format.PersonNameOr(sjaarsch.FirstName, sjaarsch.LastName, sjaarsch.Username)
 	if name == "" {
 		name = fmt.Sprintf("lid #%d", sjaarsch.ID)
 	}

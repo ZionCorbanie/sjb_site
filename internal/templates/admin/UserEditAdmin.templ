@@ -1,0 +1,64 @@
+package admin
+
+import (
+	"fmt"
+
+	"sjb_site/internal/store"
+	"sjb_site/internal/templates/components"
+	"sjb_site/internal/templates/roles"
+)
+
+templ UserEditAdmin(user *store.User, rolesView roles.AdminUserRolesView) {
+	<div class="space-y-8">
+		<div>
+			<form
+				class="space-y-4"
+				hx-patch={ fmt.Sprintf("/admin/leden/%d", user.ID) }
+				hx-trigger="submit"
+				hx-target-error="#user-edit-error"
+				hx-ext="response-targets"
+				enctype="multipart/form-data">
+				<div id="user-edit-error"></div>
+				<label for="profile-image" class="cursor-pointer">
+					<div class="size-32 overflow-hidden">
+						<img
+							id="profile-image-preview"
+							class="size-full rounded-full object-cover object-center"
+							src={ user.Image }
+							alt={ fmt.Sprintf("Foto van %s", user.Username) }
+						/>
+					</div>
+				</label>
+				<input
+					id="profile-image"
+					type="file"
+					name="image"
+					class="hidden"
+					data-image-preview-input="profile-image-preview"
+				/>
+				@components.InputField("Voornaam", "firstname", "firstname", user.FirstName, "text", "Voornaam", templ.Attributes{"required": true})
+				@components.InputField("Achternaam", "lastname", "lastname", user.LastName, "text", "Achternaam", templ.Attributes{"required": true})
+				@components.InputField("Email", "email", "email", user.Email, "email", "naam@mail.com", templ.Attributes{"required": true})
+				@components.InputField("Telefoon", "phone", "phone", user.PhoneNumber, "tel", "+31 xxxxxx", templ.Attributes{"required": true})
+				@components.InputField("Adres", "address", "address", user.Adres, "text", "waar woon je?", templ.Attributes{})
+				@components.InputField("Gebruikersnaam", "username", "username", user.Username, "text", "voornaam.achternaam", templ.Attributes{})
+				<div>
+					@components.SubmitButton("Aanpassen", templ.Attributes{})
+				</div>
+			</form>
+		</div>
+
+		@roles.AdminUserRoles(rolesView)
+	</div>
+}
+
+templ AdminSidebarUser(user *store.User) {
+	<h3 class="text-2xl">Lid bewerken</h3>
+	<div class="flex flex-col space-y-5">
+		<a class="link" href="/admin/leden">Leden</a>
+		<button type="button" class="cursor-pointer text-left text-red-600 hover:text-red-700"
+			hx-delete={ fmt.Sprintf("/admin/leden/%d", user.ID) }
+			hx-swap="none"
+			hx-confirm="Weet je zeker dat je dit lid wilt verwijderen?">Lid verwijderen</button>
+	</div>
+}

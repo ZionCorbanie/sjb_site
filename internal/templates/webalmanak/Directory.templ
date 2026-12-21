@@ -1,0 +1,103 @@
+package webalmanak
+
+import (
+	"fmt"
+
+	"sjb_site/internal/format"
+	"sjb_site/internal/store"
+	"sjb_site/internal/templates/components"
+)
+
+templ MemberDirectory(initialCohort *store.UserCohort) {
+	<h2 class="text-2xl text-secondary-600">Leden</h2>
+	<input
+		id="leden-search"
+		class="my-5 block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300 placeholder:text-gray-400 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600 sm:text-sm/6"
+		type="search"
+		name="search"
+		aria-label="Leden zoeken"
+		placeholder="Zoek op naam, e-mail, telefoon, adres of groep"
+		autocomplete="off"
+		hx-post="/webalmanak/leden"
+		hx-trigger="input changed delay:300ms, search, keyup[key=='Enter']"
+		hx-target="#leden"
+		hx-swap="innerHTML"
+		hx-sync="this:replace"
+	/>
+	<div id="leden" class="mx-auto w-full">
+		@DirectoryCohortList(initialCohort)
+	</div>
+}
+
+templ DirectoryCohortList(cohort *store.UserCohort) {
+	if cohort != nil && len(cohort.Users) > 0 {
+		@DirectoryCohortRow(cohort, 1)
+	} else {
+		<p class="py-8 text-center text-neutral-500">Geen leden gevonden.</p>
+	}
+}
+
+templ DirectoryCohortRow(cohort *store.UserCohort, nextIndex int) {
+	<div data-collapsible data-collapsible-open="true">
+		<button type="button" data-collapsible-toggle aria-expanded="true" class="my-2 flex w-full cursor-pointer select-none items-center text-left text-2xl text-red-600 hover:text-red-800">
+			<div class="h-1 w-10 rounded-full bg-stone-300"></div>
+			<span class="mx-2 size-6 transition-transform duration-250 ease-in-out icon-[material-symbols-light--arrow-forward-ios-rounded] rotate-90" data-collapsible-icon data-icon-open-class="rotate-90"></span>
+			<h2 class="mx-2">{ cohortYearLabel(cohort.Year) }</h2>
+			<span class="text-base text-neutral-500">{ memberCountLabel(len(cohort.Users)) }</span>
+			<div class="ml-4 h-1 grow rounded-full bg-stone-300"></div>
+		</button>
+		<div data-collapsible-panel class="mx-1 grid grid-cols-3 gap-x-2 gap-y-3 duration-150 ease-in sm:mx-3 sm:grid-cols-4 md:grid-cols-5 lg:flex lg:flex-wrap lg:justify-normal lg:space-x-5">
+			for _, user := range cohort.Users {
+				@UserCard(user, "/webalmanak/leden/")
+			}
+		</div>
+	</div>
+	@DirectoryCohortLoader(nextIndex)
+}
+
+templ DirectoryCohortLoader(nextIndex int) {
+	<div class="flex w-full items-center justify-center" hx-get={ fmt.Sprintf("/webalmanak/leden/jaar/%d", nextIndex) } hx-trigger="intersect once" hx-swap="outerHTML">
+		<span class="size-20 icon-[line-md--loading-loop]"></span>
+	</div>
+}
+
+templ DirectorySearchResults(entries *[]store.DirectoryEntry, query string) {
+	{{ count := directoryEntryCount(entries) }}
+	<div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+		<p class="text-sm text-neutral-600">{ searchResultCountLabel(count) } voor <span class="font-medium text-neutral-900">“{ query }”</span></p>
+		<a href="/webalmanak/leden" class="link text-sm">Terug naar alle jaarlagen</a>
+	</div>
+	if count == 0 {
+		<p class="py-8 text-center text-neutral-500">Geen leden gevonden voor “{ query }”. Probeer een andere naam, groep of zoekterm.</p>
+	} else {
+		<div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+			for _, entry := range *entries {
+				@DirectorySearchCard(entry)
+			}
+		</div>
+	}
+}
+
+templ DirectorySearchCard(entry store.DirectoryEntry) {
+	<div class="group relative flex items-center gap-4 rounded-xl border-2 border-transparent bg-white p-4 shadow-md transition duration-150 hover:border-red-600 hover:shadow-lg">
+		<div class="shrink-0">
+			@components.Avatar(entry.User.Image, "Foto van "+format.PersonName(entry.User.FirstName, entry.User.LastName), "size-20 sm:size-24")
+		</div>
+		<div class="min-w-0">
+			<a href={ templ.URL(format.UserLink("/webalmanak/leden/", entry.User.ID)) } class="font-semibold text-neutral-900 after:absolute after:inset-0 after:content-[''] group-hover:text-red-700 group-hover:underline">
+				{ format.PersonName(entry.User.FirstName, entry.User.LastName) }
+			</a>
+			if len(entry.Groups) > 0 {
+				<div class="mt-1 text-xs/5 text-neutral-500">
+					<span>Via </span>
+					for i, group := range entry.Groups {
+						if i > 0 {
+							{ ", " }
+						}
+						<a class="relative z-10 underline decoration-stone-300 hover:text-red-700" href={ templ.URL(format.GroupLink(group.ID)) }>{ group.Name }</a>
+					}
+				</div>
+			}
+		</div>
+	</div>
+}

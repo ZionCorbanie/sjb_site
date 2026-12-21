@@ -3,12 +3,13 @@ package admin
 import (
 	"fmt"
 	"net/http"
-	"sjb_site/internal/handlers"
-	"sjb_site/internal/store"
-	"sjb_site/internal/templates"
 	"strconv"
 	"strings"
 	"time"
+
+	"sjb_site/internal/handlers"
+	"sjb_site/internal/store"
+	posttemplates "sjb_site/internal/templates/posts"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -23,14 +24,14 @@ func (h *PostHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if handlers.IsHTMX(r) {
-		handlers.RenderTemplate(w, r, templates.AdminPostResults(view))
+		handlers.RenderTemplate(w, r, posttemplates.AdminPostResults(view))
 		return
 	}
 
-	handlers.RenderCardPage(w, r, "Sint Jansbrug - Posts beheren", templates.AdminPosts(view))
+	handlers.RenderCardPage(w, r, "Sint Jansbrug - Posts beheren", posttemplates.AdminPosts(view))
 }
 
-func (h *PostHandler) buildPostListView(r *http.Request) (templates.AdminPostListView, error) {
+func (h *PostHandler) buildPostListView(r *http.Request) (posttemplates.AdminPostListView, error) {
 	values := r.URL.Query()
 	search := strings.TrimSpace(values.Get("q"))
 
@@ -72,7 +73,7 @@ func (h *PostHandler) buildPostListView(r *http.Request) (templates.AdminPostLis
 
 	posts, total, err := h.postStore.GetAdminPosts(filter)
 	if err != nil {
-		return templates.AdminPostListView{}, err
+		return posttemplates.AdminPostListView{}, err
 	}
 
 	totalPages := int((total + int64(perPage) - 1) / int64(perPage))
@@ -81,11 +82,11 @@ func (h *PostHandler) buildPostListView(r *http.Request) (templates.AdminPostLis
 		filter.Page = page - 1
 		posts, total, err = h.postStore.GetAdminPosts(filter)
 		if err != nil {
-			return templates.AdminPostListView{}, err
+			return posttemplates.AdminPostListView{}, err
 		}
 	}
 
-	return templates.AdminPostListView{
+	return posttemplates.AdminPostListView{
 		Posts:      *posts,
 		Total:      total,
 		Page:       page,
@@ -141,7 +142,7 @@ func (h *PostHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error getting posts", http.StatusInternalServerError)
 		return
 	}
-	handlers.RenderTemplate(w, r, templates.AdminPostResults(view))
+	handlers.RenderTemplate(w, r, posttemplates.AdminPostResults(view))
 }
 
 func (h *PostHandler) DeleteFromList(w http.ResponseWriter, r *http.Request) {
@@ -167,5 +168,5 @@ func (h *PostHandler) DeleteFromList(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error getting posts", http.StatusInternalServerError)
 		return
 	}
-	handlers.RenderTemplate(w, r, templates.AdminPostResults(view))
+	handlers.RenderTemplate(w, r, posttemplates.AdminPostResults(view))
 }

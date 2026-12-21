@@ -1,0 +1,68 @@
+package pages
+
+import (
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ MemberDownloadsPage() {
+	@templates.ContentLayout("Downloads en documenten", "Handige links, formulieren en documenten voor leden. Regel het online of vraag het op bij het bestuur of de juiste commissaris.", "/static/img/commissie.jpg") {
+		@components.PageSection("Direct regelen", "De meest gebruikte ledentools en pagina's.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.LinkCard("icon-[material-symbols-light--menu-book-outline]", "Webalmanak", "Het digitale ledenbestand met alle leden, groepen en huizen.", "/webalmanak/leden", "Open de Webalmanak")
+				@components.LinkCard("icon-[material-symbols-light--calendar-month-outline]", "Agenda", "Alle aankomende activiteiten en evenementen van de vereniging.", "/agenda", "Bekijk de agenda")
+				@components.LinkCard("icon-[material-symbols-light--receipt-long-outline]", "Afschrijfmap", "Uitleg en stappenplan voor het indienen van bonnetjes en declaraties.", "/leden/afschrijfmap", "Naar de afschrijfmap")
+				@components.LinkCard("icon-[material-symbols-light--confirmation-number-outline]", "BEER en pas", "Informatie over consumeren op rekening en de huispas.", "/leden/beer-en-pas", "Lees over BEER en pas")
+				@components.LinkCard("icon-[material-symbols-light--shopping-bag-outline]", "Webshop", "SJB-merch en bestelinformatie.", "/leden/webshop", "Bekijk de webshop")
+				@components.LinkCard("icon-[material-symbols-light--sports-motorsports-outline]", "Bromtol", "Informatie over de jaarlijkse kroegentocht.", "/leden/bromtol", "Lees over de Bromtol")
+			</div>
+		}
+
+		@components.PageSection("Documenten en formulieren", "Deze documenten zijn op te vragen bij het bestuur of de betreffende commissaris. Vermeld in je mail duidelijk waarvoor je het document nodig hebt.") {
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.InfoCard("icon-[material-symbols-light--description-outline]", "Statuten en huishoudelijk reglement") {
+					<p>De formele afspraken van de vereniging. Vraag de actuele versie op via de secretaris.</p>
+					<p><a class="link" href="mailto:secretaris@sintjansbrug.nl">secretaris@sintjansbrug.nl</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--receipt-long-outline]", "Declaratie en afschrijven") {
+					<p>Gebruik de afschrijfmap voor bonnetjes en declaraties. Vragen over betalingen of budgetten kun je stellen aan de thesaurier.</p>
+					<p><a class="link" href="/leden/afschrijfmap">Bekijk de afschrijfmap</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--newspaper-outline]", "Verenigingsblad en jaarboek") {
+					<p>De redactie en jaarboekcommissie leggen het verenigingsjaar vast. Vraag via het bestuur naar beschikbare edities of kopij-informatie.</p>
+					<p><a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--home-work-outline]", "Huis- en ambassadeursformulieren") {
+					<p>Wil je een verenigingshuis of ambassadeurshuis worden of een huispas aanvragen? Neem contact op met het bestuur.</p>
+					<p><a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--photo-camera-outline]", "Foto's en media") {
+					<p>Foto's van activiteiten en evenementen worden gedeeld via de vereniging en sociale media. Vragen over beeldmateriaal kun je stellen aan het bestuur.</p>
+					<p><a class="link" href="https://www.instagram.com/sintjansbrug/" target="_blank" rel="noopener">Instagram van Sint Jansbrug</a></p>
+				}
+				@components.InfoCard("icon-[material-symbols-light--school-outline]", "Studie- en carrièredocumenten") {
+					<p>Voor studieboeken, mentorgroepen en carrièreactiviteiten kun je terecht bij de studiebegeleidings- en carrièrecommissie.</p>
+					<p><a class="link" href="/studie-carriere">Bekijk Studie en carrière</a></p>
+				}
+			</div>
+		}
+
+		@components.PageSection("Externe links", "") {
+			@components.Prose() {
+				<ul>
+					<li><a class="link" href="https://www.sintjansbrug.nl/" target="_blank" rel="noopener">Officiële website van Sint Jansbrug</a></li>
+					<li><a class="link" href="https://sintjansbrug.nl/wp-content/uploads/2021/05/SEPA-machtiging-OLV-digitaal.pdf" target="_blank" rel="noopener">SEPA-machtiging Oudledenvereniging (pdf)</a> — voor oud-leden die lid willen worden van de OLV</li>
+					<li><a class="link" href="https://www.sintjansbrug.nl/oud-leden/aanmelden/" target="_blank" rel="noopener">Aanmeldformulier voor oud-leden</a></li>
+					<li><a class="link" href="https://www.tudelft.nl/studenten/community/verenigingen/dsv-sint-jansbrug" target="_blank" rel="noopener">Sint Jansbrug op de website van de TU Delft</a></li>
+				</ul>
+			}
+		}
+
+		@components.Callout("Document niet gevonden?", "icon-[material-symbols-light--help-outline]") {
+			<p>
+				Mail het bestuur via <a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a> met je vraag. Zij zorgen dat je bij de juiste persoon of commissie terechtkomt.
+			</p>
+		}
+
+	}
+}

@@ -3,12 +3,13 @@ package admin
 import (
 	"fmt"
 	"net/http"
+	"time"
+
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/store"
 	"sjb_site/internal/store/dbstore"
-	"sjb_site/internal/templates"
 	"sjb_site/internal/templates/components"
-	"time"
+	menutemplates "sjb_site/internal/templates/menu"
 )
 
 type MenuHandler struct {
@@ -29,7 +30,7 @@ func NewMenuHandler(params MenuHandlerParams) *MenuHandler {
 }
 
 func (h *MenuHandler) New(w http.ResponseWriter, r *http.Request) {
-	handlers.RenderCardPage(w, r, "Menu toevoegen", templates.CreateMenu())
+	handlers.RenderCardPage(w, r, "Menu toevoegen", menutemplates.CreateMenu())
 }
 
 func (h *MenuHandler) Create(w http.ResponseWriter, r *http.Request) {

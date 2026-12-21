@@ -1,0 +1,212 @@
+(function () {
+  "use strict";
+
+  function closest(target, selector) {
+    return target && target.closest ? target.closest(selector) : null;
+  }
+
+  function setVisible(element, visible) {
+    if (!element) {
+      return;
+    }
+    if (visible) {
+      element.style.removeProperty("display");
+    } else {
+      element.style.display = "none";
+    }
+  }
+
+  function isVisible(element) {
+    return Boolean(element) && element.style.display !== "none";
+  }
+
+  function setExpanded(element, expanded) {
+    if (element) {
+      element.setAttribute("aria-expanded", expanded ? "true" : "false");
+    }
+  }
+
+  function closeDropdown(dropdown) {
+    if (!dropdown) {
+      return;
+    }
+    setVisible(dropdown.querySelector("[data-dropdown-panel]"), false);
+    setExpanded(dropdown.querySelector("[data-dropdown-toggle]"), false);
+  }
+
+  function toggleCollapsible(container) {
+    if (!container) {
+      return;
+    }
+    var panel = container.querySelector("[data-collapsible-panel]");
+    var open = !isVisible(panel);
+    setVisible(panel, open);
+    setExpanded(container.querySelector("[data-collapsible-toggle]"), open);
+
+    var icon = container.querySelector("[data-collapsible-icon]");
+    if (icon) {
+      var openClass = icon.getAttribute("data-icon-open-class") || "rotate-90";
+      var closedClass = icon.getAttribute("data-icon-closed-class");
+      if (openClass) {
+        icon.classList.toggle(openClass, open);
+      }
+      if (closedClass) {
+        icon.classList.toggle(closedClass, !open);
+      }
+    }
+  }
+
+  function setMobileNav(root, open) {
+    if (!root) {
+      return;
+    }
+    setVisible(root.querySelector("[data-nav-drawer]"), open);
+    setVisible(root.querySelector("[data-nav-overlay]"), open);
+    setExpanded(root.querySelector("[data-nav-open]"), open);
+  }
+
+  function syncPollOptions(container) {
+    var list = container.querySelector("[data-poll-option-list]");
+    if (!list) {
+      return;
+    }
+    var rows = list.querySelectorAll("[data-poll-option-row]");
+    rows.forEach(function (row, index) {
+      var input = row.querySelector('input[name="option"]');
+      if (input) {
+        input.id = "poll-option-input-" + index;
+        input.setAttribute("aria-label", "Antwoord " + (index + 1));
+        input.placeholder = "Antwoord " + (index + 1);
+      }
+      setVisible(row.querySelector("[data-poll-option-remove]"), rows.length > 1);
+    });
+  }
+
+  document.addEventListener("click", function (event) {
+    var navOpen = closest(event.target, "[data-nav-open]");
+    if (navOpen) {
+      setMobileNav(closest(navOpen, "[data-nav]"), true);
+      return;
+    }
+
+    var navClose = closest(event.target, "[data-nav-close]");
+    if (navClose) {
+      setMobileNav(closest(navClose, "[data-nav]"), false);
+      return;
+    }
+
+    var dropdownToggle = closest(event.target, "[data-dropdown-toggle]");
+    if (dropdownToggle) {
+      var dropdown = closest(dropdownToggle, "[data-dropdown]");
+      if (dropdown) {
+        var panel = dropdown.querySelector("[data-dropdown-panel]");
+        var open = !isVisible(panel);
+        setVisible(panel, open);
+        setExpanded(dropdownToggle, open);
+      }
+    }
+    document.querySelectorAll("[data-dropdown]").forEach(function (item) {
+      if (!item.contains(event.target)) {
+        closeDropdown(item);
+      }
+    });
+
+    var collapsibleToggle = closest(event.target, "[data-collapsible-toggle]");
+    if (collapsibleToggle) {
+      toggleCollapsible(closest(collapsibleToggle, "[data-collapsible]"));
+      return;
+    }
+
+    var addOption = closest(event.target, "[data-poll-option-add]");
+    if (addOption) {
+      var pollContainer = closest(addOption, "[data-poll-options]");
+      var list = pollContainer && pollContainer.querySelector("[data-poll-option-list]");
+      var template = pollContainer && pollContainer.querySelector("[data-poll-option-template]");
+      if (list && template) {
+        var row = template.content.firstElementChild.cloneNode(true);
+        list.appendChild(row);
+        syncPollOptions(pollContainer);
+        var input = row.querySelector('input[name="option"]');
+        if (input) {
+          input.focus();
+        }
+      }
+      return;
+    }
+
+    var removeOption = closest(event.target, "[data-poll-option-remove]");
+    if (removeOption) {
+      var optionsContainer = closest(removeOption, "[data-poll-options]");
+      var optionList = optionsContainer && optionsContainer.querySelector("[data-poll-option-list]");
+      var rows = optionList ? optionList.querySelectorAll("[data-poll-option-row]") : [];
+      if (rows.length > 1) {
+        var optionRow = closest(removeOption, "[data-poll-option-row]");
+        if (optionRow) {
+          optionRow.remove();
+        }
+        syncPollOptions(optionsContainer);
+      }
+    }
+  });
+
+  document.addEventListener("change", function (event) {
+    var previewInput = closest(event.target, "[data-image-preview-input]");
+    if (previewInput && previewInput.files && previewInput.files.length) {
+      var preview = document.getElementById(previewInput.getAttribute("data-image-preview-input"));
+      if (preview) {
+        preview.src = URL.createObjectURL(previewInput.files[0]);
+      }
+    }
+
+    var groupTypeSelect = closest(event.target, "[data-group-type-select]");
+    if (groupTypeSelect) {
+      var form = closest(groupTypeSelect, "form") || document;
+      setVisible(form.querySelector("[data-group-parent-field]"), groupTypeSelect.value !== "overkoepelend");
+    }
+  });
+
+  document.addEventListener("mouseover", function (event) {
+    var toggle = closest(event.target, "[data-dropdown-toggle]");
+    if (!toggle) {
+      return;
+    }
+    var dropdown = closest(toggle, "[data-dropdown]");
+    if (!dropdown) {
+      return;
+    }
+    setVisible(dropdown.querySelector("[data-dropdown-panel]"), true);
+    setExpanded(toggle, true);
+  });
+
+  document.addEventListener("mouseout", function (event) {
+    var dropdown = closest(event.target, "[data-dropdown]");
+    if (!dropdown) {
+      return;
+    }
+    if (event.relatedTarget && dropdown.contains(event.relatedTarget)) {
+      return;
+    }
+    closeDropdown(dropdown);
+  });
+
+  document.addEventListener("focusout", function (event) {
+    var dropdown = closest(event.target, "[data-dropdown]");
+    if (!dropdown) {
+      return;
+    }
+    if (event.relatedTarget && dropdown.contains(event.relatedTarget)) {
+      return;
+    }
+    closeDropdown(dropdown);
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape") {
+      return;
+    }
+    document.querySelectorAll("[data-dropdown]").forEach(closeDropdown);
+    document.querySelectorAll("[data-nav]").forEach(function (root) {
+      setMobileNav(root, false);
+    });
+  });
+})();
