@@ -16,7 +16,7 @@ type Config struct {
 	POSPassword string        `envconfig:"POS_PASSWORD"`
 	POSAppToken string        `envconfig:"POS_APP_TOKEN"`
 	POSAppName  string        `envconfig:"POS_APP_NAME" default:"SintJansbrug"`
-	POSTimeout  time.Duration `envconfig:"POS_TIMEOUT" default:"30s"`
+	POSTimeout  time.Duration `envconfig:"POS_TIMEOUT" default:"2m"`
 
 	BeerSyncEnabled    bool          `envconfig:"BEER_SYNC_ENABLED" default:"true"`
 	BeerSyncTime       string        `envconfig:"BEER_SYNC_TIME" default:"10:15"`

@@ -13,7 +13,7 @@ var ErrBeerSyncLocked = errors.New("beer sync is al bezig")
 type BeerAccount struct {
 	ID           uint              `gorm:"primaryKey" json:"id"`
 	PosClientID  int64             `gorm:"not null;uniqueIndex" json:"pos_client_id"`
-	DebtorNumber *uint             `gorm:"uniqueIndex" json:"debtor_number"`
+	DebtorNumber *uint             `gorm:"index" json:"debtor_number"`
 	Name         string            `gorm:"type:varchar(255);not null" json:"name"`
 	IsShared     bool              `gorm:"not null;default:false" json:"is_shared"`
 	IsBeer       bool              `gorm:"not null;default:false" json:"is_beer"`

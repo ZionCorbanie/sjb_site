@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -62,7 +63,7 @@ func TestNewSOAPClientValidatesConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected valid config, got %v", err)
 	}
-	if client.cfg.AppName != "SintJansbrug" || client.cfg.Timeout != 30*time.Second {
+	if client.cfg.AppName != "SintJansbrug" || client.cfg.Timeout != 2*time.Minute {
 		t.Fatalf("expected defaults, got app=%q timeout=%v", client.cfg.AppName, client.cfg.Timeout)
 	}
 
@@ -428,6 +429,234 @@ func TestSOAPClientHandlesFaultsAndErrorCodes(t *testing.T) {
 			t.Fatalf("expected transport error, got %v", err)
 		}
 	})
+}
+
+const getClientsResponseForWSDL = `<?xml version="1.0" encoding="UTF-8"?>
+<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/">
+  <SOAP-ENV:Body>
+    <NS1:GetClientsResponse xmlns:NS1="urn:TPAPIPosIntfU-ITPAPIPOS">
+      <return>
+        <ReturnCode>0</ReturnCode>
+        <ReturnMessage>ok</ReturnMessage>
+        <Clients>
+          <item>
+            <Id>100</Id><Number>501</Number><Name>Jan</Name>
+            <AccountBalance>12.5</AccountBalance><IsSharedAccount>false</IsSharedAccount>
+          </item>
+        </Clients>
+      </return>
+    </NS1:GetClientsResponse>
+  </SOAP-ENV:Body>
+</SOAP-ENV:Envelope>`
+
+func wsdlWithAddress(address string) string {
+	return `<?xml version="1.0"?>
+<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:tns="http://tpapipos.com/" name="ITPAPIPOSservice" targetNamespace="http://tpapipos.com/">
+  <wsdl:service name="ITPAPIPOSservice">
+    <wsdl:port name="ITPAPIPOSPort" binding="tns:ITPAPIPOSbinding">
+      <soap:address location="` + address + `"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>`
+}
+
+func TestSOAPClientResolvesWSDLURL(t *testing.T) {
+	var mu sync.Mutex
+	getCount := 0
+	var postPaths []string
+	var server *httptest.Server
+	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/wsdl/ITPAPIPOS":
+			if r.Method != http.MethodGet {
+				t.Errorf("expected GET for WSDL, got %s", r.Method)
+			}
+			mu.Lock()
+			getCount++
+			mu.Unlock()
+			_, _ = w.Write([]byte(wsdlWithAddress(server.URL + "/soap/ITPAPIPOS")))
+		case "/soap/ITPAPIPOS":
+			if r.Method != http.MethodPost {
+				t.Errorf("expected POST for SOAP, got %s", r.Method)
+			}
+			if ct := r.Header.Get("Content-Type"); !strings.Contains(ct, "text/xml") {
+				t.Errorf("unexpected content type %q", ct)
+			}
+			if action := r.Header.Get("SOAPAction"); action != `"urn:TPAPIPosIntfU-ITPAPIPOS#GetClients"` {
+				t.Errorf("unexpected SOAPAction %q", action)
+			}
+			body, _ := io.ReadAll(r.Body)
+			if !strings.Contains(string(body), "GetClients") {
+				t.Errorf("expected GetClients request, got %s", body)
+			}
+			mu.Lock()
+			postPaths = append(postPaths, r.URL.Path)
+			mu.Unlock()
+			_, _ = w.Write([]byte(getClientsResponseForWSDL))
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	client := newTestSOAPClient(t, server.URL+"/wsdl/ITPAPIPOS")
+	for i := 0; i < 2; i++ {
+		clients, err := client.GetClients(context.Background())
+		if err != nil {
+			t.Fatalf("GetClients run %d: %v", i, err)
+		}
+		if len(clients) != 1 || clients[0].ID != 100 || clients[0].Number != 501 || clients[0].Name != "Jan" || clients[0].AccountBalance != 12.5 {
+			t.Fatalf("unexpected clients run %d: %+v", i, clients)
+		}
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if getCount != 1 {
+		t.Fatalf("expected WSDL to be fetched once and cached, got %d GETs", getCount)
+	}
+	if len(postPaths) != 2 {
+		t.Fatalf("expected 2 POSTs to resolved SOAP endpoint, got %v", postPaths)
+	}
+	for _, path := range postPaths {
+		if path != "/soap/ITPAPIPOS" {
+			t.Fatalf("expected POST to /soap/ITPAPIPOS, got %q", path)
+		}
+	}
+}
+
+func TestSOAPClientResolvesWSDLURLFromResponse(t *testing.T) {
+	var mu sync.Mutex
+	var paths []string
+	var server *httptest.Server
+	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		paths = append(paths, r.URL.Path)
+		mu.Unlock()
+		switch r.URL.Path {
+		case "/ITPAPIPOS":
+			if r.Method != http.MethodPost {
+				t.Errorf("expected POST, got %s", r.Method)
+			}
+			_, _ = w.Write([]byte(wsdlWithAddress(server.URL + "/soap/ITPAPIPOS")))
+		case "/soap/ITPAPIPOS":
+			if r.Method != http.MethodPost {
+				t.Errorf("expected POST, got %s", r.Method)
+			}
+			_, _ = w.Write([]byte(getClientsResponseForWSDL))
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	client := newTestSOAPClient(t, server.URL+"/ITPAPIPOS")
+	for i := 0; i < 2; i++ {
+		clients, err := client.GetClients(context.Background())
+		if err != nil {
+			t.Fatalf("GetClients run %d: %v", i, err)
+		}
+		if len(clients) != 1 || clients[0].Number != 501 {
+			t.Fatalf("unexpected clients run %d: %+v", i, clients)
+		}
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	want := []string{"/ITPAPIPOS", "/soap/ITPAPIPOS", "/soap/ITPAPIPOS"}
+	if len(paths) != len(want) {
+		t.Fatalf("request paths = %v, want %v", paths, want)
+	}
+	for i := range want {
+		if paths[i] != want[i] {
+			t.Fatalf("request path %d = %q, want %q (all: %v)", i, paths[i], want[i], paths)
+		}
+	}
+}
+
+func TestSOAPClientWSDLErrors(t *testing.T) {
+	t.Run("wsdl without address", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"><wsdl:service name="s"><wsdl:port name="p"/></wsdl:service></wsdl:definitions>`))
+		}))
+		t.Cleanup(server.Close)
+		client := newTestSOAPClient(t, server.URL+"/wsdl/ITPAPIPOS")
+		_, err := client.GetClients(context.Background())
+		if err == nil || !strings.Contains(err.Error(), "geen geldig SOAP-adres") {
+			t.Fatalf("expected missing address error, got %v", err)
+		}
+	})
+
+	t.Run("wsdl HTTP error", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+		}))
+		t.Cleanup(server.Close)
+		client := newTestSOAPClient(t, server.URL+"/wsdl/ITPAPIPOS")
+		_, err := client.GetClients(context.Background())
+		if err == nil || !strings.Contains(err.Error(), "POS-WSDL: HTTP 500") {
+			t.Fatalf("expected WSDL HTTP error, got %v", err)
+		}
+	})
+
+	t.Run("wsdl malformed XML", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte("<not-wsdl"))
+		}))
+		t.Cleanup(server.Close)
+		client := newTestSOAPClient(t, server.URL+"/wsdl/ITPAPIPOS")
+		_, err := client.GetClients(context.Background())
+		if err == nil || !strings.Contains(err.Error(), "geen geldige XML") {
+			t.Fatalf("expected malformed WSDL error, got %v", err)
+		}
+	})
+
+	t.Run("response wsdl without address", func(t *testing.T) {
+		server := newSOAPTestServer(t, nil, http.StatusOK, `<definitions xmlns="http://schemas.xmlsoap.org/wsdl/"><service name="s"><port name="p"/></service></definitions>`)
+		client := newTestSOAPClient(t, server.URL+"/ITPAPIPOS")
+		_, err := client.GetClients(context.Background())
+		if err == nil || !strings.Contains(err.Error(), "geen geldig SOAP-adres") {
+			t.Fatalf("expected missing address error, got %v", err)
+		}
+	})
+
+	t.Run("resolved endpoint returns wsdl again", func(t *testing.T) {
+		var server *httptest.Server
+		server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(wsdlWithAddress(server.URL + "/ITPAPIPOS")))
+		}))
+		t.Cleanup(server.Close)
+		client := newTestSOAPClient(t, server.URL+"/ITPAPIPOS")
+		_, err := client.GetClients(context.Background())
+		if err == nil || !strings.Contains(err.Error(), "WSDL ontvangen in plaats van SOAP-antwoord") {
+			t.Fatalf("expected repeated WSDL error, got %v", err)
+		}
+	})
+}
+
+func TestWSDLURLDetection(t *testing.T) {
+	cases := []struct {
+		raw  string
+		want bool
+	}{
+		{raw: "http://pos.example:3063/wsdl/ITPAPIPOS", want: true},
+		{raw: "http://pos.example:3063/WSDL/ITPAPIPOS", want: true},
+		{raw: "http://pos.example:3063/ITPAPIPOS?wsdl", want: true},
+		{raw: "http://pos.example:3063/service.wsdl", want: true},
+		{raw: "http://pos.example:3063/soap/ITPAPIPOS", want: false},
+		{raw: "http://pos.example:3063/ITPAPIPOS", want: false},
+	}
+	for _, tc := range cases {
+		parsed, err := url.Parse(tc.raw)
+		if err != nil {
+			t.Fatalf("url.Parse(%q): %v", tc.raw, err)
+		}
+		if got := isWSDLURL(parsed); got != tc.want {
+			t.Fatalf("isWSDLURL(%q) = %v, want %v", tc.raw, got, tc.want)
+		}
+	}
 }
 
 func TestSOAPClientTurnoverInvalidValues(t *testing.T) {

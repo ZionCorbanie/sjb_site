@@ -658,6 +658,84 @@ func TestSyncDayCreatesPlaceholderAccountsFallbackNamesAndDedupes(t *testing.T) 
 	}
 }
 
+func TestSyncSetupDeduplicatesPOClientsAndAggregatesSharedDebtorAccounts(t *testing.T) {
+	now := mustAmsterdam(t, 2026, 12, 21, 10, 30)
+	day := mustDate(t, "2026-12-20")
+	orderedAt := time.Date(2026, 12, 20, 21, 0, 0, 0, Amsterdam())
+	pos := &fakePOS{
+		clients: []POSClient{
+			{ID: 100, Number: 501, Name: "Jan Jansen", AccountBalance: 12.34, IsActive: true},
+			// The POS API can return the same client record multiple times.
+			{ID: 100, Number: 501, Name: "Jan Jansen", AccountBalance: 12.34, IsActive: true},
+			{ID: 101, Number: 601, Name: "Huis A", AccountBalance: -10.00, IsSharedAccount: true, IsActive: true},
+			// A shared account can also have multiple POS client IDs for one debtor number.
+			{ID: 102, Number: 601, Name: "Huis A", AccountBalance: -10.00, IsSharedAccount: true, IsActive: true},
+		},
+		articles: []POSArticle{{ID: 10, Name: "Pils"}, {ID: 10, Name: "Pils"}},
+		linesByDay: map[string][]POSTurnoverLine{
+			"2026-12-20": {
+				{TransactionID: 1, OrderID: 10, ItemID: 100, ClientID: 100, ArticleID: 10, Quantity: 1, SinglePrice: 2.50, Price: 2.50, OrderedAt: orderedAt},
+				{TransactionID: 2, OrderID: 20, ItemID: 200, ClientID: 101, ArticleID: 10, Quantity: 1, SinglePrice: 3.00, Price: 3.00, OrderedAt: orderedAt},
+				{TransactionID: 3, OrderID: 30, ItemID: 300, ClientID: 102, ArticleID: 10, Quantity: 1, SinglePrice: 4.00, Price: 4.00, OrderedAt: orderedAt},
+			},
+		},
+	}
+	beerStore := beerfake.NewStore()
+	engine := newTestEngine(beerStore, pos, "10:15", 7)
+
+	if err := engine.SyncNow(context.Background(), now); err != nil {
+		t.Fatalf("SyncNow: %v", err)
+	}
+
+	accounts, err := beerStore.GetAllBeerAccounts()
+	if err != nil {
+		t.Fatalf("GetAllBeerAccounts: %v", err)
+	}
+	if len(accounts) != 3 {
+		t.Fatalf("expected 3 deduplicated accounts, got %d: %+v", len(accounts), accounts)
+	}
+	articles, err := beerStore.GetBeerArticles()
+	if err != nil {
+		t.Fatalf("GetBeerArticles: %v", err)
+	}
+	if len(articles) != 1 || articles[0].PosArticleID != 10 || articles[0].Name != "Pils" {
+		t.Fatalf("expected 1 deduplicated article, got %+v", articles)
+	}
+	jan := findAccountByPosID(t, beerStore, 100)
+	huisA := findAccountByPosID(t, beerStore, 101)
+	huisB := findAccountByPosID(t, beerStore, 102)
+	if huisA.DebtorNumber == nil || *huisA.DebtorNumber != 601 || huisB.DebtorNumber == nil || *huisB.DebtorNumber != 601 {
+		t.Fatalf("expected both shared accounts to keep debtor number 601, got %+v and %+v", huisA, huisB)
+	}
+	canonical, err := beerStore.GetBeerAccountByDebtorNumber(601)
+	if err != nil || canonical == nil || canonical.PosClientID != 101 {
+		t.Fatalf("expected canonical account 101, got %+v, %v", canonical, err)
+	}
+
+	txs, count, total, err := beerStore.GetBeerTransactions(canonical.ID, day, day, 0, 0)
+	if err != nil {
+		t.Fatalf("GetBeerTransactions shared: %v", err)
+	}
+	if count != 2 || len(txs) != 2 || total != 700 {
+		t.Fatalf("expected both shared-account transactions totalling 700, got count=%d total=%d txs=%+v", count, total, txs)
+	}
+	items := map[int64]bool{}
+	for _, tx := range txs {
+		items[tx.PosItemID] = true
+	}
+	if !items[200] || !items[300] {
+		t.Fatalf("expected transactions from both shared client IDs, got %+v", txs)
+	}
+
+	janTxs, janCount, janTotal, err := beerStore.GetBeerTransactions(jan.ID, day, day, 0, 0)
+	if err != nil {
+		t.Fatalf("GetBeerTransactions Jan: %v", err)
+	}
+	if janCount != 1 || len(janTxs) != 1 || janTotal != 250 || janTxs[0].PosItemID != 100 {
+		t.Fatalf("expected only Jan's transaction, got count=%d total=%d txs=%+v", janCount, janTotal, janTxs)
+	}
+}
+
 func TestSyncSetupErrorsAreRecordedAndStopFurtherSteps(t *testing.T) {
 	now := mustAmsterdam(t, 2026, 12, 21, 11, 0)
 	pos := &fakePOS{clientsErr: errors.New("geen verbinding")}

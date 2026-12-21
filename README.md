@@ -38,6 +38,27 @@ De overige testleden hebben allemaal het wachtwoord `lid123`. Hun gebruikersname
 `static/`: static fileserver gaat hieruit
 `dev/`: scriptjes en tools
 
+## Pas en BEER
+
+De kassakoppeling gebruikt uitsluitend omgevingsvariabelen. Zet nooit kassagegevens in de repository of in een gecommit bestand.
+
+* `POS_URL` - SOAP-endpoint van de kassa, bijvoorbeeld `http://host:3063/soap/ITPAPIPOS`. Een WSDL-URL (`.../wsdl/ITPAPIPOS` of `...?wsdl`) wordt ook herkend; het echte SOAP-adres wordt dan uit de WSDL gehaald.
+* `POS_USERNAME`, `POS_PASSWORD`, `POS_APP_TOKEN` - inloggegevens voor de TPAPI.
+* `POS_APP_NAME` - naam van de applicatie richting de kassa (standaard `SintJansbrug`).
+* `POS_TIMEOUT` - HTTP-timeout per kassa-verzoek (standaard `2m`).
+* `BEER_SYNC_ENABLED` - automatische synchronisatie aan of uit (standaard `true`).
+* `BEER_SYNC_TIME` - tijdstip van de dagelijkse sync in `Europe/Amsterdam` (standaard `10:15`).
+* `BEER_CORRECTION_DAYS` - aantal afgesloten kassadagen dat automatisch opnieuw wordt opgehaald (standaard `7`).
+* `BEER_WORKER_INTERVAL` - interval waarop de achtergrondworker de wachtrij controleert (standaard `1m`).
+
+Handmatig synchroniseren of backfillen kan met de CLI:
+
+```bash
+go run ./cmd/beersync -sync
+go run ./cmd/beersync -from 2026-01-01 -to 2026-06-30 -process -limit 25
+go run ./cmd/beersync -day 2026-12-20 -process
+```
+
 ## Veiligheid
 
 Met gorm en templ zijn we volledig beschermd tegen sql injection en xss attacks.

@@ -1,6 +1,7 @@
 bin
 tmp
 *.db
+*.env
 tailwindcss
 dev/database/
 dev/docker-compose.yml

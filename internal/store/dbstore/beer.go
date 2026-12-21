@@ -92,7 +92,7 @@ func (s *BeerStore) GetBeerAccountByID(id uint) (*store.BeerAccount, error) {
 
 func (s *BeerStore) GetBeerAccountByDebtorNumber(debtorNumber uint) (*store.BeerAccount, error) {
 	var account store.BeerAccount
-	err := s.db.Where("debtor_number = ?", debtorNumber).First(&account).Error
+	err := s.db.Where("debtor_number = ?", debtorNumber).Order("pos_client_id ASC").First(&account).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -199,7 +199,15 @@ func (s *BeerStore) ReplaceBeerTransactionsForDay(businessDate time.Time, transa
 
 func (s *BeerStore) GetBeerTransactions(accountID uint, from time.Time, to time.Time, limit int, offset int) ([]store.BeerTransaction, int64, int64, error) {
 	base := s.db.Model(&store.BeerTransaction{}).
-		Where("account_id = ? AND business_date BETWEEN ? AND ?", accountID, beerDayString(from), beerDayString(to))
+		Where("business_date BETWEEN ? AND ?", beerDayString(from), beerDayString(to)).
+		Where(`account_id IN (
+			SELECT id FROM beer_accounts
+			WHERE id = ? OR (
+				debtor_number IS NOT NULL AND debtor_number = (
+					SELECT debtor_number FROM beer_accounts WHERE id = ?
+				)
+			)
+		)`, accountID, accountID)
 
 	var summary struct {
 		Count int64

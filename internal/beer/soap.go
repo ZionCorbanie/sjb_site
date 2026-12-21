@@ -11,13 +11,15 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
 const (
-	soapNamespace     = "urn:TPAPIPosIntfU-ITPAPIPOS"
-	soapTypeNamespace = "urn:TPAPIPosIntfU"
-	maxSOAPResponse   = 128 << 20
+	soapNamespace      = "urn:TPAPIPosIntfU-ITPAPIPOS"
+	soapTypeNamespace  = "urn:TPAPIPosIntfU"
+	maxSOAPResponse    = 128 << 20
+	defaultSOAPTimeout = 2 * time.Minute
 )
 
 type SOAPConfig struct {
@@ -33,6 +35,10 @@ type SOAPConfig struct {
 type SOAPClient struct {
 	cfg    SOAPConfig
 	client *http.Client
+
+	mu         sync.Mutex
+	endpoint   string
+	wsdlSource bool
 }
 
 func NewSOAPClient(cfg SOAPConfig) (*SOAPClient, error) {
@@ -51,13 +57,13 @@ func NewSOAPClient(cfg SOAPConfig) (*SOAPClient, error) {
 		cfg.AppName = "SintJansbrug"
 	}
 	if cfg.Timeout <= 0 {
-		cfg.Timeout = 30 * time.Second
+		cfg.Timeout = defaultSOAPTimeout
 	}
 	client := cfg.HTTPClient
 	if client == nil {
 		client = &http.Client{Timeout: cfg.Timeout}
 	}
-	return &SOAPClient{cfg: cfg, client: client}, nil
+	return &SOAPClient{cfg: cfg, client: client, wsdlSource: isWSDLURL(parsed)}, nil
 }
 
 type soapField struct {
@@ -74,7 +80,89 @@ type soapExtra struct {
 func (c *SOAPClient) call(ctx context.Context, method string, requestType string, fields []soapField, extras []soapExtra) ([]byte, error) {
 	body := buildSOAPRequest(method, requestType, c.cfg, fields, extras)
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.cfg.URL, body)
+	endpoint, err := c.endpointFor(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("POS-verzoek %s: %w", method, err)
+	}
+	data, err := c.postSOAP(ctx, endpoint, body, method)
+	if err != nil {
+		return nil, err
+	}
+	if looksLikeWSDL(data) {
+		resolved, err := parseWSDLEndpoint(data)
+		if err != nil {
+			return nil, fmt.Errorf("POS-verzoek %s: %w", method, err)
+		}
+		if resolved == endpoint {
+			return nil, fmt.Errorf("POS-verzoek %s: WSDL ontvangen in plaats van SOAP-antwoord", method)
+		}
+		c.setEndpoint(resolved)
+		data, err = c.postSOAP(ctx, resolved, body, method)
+		if err != nil {
+			return nil, err
+		}
+		if looksLikeWSDL(data) {
+			return nil, fmt.Errorf("POS-verzoek %s: WSDL ontvangen in plaats van SOAP-antwoord", method)
+		}
+	}
+	return data, nil
+}
+
+func (c *SOAPClient) endpointFor(ctx context.Context) (string, error) {
+	c.mu.Lock()
+	cached := c.endpoint
+	c.mu.Unlock()
+	if cached != "" {
+		return cached, nil
+	}
+	if !c.wsdlSource {
+		return c.cfg.URL, nil
+	}
+	endpoint, err := c.fetchWSDLEndpoint(ctx, c.cfg.URL)
+	if err != nil {
+		return "", err
+	}
+	c.mu.Lock()
+	if c.endpoint == "" {
+		c.endpoint = endpoint
+	}
+	endpoint = c.endpoint
+	c.mu.Unlock()
+	return endpoint, nil
+}
+
+func (c *SOAPClient) setEndpoint(endpoint string) {
+	c.mu.Lock()
+	c.endpoint = endpoint
+	c.mu.Unlock()
+}
+
+func (c *SOAPClient) fetchWSDLEndpoint(ctx context.Context, rawURL string) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return "", fmt.Errorf("POS-WSDL-verzoek mislukt: %w", err)
+	}
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("POS-WSDL-verzoek mislukt: %w", err)
+	}
+	defer resp.Body.Close()
+
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxSOAPResponse+1))
+	if err != nil {
+		return "", fmt.Errorf("POS-WSDL lezen mislukt: %w", err)
+	}
+	if len(data) > maxSOAPResponse {
+		return "", errors.New("POS-WSDL is te groot")
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("POS-WSDL: HTTP %d", resp.StatusCode)
+	}
+	return parseWSDLEndpoint(data)
+}
+
+func (c *SOAPClient) postSOAP(ctx context.Context, endpoint string, body *bytes.Buffer, method string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body.Bytes()))
 	if err != nil {
 		return nil, err
 	}
@@ -101,6 +189,71 @@ func (c *SOAPClient) call(ctx context.Context, method string, requestType string
 		return nil, fmt.Errorf("POS %s: HTTP %d", method, resp.StatusCode)
 	}
 	return data, nil
+}
+
+func isWSDLURL(parsed *url.URL) bool {
+	if parsed == nil {
+		return false
+	}
+	for key := range parsed.Query() {
+		if strings.EqualFold(key, "wsdl") {
+			return true
+		}
+	}
+	path := strings.ToLower(strings.TrimSuffix(parsed.Path, "/"))
+	if strings.HasSuffix(path, ".wsdl") {
+		return true
+	}
+	for _, segment := range strings.Split(path, "/") {
+		if segment == "wsdl" {
+			return true
+		}
+	}
+	return false
+}
+
+type wsdlDefinitionsXML struct {
+	Services []struct {
+		Ports []struct {
+			Address struct {
+				Location string `xml:"location,attr"`
+			} `xml:"address"`
+		} `xml:"port"`
+	} `xml:"service"`
+}
+
+func looksLikeWSDL(data []byte) bool {
+	decoder := xml.NewDecoder(bytes.NewReader(data))
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			return false
+		}
+		if start, ok := token.(xml.StartElement); ok {
+			return start.Name.Local == "definitions"
+		}
+	}
+}
+
+func parseWSDLEndpoint(data []byte) (string, error) {
+	var doc wsdlDefinitionsXML
+	if err := xml.Unmarshal(data, &doc); err != nil {
+		return "", fmt.Errorf("POS-WSDL is geen geldige XML: %w", err)
+	}
+	for _, service := range doc.Services {
+		for _, port := range service.Ports {
+			location := strings.TrimSpace(port.Address.Location)
+			if location == "" {
+				continue
+			}
+			parsed, err := url.Parse(location)
+			if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+				continue
+			}
+			return location, nil
+		}
+	}
+	return "", errors.New("POS-WSDL bevat geen geldig SOAP-adres")
 }
 
 func writeSOAPField(body *bytes.Buffer, name string, value string, kind string) {

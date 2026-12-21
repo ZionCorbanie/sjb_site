@@ -74,8 +74,45 @@ func MustOpen(dbName string) *gorm.DB {
 	if err := migrateGroupTypeEnum(db); err != nil {
 		panic(err)
 	}
+	if err := migrateBeerAccountDebtorIndex(db); err != nil {
+		panic(err)
+	}
 
 	return db
+}
+
+// migrateBeerAccountDebtorIndex ensures beer_accounts.debtor_number is a
+// regular index. The POS can return multiple client records with the same
+// debtor number, so this column must not be unique.
+func migrateBeerAccountDebtorIndex(db *gorm.DB) error {
+	const indexName = "idx_beer_accounts_debtor_number"
+	var count int64
+	if err := db.Raw(`
+		SELECT COUNT(*)
+		FROM information_schema.statistics
+		WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?
+	`, "beer_accounts", indexName).Scan(&count).Error; err != nil {
+		return err
+	}
+	if count == 0 {
+		return db.Exec("CREATE INDEX " + indexName + " ON beer_accounts (debtor_number)").Error
+	}
+	var nonUnique int
+	if err := db.Raw(`
+		SELECT NON_UNIQUE AS non_unique
+		FROM information_schema.statistics
+		WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?
+		LIMIT 1
+	`, "beer_accounts", indexName).Scan(&nonUnique).Error; err != nil {
+		return err
+	}
+	if nonUnique == 1 {
+		return nil
+	}
+	if err := db.Exec("ALTER TABLE beer_accounts DROP INDEX " + indexName).Error; err != nil {
+		return err
+	}
+	return db.Exec("CREATE INDEX " + indexName + " ON beer_accounts (debtor_number)").Error
 }
 
 func migrateGroupTypeEnum(db *gorm.DB) error {

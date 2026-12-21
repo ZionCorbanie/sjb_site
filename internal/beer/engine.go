@@ -257,7 +257,12 @@ func (e *Engine) syncAccounts(ctx context.Context, now time.Time) error {
 		return err
 	}
 	accounts := make([]store.BeerAccount, 0, len(clients))
+	seenClientIDs := make(map[int64]bool, len(clients))
 	for _, client := range clients {
+		if client.ID == 0 || seenClientIDs[client.ID] {
+			continue
+		}
+		seenClientIDs[client.ID] = true
 		var debtorNumber *uint
 		if client.Number > 0 {
 			number := client.Number
@@ -292,7 +297,12 @@ func (e *Engine) syncArticles(ctx context.Context, now time.Time) error {
 		return err
 	}
 	records := make([]store.BeerArticle, 0, len(articles))
+	seenArticleIDs := make(map[int64]bool, len(articles))
 	for _, article := range articles {
+		if article.ID == 0 || seenArticleIDs[article.ID] {
+			continue
+		}
+		seenArticleIDs[article.ID] = true
 		records = append(records, store.BeerArticle{
 			PosArticleID: article.ID,
 			Name:         article.Name,

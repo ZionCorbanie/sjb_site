@@ -138,13 +138,17 @@ func (s *Store) GetBeerAccountByID(id uint) (*store.BeerAccount, error) {
 func (s *Store) GetBeerAccountByDebtorNumber(debtorNumber uint) (*store.BeerAccount, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	var found *store.BeerAccount
 	for _, account := range s.Accounts {
-		if account.DebtorNumber != nil && *account.DebtorNumber == debtorNumber {
+		if account.DebtorNumber == nil || *account.DebtorNumber != debtorNumber {
+			continue
+		}
+		if found == nil || account.PosClientID < found.PosClientID {
 			copied := cloneAccount(account)
-			return &copied, nil
+			found = &copied
 		}
 	}
-	return nil, nil
+	return found, nil
 }
 
 func (s *Store) GetAllBeerAccounts() ([]store.BeerAccount, error) {
@@ -249,12 +253,28 @@ func (s *Store) ReplaceBeerTransactionsForDay(businessDate time.Time, transactio
 func (s *Store) GetBeerTransactions(accountID uint, from time.Time, to time.Time, limit int, offset int) ([]store.BeerTransaction, int64, int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	accountIDs := map[uint]bool{accountID: true}
+	var debtorNumber *uint
+	for _, account := range s.Accounts {
+		if account.ID == accountID && account.DebtorNumber != nil {
+			number := *account.DebtorNumber
+			debtorNumber = &number
+			break
+		}
+	}
+	if debtorNumber != nil {
+		for _, account := range s.Accounts {
+			if account.DebtorNumber != nil && *account.DebtorNumber == *debtorNumber {
+				accountIDs[account.ID] = true
+			}
+		}
+	}
 	fromDay := normalizeDay(from)
 	toDay := normalizeDay(to)
 	filtered := []store.BeerTransaction{}
 	var total int64
 	for _, transaction := range s.Transactions {
-		if transaction.AccountID != accountID {
+		if !accountIDs[transaction.AccountID] {
 			continue
 		}
 		day := normalizeDay(transaction.BusinessDate)
