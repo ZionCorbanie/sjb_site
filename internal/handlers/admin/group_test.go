@@ -234,6 +234,15 @@ func (s *stubAdminGroupUserStore) IsGroupChair(groupID uint, userID uint) (bool,
 	return false, nil
 }
 
+func (s *stubAdminGroupUserStore) IsGroupTreasurer(groupID uint, userID uint) (bool, error) {
+	for _, member := range s.members {
+		if member.GroupID == groupID && member.UserID == userID && member.Function == "penningmeester" && member.Status == "lid" {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 type stubAdminUserStore struct {
 	users    []store.User
 	searches []string

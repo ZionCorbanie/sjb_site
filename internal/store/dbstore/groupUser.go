@@ -110,3 +110,11 @@ func (s *GroupUserStore) IsGroupChair(groupID uint, userID uint) (bool, error) {
 		Count(&count).Error
 	return count > 0, err
 }
+
+func (s *GroupUserStore) IsGroupTreasurer(groupID uint, userID uint) (bool, error) {
+	var count int64
+	err := s.db.Model(&store.GroupUser{}).
+		Where("group_id = ? AND user_id = ? AND function = ? AND status = ?", groupID, userID, "penningmeester", "lid").
+		Count(&count).Error
+	return count > 0, err
+}

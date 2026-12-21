@@ -1,20 +1,31 @@
 package store
 
-import "time"
+import (
+	"errors"
+	"time"
+)
+
+// ErrDebtorNumberInUse is returned when a debtor number is already linked to
+// another member or group.
+var ErrDebtorNumberInUse = errors.New("dit debiteurnummer is al in gebruik")
 
 type User struct {
-	ID          uint      `gorm:"primaryKey" json:"id"`
-	Email       string    `json:"email" gorm:"type:varchar(255);not null"`
-	Password    string    `json:"-" gorm:"type:varchar(255);not null"`
-	Username    string    `json:"username" gorm:"type:varchar(255)"`
-	FirstName   string    `json:"first_name" gorm:"type:varchar(255)"`
-	LastName    string    `json:"last_name" gorm:"type:varchar(255)"`
-	StartDate   time.Time `json:"start_date;default:current_timestamp;not null"`
-	EndDate     time.Time `json:"end_date"`
-	UserType    string    `json:"user_type" gorm:"type:enum('admin','lid','oud_lid');default:lid"`
-	Adres       string    `json:"adres" gorm:"type:varchar(255)"`
-	PhoneNumber string    `json:"phone_number" gorm:"type:varchar(255)"`
-	Image       string    `json:"image" gorm:"type:varchar(255);default:'/static/img/placeholder-150x150.png'"`
+	ID           uint      `gorm:"primaryKey" json:"id"`
+	Email        string    `json:"email" gorm:"type:varchar(255);not null"`
+	Password     string    `json:"-" gorm:"type:varchar(255);not null"`
+	Username     string    `json:"username" gorm:"type:varchar(255)"`
+	FirstName    string    `json:"first_name" gorm:"type:varchar(255)"`
+	LastName     string    `json:"last_name" gorm:"type:varchar(255)"`
+	StartDate    time.Time `json:"start_date;default:current_timestamp;not null"`
+	EndDate      time.Time `json:"end_date"`
+	UserType     string    `json:"user_type" gorm:"type:enum('admin','lid','oud_lid');default:lid"`
+	Adres        string    `json:"adres" gorm:"type:varchar(255)"`
+	PhoneNumber  string    `json:"phone_number" gorm:"type:varchar(255)"`
+	Image        string    `json:"image" gorm:"type:varchar(255);default:'/static/img/placeholder-150x150.png'"`
+	DebtorNumber *uint     `gorm:"uniqueIndex" json:"debtor_number"`
+	// ClearDebtorNumber is a form helper; it clears the nullable debtor number
+	// in PatchUser without affecting other updates.
+	ClearDebtorNumber bool `gorm:"-" json:"-"`
 }
 
 type Session struct {
@@ -35,16 +46,17 @@ type DirectoryEntry struct {
 }
 
 type Group struct {
-	ID          uint      `gorm:"primaryKey" json:"id"`
-	Name        string    `json:"name" gorm:"type:varchar(255);not null"`
-	Email       string    `json:"email" gorm:"type:varchar(255)"`
-	Website     string    `json:"website" gorm:"type:varchar(255)"`
-	GroupType   string    `json:"group_type" gorm:"type:enum('barploeg','bestuur','commissie','gilde','huis','jaarclub','ondervereniging','overkoepelend','werkgroep')"`
-	StartDate   time.Time `json:"start_date;default:current_timestamp;not null"`
-	EndDate     time.Time `json:"end_date"`
-	Description string    `json:"description" gorm:"type:varchar(2048)"`
-	Image       string    `json:"image" gorm:"type:varchar(255);default:'/static/img/placeholder-group.png'"`
-	Prefix      string    `json:"prefix" gorm:"type:varchar(20)"`
+	ID           uint      `gorm:"primaryKey" json:"id"`
+	Name         string    `json:"name" gorm:"type:varchar(255);not null"`
+	Email        string    `json:"email" gorm:"type:varchar(255)"`
+	Website      string    `json:"website" gorm:"type:varchar(255)"`
+	GroupType    string    `json:"group_type" gorm:"type:enum('barploeg','bestuur','commissie','gilde','huis','jaarclub','ondervereniging','overkoepelend','werkgroep')"`
+	StartDate    time.Time `json:"start_date;default:current_timestamp;not null"`
+	EndDate      time.Time `json:"end_date"`
+	Description  string    `json:"description" gorm:"type:varchar(2048)"`
+	Image        string    `json:"image" gorm:"type:varchar(255);default:'/static/img/placeholder-group.png'"`
+	Prefix       string    `json:"prefix" gorm:"type:varchar(20)"`
+	DebtorNumber *uint     `gorm:"uniqueIndex" json:"debtor_number"`
 }
 
 // DefaultGroupPrefix returns the fallback prefix shown before a group name
@@ -265,6 +277,7 @@ type GroupUserStore interface {
 	UpdateGroupUser(member *GroupUser) error
 	DeleteGroupUser(groupID uint, userID uint) error
 	IsGroupChair(groupID uint, userID uint) (bool, error)
+	IsGroupTreasurer(groupID uint, userID uint) (bool, error)
 }
 
 type MenuStore interface {

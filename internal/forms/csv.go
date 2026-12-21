@@ -1,21 +1,9 @@
 package forms
 
-import "strings"
+import "sjb_site/internal/format"
 
 // SafeCSVCell prevents spreadsheet formula injection when exporting
 // user-controlled text to CSV files.
 func SafeCSVCell(value string) string {
-	if value == "" {
-		return value
-	}
-	trimmed := strings.TrimLeft(value, " \t\r\n")
-	if trimmed == "" {
-		return value
-	}
-	switch trimmed[0] {
-	case '=', '+', '-', '@':
-		return "'" + value
-	default:
-		return value
-	}
+	return format.SafeCSVCell(value)
 }

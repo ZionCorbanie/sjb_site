@@ -42,6 +42,14 @@ templ UserEditAdmin(user *store.User, rolesView roles.AdminUserRolesView) {
 				@components.InputField("Telefoon", "phone", "phone", user.PhoneNumber, "tel", "+31 xxxxxx", templ.Attributes{"required": true})
 				@components.InputField("Adres", "address", "address", user.Adres, "text", "waar woon je?", templ.Attributes{})
 				@components.InputField("Gebruikersnaam", "username", "username", user.Username, "text", "voornaam.achternaam", templ.Attributes{})
+				{{
+					debtorNumber := ""
+					if user.DebtorNumber != nil {
+						debtorNumber = fmt.Sprintf("%d", *user.DebtorNumber)
+					}
+				}}
+				@components.InputField("Debiteurnummer", "debtor_number", "debtor_number", debtorNumber, "number", "Bijv. 1234", templ.Attributes{"min": "1", "step": "1", "inputmode": "numeric"})
+				<p class="-mt-2 text-xs text-neutral-500">Vul het debiteurnummer uit de kassa in. Laat leeg om de koppeling te verwijderen.</p>
 				<div>
 					@components.SubmitButton("Aanpassen", templ.Attributes{})
 				</div>

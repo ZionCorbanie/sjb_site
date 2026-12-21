@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"os"
 
+	beerdomain "sjb_site/internal/beer"
 	"sjb_site/internal/config"
 	"sjb_site/internal/hash/passwordhash"
 	m "sjb_site/internal/middleware"
@@ -36,12 +38,41 @@ func main() {
 	stores := newAppStores(db, passwordHash)
 	auth := m.NewAuthMiddleware(stores.sessions, cfg.SessionCookieName, stores.roles)
 
+	var posClient beerdomain.POS
+	if cfg.POSURL != "" || cfg.POSUsername != "" || cfg.POSPassword != "" || cfg.POSAppToken != "" {
+		client, err := beerdomain.NewSOAPClient(beerdomain.SOAPConfig{
+			URL:      cfg.POSURL,
+			Username: cfg.POSUsername,
+			Password: cfg.POSPassword,
+			AppToken: cfg.POSAppToken,
+			AppName:  cfg.POSAppName,
+			Timeout:  cfg.POSTimeout,
+		})
+		if err != nil {
+			logger.Warn("POS-koppeling niet geconfigureerd", slog.Any("err", err))
+		} else {
+			posClient = client
+		}
+	}
+
+	beerEngine := beerdomain.NewEngine(beerdomain.EngineParams{
+		Store:          stores.beer,
+		POS:            posClient,
+		Logger:         logger,
+		SyncTime:       cfg.BeerSyncTime,
+		CorrectionDays: cfg.BeerCorrectionDays,
+	})
+	if cfg.BeerSyncEnabled && beerEngine.Configured() {
+		go beerEngine.Run(context.Background(), cfg.BeerWorkerInterval)
+	}
+
 	router := newRouter(routerDeps{
 		stores:            stores,
 		auth:              auth,
 		passwordHash:      passwordHash,
 		sessionCookieName: cfg.SessionCookieName,
 		development:       development,
+		beerEngine:        beerEngine,
 	})
 
 	runServer(logger, cfg.Port, router)

@@ -3,9 +3,11 @@ package main
 import (
 	"net/http"
 
+	beerdomain "sjb_site/internal/beer"
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/handlers/admin"
 	"sjb_site/internal/handlers/auth"
+	beerhandler "sjb_site/internal/handlers/beer"
 	"sjb_site/internal/handlers/content"
 	"sjb_site/internal/handlers/forms"
 	"sjb_site/internal/handlers/pages"
@@ -26,6 +28,7 @@ type routerDeps struct {
 	passwordHash      hash.PasswordHash
 	sessionCookieName string
 	development       bool
+	beerEngine        *beerdomain.Engine
 }
 
 // newRouter builds the full route tree. Routes are grouped by access level:
@@ -158,13 +161,22 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 
 		registerFormsManageRoutes(r, d)
 
+		beerHandler := beerhandler.NewMemberHandler(beerhandler.MemberHandlerParams{
+			BeerStore:      s.beer,
+			GroupStore:     s.groups,
+			GroupUserStore: s.groupUsers,
+		})
+
 		r.Route("/leden", func(r chi.Router) {
 			r.Get("/", handlers.StaticPage(pagetemplates.MemberHubPage()))
 			r.Get("/help", handlers.StaticPage(pagetemplates.MemberHelpPage()))
 			r.Get("/tradities", handlers.StaticPage(pagetemplates.MemberTraditiesPage()))
 			r.Get("/downloads", handlers.StaticPage(pagetemplates.MemberDownloadsPage()))
 			r.Get("/afschrijfmap", handlers.StaticPage(pagetemplates.MemberAfschrijfmapPage()))
-			r.Get("/beer-en-pas", handlers.StaticPage(pagetemplates.MemberBeerEnPasPage()))
+			r.Get("/beer-en-pas", beerHandler.Personal)
+			r.Get("/beer-en-pas/export.csv", beerHandler.ExportPersonalCSV)
+			r.Get("/beer-en-pas/groep/{groupId}", beerHandler.Group)
+			r.Get("/beer-en-pas/groep/{groupId}/export.csv", beerHandler.ExportGroupCSV)
 			r.Get("/webshop", handlers.StaticPage(pagetemplates.MemberWebshopPage()))
 			r.Get("/bromtol", handlers.StaticPage(pagetemplates.MemberBromtolPage()))
 		})
@@ -296,6 +308,18 @@ func registerAdminSystemRoutes(r chi.Router, d routerDeps) {
 		r.Get("/{roleId}", handler.Edit)
 		r.Post("/{roleId}", handler.Update)
 		r.Post("/{roleId}/delete", handler.Delete)
+	})
+
+	r.Route("/pas", func(r chi.Router) {
+		handler := admin.NewBeerHandler(admin.BeerHandlerParams{
+			BeerStore:     s.beer,
+			Engine:        d.beerEngine,
+			ActivityStore: s.activity,
+		})
+		r.Get("/", handler.Show)
+		r.Post("/sync", handler.Sync)
+		r.Post("/backfill", handler.Backfill)
+		r.Post("/sync-day", handler.SyncDay)
 	})
 }
 

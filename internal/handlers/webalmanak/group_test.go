@@ -174,6 +174,15 @@ func (s *stubPublicGroupUserStore) IsGroupChair(groupID uint, userID uint) (bool
 	return false, nil
 }
 
+func (s *stubPublicGroupUserStore) IsGroupTreasurer(groupID uint, userID uint) (bool, error) {
+	for _, member := range s.members {
+		if member.GroupID == groupID && member.UserID == userID && member.Function == "penningmeester" && member.Status == "lid" {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 type stubPublicUserStore struct {
 	users    []store.User
 	searches []string
@@ -356,8 +365,11 @@ func TestGroupEditAuthorizationUsesChairRole(t *testing.T) {
 
 func TestGroupUpdateByChairPreservesStructure(t *testing.T) {
 	chair := &store.User{ID: 7, FirstName: "Emma", LastName: "Smit", UserType: "lid"}
+	group := publicGroupFixture()
+	debtor := uint(601)
+	group.DebtorNumber = &debtor
 	groupStore := &stubPublicGroupStore{
-		group:  publicGroupFixture(),
+		group:  group,
 		parent: &store.Group{ID: 1, Name: "Feestcommissie", GroupType: "overkoepelend"},
 	}
 	groupUserStore := &stubPublicGroupUserStore{members: []store.GroupUser{{GroupID: 5, UserID: 7, Status: "lid", Function: "voorzitter"}}}
@@ -397,6 +409,9 @@ func TestGroupUpdateByChairPreservesStructure(t *testing.T) {
 	}
 	if saved.Image != "/static/img/placeholder-group.png" {
 		t.Fatalf("expected old image to be preserved, got %q", saved.Image)
+	}
+	if saved.DebtorNumber == nil || *saved.DebtorNumber != 601 {
+		t.Fatalf("expected debtor number to be preserved, got %+v", saved.DebtorNumber)
 	}
 	if len(groupStore.savedParent) != 1 || groupStore.savedParent[0] != 1 {
 		t.Fatalf("expected existing parent group to be preserved, got %+v", groupStore.savedParent)

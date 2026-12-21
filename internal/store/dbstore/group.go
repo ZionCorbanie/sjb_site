@@ -176,6 +176,25 @@ func (s *GroupStore) GetChildGroups(parentID uint) (*[]store.Group, error) {
 
 func (s *GroupStore) SaveGroup(group *store.Group, parentID uint) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
+		if group.DebtorNumber != nil {
+			var count int64
+			if err := tx.Model(&store.Group{}).
+				Where("debtor_number = ? AND id <> ?", *group.DebtorNumber, group.ID).
+				Count(&count).Error; err != nil {
+				return err
+			}
+			if count > 0 {
+				return store.ErrDebtorNumberInUse
+			}
+			if err := tx.Model(&store.User{}).
+				Where("debtor_number = ?", *group.DebtorNumber).
+				Count(&count).Error; err != nil {
+				return err
+			}
+			if count > 0 {
+				return store.ErrDebtorNumberInUse
+			}
+		}
 		if group.ID == 0 {
 			if err := tx.Create(group).Error; err != nil {
 				return err

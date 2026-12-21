@@ -300,16 +300,17 @@ func (h *GroupHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	updated := &store.Group{
-		ID:          group.ID,
-		Name:        group.Name,
-		Prefix:      group.Prefix,
-		Email:       details.Email,
-		Website:     details.Website,
-		GroupType:   group.GroupType,
-		StartDate:   group.StartDate,
-		EndDate:     group.EndDate,
-		Description: details.Description,
-		Image:       image,
+		ID:           group.ID,
+		Name:         group.Name,
+		Prefix:       group.Prefix,
+		Email:        details.Email,
+		Website:      details.Website,
+		GroupType:    group.GroupType,
+		StartDate:    group.StartDate,
+		EndDate:      group.EndDate,
+		Description:  details.Description,
+		Image:        image,
+		DebtorNumber: group.DebtorNumber,
 	}
 	if err := h.GroupStore.SaveGroup(updated, parentID); err != nil {
 		http.Error(w, "Error updating group", http.StatusInternalServerError)

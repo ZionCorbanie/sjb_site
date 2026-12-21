@@ -160,10 +160,11 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	userPatch := store.User{
-		ID:          uint(userID),
-		Email:       email,
-		Adres:       address,
-		PhoneNumber: phone,
+		ID:           uint(userID),
+		Email:        email,
+		Adres:        address,
+		PhoneNumber:  phone,
+		DebtorNumber: oldUser.DebtorNumber,
 	}
 
 	newImage, uploaded, err := handlers.SaveUploadedImage(r, "image", "static/uploads/user", oldUser.Image)

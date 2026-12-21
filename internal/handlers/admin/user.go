@@ -224,14 +224,29 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var debtorNumber *uint
+	clearDebtorNumber := false
+	if middleware.IsAdmin(r.Context()) {
+		debtorNumber, _, err = parseDebtorNumber(r, oldUser.DebtorNumber)
+		if err != nil {
+			handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, components.StatusMessage(err, ""))
+			return
+		}
+		clearDebtorNumber = oldUser.DebtorNumber != nil && debtorNumber == nil
+	} else {
+		debtorNumber = oldUser.DebtorNumber
+	}
+
 	userPatch := store.User{
-		ID:          uint(userID),
-		Email:       email,
-		Adres:       address,
-		PhoneNumber: phone,
-		FirstName:   firstname,
-		LastName:    lastname,
-		Username:    username,
+		ID:                uint(userID),
+		Email:             email,
+		Adres:             address,
+		PhoneNumber:       phone,
+		FirstName:         firstname,
+		LastName:          lastname,
+		Username:          username,
+		DebtorNumber:      debtorNumber,
+		ClearDebtorNumber: clearDebtorNumber,
 	}
 
 	newImage, uploaded, err := handlers.SaveUploadedImage(r, "image", "static/uploads/user", oldUser.Image)
@@ -244,7 +259,11 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.userStore.PatchUser(userPatch); err != nil {
-		handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, components.StatusMessage(err, ""))
+		message := err
+		if errors.Is(err, store.ErrDebtorNumberInUse) {
+			message = errors.New(debtorNumberErrorMessage(err))
+		}
+		handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, components.StatusMessage(message, ""))
 		return
 	}
 

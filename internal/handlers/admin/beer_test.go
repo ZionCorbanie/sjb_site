@@ -1,0 +1,920 @@
+package admin
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	beerdomain "sjb_site/internal/beer"
+	"sjb_site/internal/store"
+	"sjb_site/internal/testutil/beerfake"
+)
+
+type adminBeerTurnoverCall struct {
+	from     time.Time
+	till     time.Time
+	onlyPaid bool
+}
+
+type adminBeerFakePOS struct {
+	mu sync.Mutex
+
+	clients    []beerdomain.POSClient
+	articles   []beerdomain.POSArticle
+	linesByDay map[string][]beerdomain.POSTurnoverLine
+
+	clientsErr  error
+	articlesErr error
+	turnoverErr error
+
+	clientCalls   int
+	articleCalls  int
+	turnoverCalls []adminBeerTurnoverCall
+}
+
+func (f *adminBeerFakePOS) GetClients(ctx context.Context) ([]beerdomain.POSClient, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.clientCalls++
+	if f.clientsErr != nil {
+		return nil, f.clientsErr
+	}
+	return append([]beerdomain.POSClient(nil), f.clients...), nil
+}
+
+func (f *adminBeerFakePOS) GetArticles(ctx context.Context) ([]beerdomain.POSArticle, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.articleCalls++
+	if f.articlesErr != nil {
+		return nil, f.articlesErr
+	}
+	return append([]beerdomain.POSArticle(nil), f.articles...), nil
+}
+
+func (f *adminBeerFakePOS) GetTurnoverLines(ctx context.Context, from time.Time, till time.Time, onlyPaid bool) ([]beerdomain.POSTurnoverLine, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.turnoverCalls = append(f.turnoverCalls, adminBeerTurnoverCall{from: from, till: till, onlyPaid: onlyPaid})
+	if f.turnoverErr != nil {
+		return nil, f.turnoverErr
+	}
+	day := from.In(beerdomain.Amsterdam()).Format("2006-01-02")
+	return append([]beerdomain.POSTurnoverLine(nil), f.linesByDay[day]...), nil
+}
+
+func (f *adminBeerFakePOS) counts() (clients, articles, turnover int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.clientCalls, f.articleCalls, len(f.turnoverCalls)
+}
+
+func (f *adminBeerFakePOS) calls() []adminBeerTurnoverCall {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]adminBeerTurnoverCall(nil), f.turnoverCalls...)
+}
+
+type adminBeerFixture struct {
+	handler  *BeerHandler
+	beer     *beerfake.Store
+	pos      *adminBeerFakePOS
+	activity *stubAdminActivityStore
+	now      time.Time
+}
+
+func adminBeerTestNow() time.Time {
+	return time.Date(2026, 12, 21, 10, 30, 0, 0, beerdomain.Amsterdam())
+}
+
+func adminBeerDiscardLogger() *slog.Logger {
+	return slog.New(slog.NewTextHandler(io.Discard, nil))
+}
+
+func newAdminBeerFixture(t *testing.T, pos *adminBeerFakePOS) *adminBeerFixture {
+	t.Helper()
+	if pos == nil {
+		pos = &adminBeerFakePOS{}
+	}
+	beerStore := beerfake.NewStore()
+	now := adminBeerTestNow()
+	activity := &stubAdminActivityStore{}
+	engine := beerdomain.NewEngine(beerdomain.EngineParams{
+		Store:          beerStore,
+		POS:            pos,
+		Logger:         adminBeerDiscardLogger(),
+		SyncTime:       "10:15",
+		CorrectionDays: 7,
+	})
+	handler := NewBeerHandler(BeerHandlerParams{
+		BeerStore:     beerStore,
+		Engine:        engine,
+		ActivityStore: activity,
+		Now:           func() time.Time { return now },
+		Async:         func(fn func()) { fn() },
+	})
+	return &adminBeerFixture{handler: handler, beer: beerStore, pos: pos, activity: activity, now: now}
+}
+
+func newUnconfiguredAdminBeerFixture(t *testing.T) *adminBeerFixture {
+	t.Helper()
+	beerStore := beerfake.NewStore()
+	now := adminBeerTestNow()
+	activity := &stubAdminActivityStore{}
+	handler := NewBeerHandler(BeerHandlerParams{
+		BeerStore:     beerStore,
+		Engine:        nil,
+		ActivityStore: activity,
+		Now:           func() time.Time { return now },
+		Async:         func(fn func()) { fn() },
+	})
+	return &adminBeerFixture{handler: handler, beer: beerStore, pos: &adminBeerFakePOS{}, activity: activity, now: now}
+}
+
+func adminBeerActor() *store.User {
+	return &store.User{ID: 1, FirstName: "Sanne", LastName: "Bakker", UserType: "admin"}
+}
+
+func adminBeerActionRequest(method, target string, actor *store.User) *http.Request {
+	req := httptest.NewRequest(method, target, nil)
+	if actor != nil {
+		req = withAdminGroupUser(req, actor)
+	}
+	return req
+}
+
+func adminBeerFormRequest(t *testing.T, method, target string, values url.Values, actor *store.User) *http.Request {
+	t.Helper()
+	req := httptest.NewRequest(method, target, strings.NewReader(values.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if actor != nil {
+		req = withAdminGroupUser(req, actor)
+	}
+	return req
+}
+
+func adminBeerDate(t *testing.T, raw string) time.Time {
+	t.Helper()
+	day, err := beerdomain.ParseDate(raw)
+	if err != nil {
+		t.Fatalf("ParseDate(%q): %v", raw, err)
+	}
+	return day
+}
+
+func adminBeerUintPtr(value uint) *uint {
+	return &value
+}
+
+func seedAdminBeerAccounts(t *testing.T, beerStore *beerfake.Store) {
+	t.Helper()
+	seen := time.Date(2026, 12, 20, 10, 15, 0, 0, beerdomain.Amsterdam())
+	if err := beerStore.UpsertBeerAccounts([]store.BeerAccount{
+		{
+			PosClientID:  100,
+			DebtorNumber: adminBeerUintPtr(501),
+			Name:         "Jan Jansen",
+			BalanceCents: 1234,
+			IsActive:     true,
+			LastSeenAt:   seen,
+		},
+		{
+			PosClientID:  200,
+			DebtorNumber: adminBeerUintPtr(601),
+			Name:         "Com Activiteitencommissie",
+			IsShared:     true,
+			IsBeer:       true,
+			BalanceCents: -250,
+			IsActive:     false,
+			LastSeenAt:   seen,
+		},
+		{
+			PosClientID:  300,
+			DebtorNumber: nil,
+			Name:         "Onbekend account",
+			BalanceCents: 500,
+			IsActive:     true,
+			LastSeenAt:   seen,
+		},
+	}); err != nil {
+		t.Fatalf("UpsertBeerAccounts: %v", err)
+	}
+	beerStore.Owners = []store.BeerDebtorOwner{
+		{DebtorNumber: 501, Kind: "user", ID: 7, Name: "Jan Jansen"},
+		{DebtorNumber: 601, Kind: "group", ID: 5, Name: "Com Activiteitencommissie"},
+	}
+}
+
+func seedAdminBeerJobs(t *testing.T, beerStore *beerfake.Store, now time.Time) {
+	t.Helper()
+	for _, raw := range []string{"2026-12-20", "2026-12-19", "2026-12-18"} {
+		if err := beerStore.EnqueueBeerSyncJob(adminBeerDate(t, raw), now, false); err != nil {
+			t.Fatalf("EnqueueBeerSyncJob: %v", err)
+		}
+	}
+	claimed, err := beerStore.ClaimNextBeerSyncJob(now)
+	if err != nil || claimed == nil || claimed.BusinessDate.Format("2006-01-02") != "2026-12-18" {
+		t.Fatalf("claim succeeded job: %+v, %v", claimed, err)
+	}
+	if err := beerStore.CompleteBeerSyncJob(claimed.ID, now); err != nil {
+		t.Fatalf("CompleteBeerSyncJob: %v", err)
+	}
+	claimed, err = beerStore.ClaimNextBeerSyncJob(now)
+	if err != nil || claimed == nil || claimed.BusinessDate.Format("2006-01-02") != "2026-12-19" {
+		t.Fatalf("claim failed job: %+v, %v", claimed, err)
+	}
+	if err := beerStore.FailBeerSyncJob(claimed.ID, "kassa storing", now.Add(5*time.Minute), now); err != nil {
+		t.Fatalf("FailBeerSyncJob: %v", err)
+	}
+}
+
+func TestBeerAdminShowRendersAccountsJobsStateAndStatusMessages(t *testing.T) {
+	fixture := newAdminBeerFixture(t, nil)
+	seedAdminBeerAccounts(t, fixture.beer)
+	seedAdminBeerJobs(t, fixture.beer, fixture.now)
+	accountsAt := time.Date(2026, 12, 20, 10, 15, 0, 0, beerdomain.Amsterdam())
+	articlesAt := time.Date(2026, 12, 20, 10, 16, 0, 0, beerdomain.Amsterdam())
+	dailyAt := time.Date(2026, 12, 20, 10, 17, 0, 0, beerdomain.Amsterdam())
+	if err := fixture.beer.SaveBeerSyncState(&store.BeerSyncState{
+		LastAccountsSyncAt: &accountsAt,
+		LastArticlesSyncAt: &articlesAt,
+		LastDailySyncAt:    &dailyAt,
+		LastScheduledDate:  "2026-12-20",
+		LastError:          "laatste fout",
+	}); err != nil {
+		t.Fatalf("SaveBeerSyncState: %v", err)
+	}
+
+	req := adminBeerActionRequest(http.MethodGet, "/admin/pas?status=sync_ok", adminBeerActor())
+	rec := httptest.NewRecorder()
+	fixture.handler.Show(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"Synchronisatie afgerond.",
+		"Laatste synchronisatiefout:",
+		"laatste fout",
+		"20-12-2026 10:15",
+		"20-12-2026 10:16",
+		"20-12-2026 10:17",
+		"Jan Jansen",
+		"501",
+		"€ 12,34",
+		`/admin/leden/7`,
+		"Com Activiteitencommissie",
+		"601",
+		"-€ 2,50",
+		`/admin/groepen/5`,
+		"Onbekend account",
+		"€ 5,00",
+		"Niet gekoppeld",
+		"Persoonlijk",
+		"BEER / gedeeld",
+		"Actief",
+		"Inactief",
+		"Wachtrij",
+		"Mislukt",
+		"Voltooid",
+		"kassa storing",
+		`action="/admin/pas/sync"`,
+		`action="/admin/pas/backfill"`,
+		`action="/admin/pas/sync-day"`,
+		`value="2026-06-20"`,
+		`value="2026-12-20"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in admin BEER page", want)
+		}
+	}
+	if strings.Contains(body, "Kassakoppeling niet geconfigureerd") {
+		t.Fatalf("did not expect unconfigured warning for configured handler")
+	}
+
+	statusCases := map[string]string{
+		"sync_ok":         "Synchronisatie afgerond.",
+		"sync_error":      "Synchronisatie is niet gelukt. Bekijk de laatste fout en de synchronisatietaken.",
+		"sync_locked":     "Er loopt al een synchronisatie. Probeer het later opnieuw.",
+		"backfill_queued": "Backfill staat in de wachtrij. De achtergrondworker verwerkt de kassadagen automatisch.",
+		"day_queued":      "Kassadag staat opnieuw in de wachtrij.",
+	}
+	for status, want := range statusCases {
+		t.Run(status, func(t *testing.T) {
+			req := adminBeerActionRequest(http.MethodGet, "/admin/pas?status="+status, adminBeerActor())
+			rec := httptest.NewRecorder()
+			fixture.handler.Show(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d", rec.Code)
+			}
+			if !strings.Contains(rec.Body.String(), want) {
+				t.Fatalf("expected status message %q", want)
+			}
+		})
+	}
+}
+
+func TestBeerAdminShowUnconfiguredState(t *testing.T) {
+	fixture := newUnconfiguredAdminBeerFixture(t)
+	req := adminBeerActionRequest(http.MethodGet, "/admin/pas", adminBeerActor())
+	rec := httptest.NewRecorder()
+	fixture.handler.Show(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"Kassakoppeling niet geconfigureerd",
+		"POS_URL",
+		"POS_USERNAME",
+		"POS_PASSWORD",
+		"POS_APP_TOKEN",
+		"Nog geen synchronisatietaken.",
+		"Nog geen kassa-accounts opgehaald.",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in unconfigured admin BEER page", want)
+		}
+	}
+	if strings.Contains(body, `action="/admin/pas/sync"`) {
+		t.Fatalf("did not expect sync forms when POS is not configured")
+	}
+}
+
+type beerAdminErrorStore struct {
+	store.BeerStore
+	accountsErr error
+	ownersErr   error
+	jobsErr     error
+	stateErr    error
+}
+
+func (s *beerAdminErrorStore) GetAllBeerAccounts() ([]store.BeerAccount, error) {
+	if s.accountsErr != nil {
+		return nil, s.accountsErr
+	}
+	return s.BeerStore.GetAllBeerAccounts()
+}
+
+func (s *beerAdminErrorStore) GetBeerDebtorOwners() ([]store.BeerDebtorOwner, error) {
+	if s.ownersErr != nil {
+		return nil, s.ownersErr
+	}
+	return s.BeerStore.GetBeerDebtorOwners()
+}
+
+func (s *beerAdminErrorStore) GetBeerSyncJobs(limit int) ([]store.BeerSyncJob, error) {
+	if s.jobsErr != nil {
+		return nil, s.jobsErr
+	}
+	return s.BeerStore.GetBeerSyncJobs(limit)
+}
+
+func (s *beerAdminErrorStore) GetBeerSyncState() (*store.BeerSyncState, error) {
+	if s.stateErr != nil {
+		return nil, s.stateErr
+	}
+	return s.BeerStore.GetBeerSyncState()
+}
+
+func TestBeerAdminShowReturns500WhenStoreFails(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		wrap func(*beerAdminErrorStore, error)
+		want string
+	}{
+		{name: "accounts", want: "Error getting BEER accounts", wrap: func(s *beerAdminErrorStore, err error) { s.accountsErr = err }},
+		{name: "owners", want: "Error getting debtor owners", wrap: func(s *beerAdminErrorStore, err error) { s.ownersErr = err }},
+		{name: "jobs", want: "Error getting BEER sync jobs", wrap: func(s *beerAdminErrorStore, err error) { s.jobsErr = err }},
+		{name: "state", want: "Error getting BEER sync state", wrap: func(s *beerAdminErrorStore, err error) { s.stateErr = err }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			wrapped := &beerAdminErrorStore{BeerStore: beerfake.NewStore()}
+			tc.wrap(wrapped, errors.New("database stuk"))
+			handler := NewBeerHandler(BeerHandlerParams{
+				BeerStore: wrapped,
+				Now:       adminBeerTestNow,
+				Async:     func(fn func()) { fn() },
+			})
+			rec := httptest.NewRecorder()
+			handler.Show(rec, adminBeerActionRequest(http.MethodGet, "/admin/pas", adminBeerActor()))
+			if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), tc.want) {
+				t.Fatalf("expected 500 with %q, got %d: %s", tc.want, rec.Code, rec.Body.String())
+			}
+		})
+	}
+}
+
+func TestBeerAdminSyncSuccessLogsActivityAndRedirects(t *testing.T) {
+	fixture := newAdminBeerFixture(t, &adminBeerFakePOS{
+		clients:  []beerdomain.POSClient{{ID: 100, Number: 501, Name: "Jan", AccountBalance: 10, IsActive: true}},
+		articles: []beerdomain.POSArticle{{ID: 5, Name: "Pils"}},
+	})
+	req := adminBeerActionRequest(http.MethodPost, "/admin/pas/sync", adminBeerActor())
+	rec := httptest.NewRecorder()
+	fixture.handler.Sync(rec, req)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if location := rec.Header().Get("Location"); location != "/admin/pas?status=sync_ok" {
+		t.Fatalf("unexpected redirect %q", location)
+	}
+	if len(fixture.activity.entries) != 1 {
+		t.Fatalf("expected 1 activity entry, got %+v", fixture.activity.entries)
+	}
+	entry := fixture.activity.entries[0]
+	if entry.ActorID != 1 || entry.ActorName != "Sanne Bakker" || entry.EntityType != "beer" || entry.Action != "sync" || entry.EntityID != 0 || entry.Summary != "BEER-synchronisatie uitgevoerd" {
+		t.Fatalf("unexpected activity entry: %+v", entry)
+	}
+	account, err := fixture.beer.GetBeerAccountByDebtorNumber(501)
+	if err != nil || account == nil || account.BalanceCents != 1000 {
+		t.Fatalf("expected synced account, got %+v, %v", account, err)
+	}
+	jobs, err := fixture.beer.GetBeerSyncJobs(50)
+	if err != nil || len(jobs) != 7 {
+		t.Fatalf("expected 7 correction-window jobs, got %d, %v", len(jobs), err)
+	}
+	for _, job := range jobs {
+		if job.Status != store.BeerSyncJobSucceeded {
+			t.Fatalf("expected all jobs processed synchronously, got %+v", job)
+		}
+	}
+	state, err := fixture.beer.GetBeerSyncState()
+	if err != nil {
+		t.Fatalf("GetBeerSyncState: %v", err)
+	}
+	if state.LastAccountsSyncAt == nil || !state.LastAccountsSyncAt.Equal(fixture.now) {
+		t.Fatalf("unexpected LastAccountsSyncAt: %v", state.LastAccountsSyncAt)
+	}
+	if state.LastArticlesSyncAt == nil || !state.LastArticlesSyncAt.Equal(fixture.now) {
+		t.Fatalf("unexpected LastArticlesSyncAt: %v", state.LastArticlesSyncAt)
+	}
+	if state.LastDailySyncAt == nil || !state.LastDailySyncAt.Equal(fixture.now) {
+		t.Fatalf("unexpected LastDailySyncAt: %v", state.LastDailySyncAt)
+	}
+	if state.LastScheduledDate != "" || state.LastError != "" {
+		t.Fatalf("unexpected state after manual sync: %+v", state)
+	}
+	clients, articles, turnover := fixture.pos.counts()
+	if clients != 1 || articles != 1 || turnover != 7 {
+		t.Fatalf("unexpected POS calls: clients=%d articles=%d turnover=%d", clients, articles, turnover)
+	}
+}
+
+func TestBeerAdminSyncLockedAndErrorRedirects(t *testing.T) {
+	t.Run("locked", func(t *testing.T) {
+		fixture := newAdminBeerFixture(t, &adminBeerFakePOS{
+			clients: []beerdomain.POSClient{{ID: 100, Number: 501, Name: "Jan"}},
+		})
+		err := fixture.beer.WithBeerSyncLock(context.Background(), func() error {
+			req := adminBeerActionRequest(http.MethodPost, "/admin/pas/sync", adminBeerActor())
+			rec := httptest.NewRecorder()
+			fixture.handler.Sync(rec, req)
+			if rec.Code != http.StatusSeeOther {
+				t.Fatalf("expected 303, got %d: %s", rec.Code, rec.Body.String())
+			}
+			if location := rec.Header().Get("Location"); location != "/admin/pas?status=sync_locked" {
+				t.Fatalf("unexpected redirect %q", location)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("WithBeerSyncLock: %v", err)
+		}
+		if len(fixture.activity.entries) != 0 {
+			t.Fatalf("did not expect activity for locked sync: %+v", fixture.activity.entries)
+		}
+		clients, articles, turnover := fixture.pos.counts()
+		if clients != 0 || articles != 0 || turnover != 0 {
+			t.Fatalf("did not expect POS calls while locked")
+		}
+		state, _ := fixture.beer.GetBeerSyncState()
+		if state.LastAccountsSyncAt != nil || state.LastError != "" {
+			t.Fatalf("unexpected state after locked sync: %+v", state)
+		}
+	})
+
+	t.Run("pos error", func(t *testing.T) {
+		fixture := newAdminBeerFixture(t, &adminBeerFakePOS{clientsErr: errors.New("kassa stuk")})
+		req := adminBeerActionRequest(http.MethodPost, "/admin/pas/sync", adminBeerActor())
+		rec := httptest.NewRecorder()
+		fixture.handler.Sync(rec, req)
+		if rec.Code != http.StatusSeeOther {
+			t.Fatalf("expected 303, got %d", rec.Code)
+		}
+		if location := rec.Header().Get("Location"); location != "/admin/pas?status=sync_error" {
+			t.Fatalf("unexpected redirect %q", location)
+		}
+		if len(fixture.activity.entries) != 0 {
+			t.Fatalf("did not expect activity on sync error: %+v", fixture.activity.entries)
+		}
+		state, _ := fixture.beer.GetBeerSyncState()
+		if state.LastError != "kassa stuk" || state.LastAccountsSyncAt != nil {
+			t.Fatalf("unexpected state after sync error: %+v", state)
+		}
+	})
+
+	t.Run("unconfigured", func(t *testing.T) {
+		fixture := newUnconfiguredAdminBeerFixture(t)
+		req := adminBeerActionRequest(http.MethodPost, "/admin/pas/sync", adminBeerActor())
+		rec := httptest.NewRecorder()
+		fixture.handler.Sync(rec, req)
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Fatalf("expected 503, got %d", rec.Code)
+		}
+		if !strings.Contains(rec.Body.String(), "POS-koppeling is niet geconfigureerd.") {
+			t.Fatalf("expected unconfigured message")
+		}
+		if len(fixture.activity.entries) != 0 {
+			t.Fatalf("did not expect activity for unconfigured sync")
+		}
+	})
+
+	t.Run("engine without POS", func(t *testing.T) {
+		beerStore := beerfake.NewStore()
+		engine := beerdomain.NewEngine(beerdomain.EngineParams{Store: beerStore, POS: nil, Logger: adminBeerDiscardLogger()})
+		handler := NewBeerHandler(BeerHandlerParams{
+			BeerStore:     beerStore,
+			Engine:        engine,
+			ActivityStore: &stubAdminActivityStore{},
+			Now:           adminBeerTestNow,
+			Async:         func(fn func()) { fn() },
+		})
+		rec := httptest.NewRecorder()
+		handler.Sync(rec, adminBeerActionRequest(http.MethodPost, "/admin/pas/sync", adminBeerActor()))
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Fatalf("expected 503 for engine without POS, got %d", rec.Code)
+		}
+	})
+}
+
+func TestBeerAdminBackfillEnqueuesLogsAndProcessesUpTo25(t *testing.T) {
+	fixture := newAdminBeerFixture(t, &adminBeerFakePOS{})
+	req := adminBeerFormRequest(t, http.MethodPost, "/admin/pas/backfill", url.Values{
+		"from": {"2026-12-01"},
+		"to":   {"2026-12-31"},
+	}, adminBeerActor())
+	rec := httptest.NewRecorder()
+	fixture.handler.Backfill(rec, req)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if location := rec.Header().Get("Location"); location != "/admin/pas?status=backfill_queued" {
+		t.Fatalf("unexpected redirect %q", location)
+	}
+	jobs, err := fixture.beer.GetBeerSyncJobs(100)
+	if err != nil || len(jobs) != 31 {
+		t.Fatalf("expected 31 jobs, got %d, %v", len(jobs), err)
+	}
+	counts := map[string]int{}
+	for _, job := range jobs {
+		counts[job.Status]++
+	}
+	if counts[store.BeerSyncJobSucceeded] != 25 || counts[store.BeerSyncJobPending] != 6 {
+		t.Fatalf("expected 25 succeeded and 6 pending, got %+v", counts)
+	}
+	calls := fixture.pos.calls()
+	if len(calls) != 25 {
+		t.Fatalf("expected 25 turnover calls, got %d", len(calls))
+	}
+	wantStart, wantEnd := beerdomain.BusinessDayBounds(adminBeerDate(t, "2026-12-01"))
+	if !calls[0].from.Equal(wantStart) || !calls[0].till.Equal(wantEnd) || !calls[0].onlyPaid {
+		t.Fatalf("unexpected first turnover call: %+v, want [%v, %v)", calls[0], wantStart, wantEnd)
+	}
+	if len(fixture.activity.entries) != 1 {
+		t.Fatalf("expected 1 activity entry, got %+v", fixture.activity.entries)
+	}
+	entry := fixture.activity.entries[0]
+	if entry.EntityType != "beer" || entry.Action != "backfill" || entry.Summary != "Backfill van 2026-12-01 t/m 2026-12-31 in wachtrij gezet" {
+		t.Fatalf("unexpected backfill activity entry: %+v", entry)
+	}
+}
+
+func TestBeerAdminBackfillValidationAndErrors(t *testing.T) {
+	t.Run("unconfigured", func(t *testing.T) {
+		fixture := newUnconfiguredAdminBeerFixture(t)
+		req := adminBeerFormRequest(t, http.MethodPost, "/admin/pas/backfill", url.Values{
+			"from": {"2026-12-01"},
+			"to":   {"2026-12-31"},
+		}, adminBeerActor())
+		rec := httptest.NewRecorder()
+		fixture.handler.Backfill(rec, req)
+		if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "POS-koppeling is niet geconfigureerd.") {
+			t.Fatalf("expected 503, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if len(fixture.beer.Jobs) != 0 || len(fixture.activity.entries) != 0 {
+			t.Fatalf("did not expect jobs or activity for unconfigured backfill")
+		}
+	})
+
+	cases := []struct {
+		name   string
+		values url.Values
+		want   string
+	}{
+		{name: "missing from", values: url.Values{"to": {"2026-12-31"}}, want: "Kies een geldige startdatum."},
+		{name: "invalid from", values: url.Values{"from": {"foo"}, "to": {"2026-12-31"}}, want: "Kies een geldige startdatum."},
+		{name: "missing to", values: url.Values{"from": {"2026-12-01"}}, want: "Kies een geldige einddatum."},
+		{name: "invalid to", values: url.Values{"from": {"2026-12-01"}, "to": {"foo"}}, want: "Kies een geldige einddatum."},
+		{name: "reversed", values: url.Values{"from": {"2026-12-31"}, "to": {"2026-12-01"}}, want: "De einddatum mag niet voor de startdatum liggen."},
+		{name: "too long", values: url.Values{"from": {"2024-01-01"}, "to": {"2026-01-01"}}, want: "731"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := newAdminBeerFixture(t, nil)
+			req := adminBeerFormRequest(t, http.MethodPost, "/admin/pas/backfill", tc.values, adminBeerActor())
+			rec := httptest.NewRecorder()
+			fixture.handler.Backfill(rec, req)
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+			}
+			body := rec.Body.String()
+			if !strings.Contains(body, tc.want) || !strings.Contains(body, `role="alert"`) {
+				t.Fatalf("expected validation message %q in body", tc.want)
+			}
+			if len(fixture.beer.Jobs) != 0 || len(fixture.activity.entries) != 0 {
+				t.Fatalf("expected no jobs or activity on validation error")
+			}
+		})
+	}
+
+	t.Run("malformed form", func(t *testing.T) {
+		fixture := newAdminBeerFixture(t, nil)
+		req := httptest.NewRequest(http.MethodPost, "/admin/pas/backfill", strings.NewReader("%zz"))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req = withAdminGroupUser(req, adminBeerActor())
+		rec := httptest.NewRecorder()
+		fixture.handler.Backfill(rec, req)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Het formulier kon niet worden gelezen.") {
+			t.Fatalf("expected malformed form error, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("store enqueue error", func(t *testing.T) {
+		base := beerfake.NewStore()
+		failing := &beerAdminEnqueueErrorStore{BeerStore: base, err: errors.New("wachtrij stuk")}
+		pos := &adminBeerFakePOS{}
+		engine := beerdomain.NewEngine(beerdomain.EngineParams{Store: failing, POS: pos, Logger: adminBeerDiscardLogger(), CorrectionDays: 7})
+		activity := &stubAdminActivityStore{}
+		handler := NewBeerHandler(BeerHandlerParams{
+			BeerStore:     failing,
+			Engine:        engine,
+			ActivityStore: activity,
+			Now:           adminBeerTestNow,
+			Async:         func(fn func()) { fn() },
+		})
+		req := adminBeerFormRequest(t, http.MethodPost, "/admin/pas/backfill", url.Values{
+			"from": {"2026-12-01"},
+			"to":   {"2026-12-01"},
+		}, adminBeerActor())
+		rec := httptest.NewRecorder()
+		handler.Backfill(rec, req)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "wachtrij stuk") {
+			t.Fatalf("expected 400 with enqueue error, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if len(activity.entries) != 0 {
+			t.Fatalf("did not expect activity on enqueue error")
+		}
+	})
+}
+
+type beerAdminEnqueueErrorStore struct {
+	store.BeerStore
+	err error
+}
+
+func (s *beerAdminEnqueueErrorStore) EnqueueBeerSyncJob(time.Time, time.Time, bool) error {
+	return s.err
+}
+
+type beerAdminClaimErrorStore struct {
+	store.BeerStore
+	err error
+}
+
+func (s *beerAdminClaimErrorStore) ClaimNextBeerSyncJob(time.Time) (*store.BeerSyncJob, error) {
+	return nil, s.err
+}
+
+func TestBeerAdminSyncDayEnqueuesLogsAndProcesses(t *testing.T) {
+	fixture := newAdminBeerFixture(t, &adminBeerFakePOS{})
+	req := adminBeerFormRequest(t, http.MethodPost, "/admin/pas/sync-day", url.Values{
+		"day": {"2026-12-20"},
+	}, adminBeerActor())
+	rec := httptest.NewRecorder()
+	fixture.handler.SyncDay(rec, req)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if location := rec.Header().Get("Location"); location != "/admin/pas?status=day_queued" {
+		t.Fatalf("unexpected redirect %q", location)
+	}
+	jobs, err := fixture.beer.GetBeerSyncJobs(10)
+	if err != nil || len(jobs) != 1 {
+		t.Fatalf("expected 1 job, got %d, %v", len(jobs), err)
+	}
+	if jobs[0].BusinessDate.Format("2006-01-02") != "2026-12-20" || jobs[0].Status != store.BeerSyncJobSucceeded || jobs[0].Attempts != 1 {
+		t.Fatalf("unexpected job after SyncDay: %+v", jobs[0])
+	}
+	calls := fixture.pos.calls()
+	if len(calls) != 1 {
+		t.Fatalf("expected 1 turnover call, got %d", len(calls))
+	}
+	wantStart, wantEnd := beerdomain.BusinessDayBounds(adminBeerDate(t, "2026-12-20"))
+	if !calls[0].from.Equal(wantStart) || !calls[0].till.Equal(wantEnd) || !calls[0].onlyPaid {
+		t.Fatalf("unexpected turnover call: %+v", calls[0])
+	}
+	if len(fixture.activity.entries) != 1 {
+		t.Fatalf("expected 1 activity entry, got %+v", fixture.activity.entries)
+	}
+	entry := fixture.activity.entries[0]
+	if entry.EntityType != "beer" || entry.Action != "resync_day" || entry.Summary != "Kassadag 2026-12-20 opnieuw in wachtrij gezet" {
+		t.Fatalf("unexpected SyncDay activity entry: %+v", entry)
+	}
+}
+
+func TestBeerAdminSyncDayForceRequeuesExistingJob(t *testing.T) {
+	fixture := newAdminBeerFixture(t, &adminBeerFakePOS{})
+	day := adminBeerDate(t, "2026-12-20")
+	if err := fixture.beer.EnqueueBeerSyncJob(day, fixture.now, false); err != nil {
+		t.Fatalf("EnqueueBeerSyncJob: %v", err)
+	}
+	claimed, err := fixture.beer.ClaimNextBeerSyncJob(fixture.now)
+	if err != nil || claimed == nil {
+		t.Fatalf("ClaimNextBeerSyncJob: %+v, %v", claimed, err)
+	}
+	if err := fixture.beer.FailBeerSyncJob(claimed.ID, "oude fout", fixture.now.Add(time.Hour), fixture.now); err != nil {
+		t.Fatalf("FailBeerSyncJob: %v", err)
+	}
+
+	req := adminBeerFormRequest(t, http.MethodPost, "/admin/pas/sync-day", url.Values{"day": {"2026-12-20"}}, adminBeerActor())
+	rec := httptest.NewRecorder()
+	fixture.handler.SyncDay(rec, req)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303, got %d: %s", rec.Code, rec.Body.String())
+	}
+	jobs, _ := fixture.beer.GetBeerSyncJobs(10)
+	if len(jobs) != 1 {
+		t.Fatalf("expected single job, got %+v", jobs)
+	}
+	job := jobs[0]
+	if job.ID != claimed.ID || job.Status != store.BeerSyncJobSucceeded || job.Attempts != 1 || job.LastError != "" {
+		t.Fatalf("expected forced requeue and successful retry, got %+v", job)
+	}
+	if calls := fixture.pos.calls(); len(calls) != 1 {
+		t.Fatalf("expected job to be processed once, got %d calls", len(calls))
+	}
+}
+
+func TestBeerAdminSyncDayValidationAndErrors(t *testing.T) {
+	t.Run("unconfigured", func(t *testing.T) {
+		fixture := newUnconfiguredAdminBeerFixture(t)
+		req := adminBeerFormRequest(t, http.MethodPost, "/admin/pas/sync-day", url.Values{"day": {"2026-12-20"}}, adminBeerActor())
+		rec := httptest.NewRecorder()
+		fixture.handler.SyncDay(rec, req)
+		if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "POS-koppeling is niet geconfigureerd.") {
+			t.Fatalf("expected 503, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	for _, tc := range []struct {
+		name   string
+		values url.Values
+		want   string
+	}{
+		{name: "missing day", values: url.Values{}, want: "Kies een geldige kassadag."},
+		{name: "invalid day", values: url.Values{"day": {"foo"}}, want: "Kies een geldige kassadag."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := newAdminBeerFixture(t, nil)
+			req := adminBeerFormRequest(t, http.MethodPost, "/admin/pas/sync-day", tc.values, adminBeerActor())
+			rec := httptest.NewRecorder()
+			fixture.handler.SyncDay(rec, req)
+			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tc.want) {
+				t.Fatalf("expected 400 with %q, got %d: %s", tc.want, rec.Code, rec.Body.String())
+			}
+			if len(fixture.beer.Jobs) != 0 || len(fixture.activity.entries) != 0 {
+				t.Fatalf("expected no jobs or activity on validation error")
+			}
+		})
+	}
+
+	t.Run("malformed form", func(t *testing.T) {
+		fixture := newAdminBeerFixture(t, nil)
+		req := httptest.NewRequest(http.MethodPost, "/admin/pas/sync-day", strings.NewReader("%zz"))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req = withAdminGroupUser(req, adminBeerActor())
+		rec := httptest.NewRecorder()
+		fixture.handler.SyncDay(rec, req)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Het formulier kon niet worden gelezen.") {
+			t.Fatalf("expected malformed form error, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("enqueue error", func(t *testing.T) {
+		base := beerfake.NewStore()
+		failing := &beerAdminEnqueueErrorStore{BeerStore: base, err: errors.New("wachtrij stuk")}
+		engine := beerdomain.NewEngine(beerdomain.EngineParams{Store: failing, POS: &adminBeerFakePOS{}, Logger: adminBeerDiscardLogger()})
+		activity := &stubAdminActivityStore{}
+		handler := NewBeerHandler(BeerHandlerParams{
+			BeerStore:     failing,
+			Engine:        engine,
+			ActivityStore: activity,
+			Now:           adminBeerTestNow,
+			Async:         func(fn func()) { fn() },
+		})
+		req := adminBeerFormRequest(t, http.MethodPost, "/admin/pas/sync-day", url.Values{"day": {"2026-12-20"}}, adminBeerActor())
+		rec := httptest.NewRecorder()
+		handler.SyncDay(rec, req)
+		if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "wachtrij stuk") {
+			t.Fatalf("expected 500 with enqueue error, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if len(activity.entries) != 0 {
+			t.Fatalf("did not expect activity on enqueue error")
+		}
+	})
+}
+
+func TestBeerAdminTriggerProcessingIgnoresLockedAndContinuesOnErrors(t *testing.T) {
+	t.Run("backfill while sync lock is held", func(t *testing.T) {
+		fixture := newAdminBeerFixture(t, &adminBeerFakePOS{})
+		err := fixture.beer.WithBeerSyncLock(context.Background(), func() error {
+			req := adminBeerFormRequest(t, http.MethodPost, "/admin/pas/backfill", url.Values{
+				"from": {"2026-12-01"},
+				"to":   {"2026-12-02"},
+			}, adminBeerActor())
+			rec := httptest.NewRecorder()
+			fixture.handler.Backfill(rec, req)
+			if rec.Code != http.StatusSeeOther {
+				t.Fatalf("expected 303, got %d: %s", rec.Code, rec.Body.String())
+			}
+			if location := rec.Header().Get("Location"); location != "/admin/pas?status=backfill_queued" {
+				t.Fatalf("unexpected redirect %q", location)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("WithBeerSyncLock: %v", err)
+		}
+		jobs, _ := fixture.beer.GetBeerSyncJobs(10)
+		if len(jobs) != 2 {
+			t.Fatalf("expected 2 queued jobs, got %+v", jobs)
+		}
+		for _, job := range jobs {
+			if job.Status != store.BeerSyncJobPending {
+				t.Fatalf("expected jobs to stay pending while lock was held, got %+v", job)
+			}
+		}
+		if len(fixture.activity.entries) != 1 {
+			t.Fatalf("expected backfill activity despite locked processing")
+		}
+	})
+
+	t.Run("claim error does not block redirect", func(t *testing.T) {
+		base := beerfake.NewStore()
+		failing := &beerAdminClaimErrorStore{BeerStore: base, err: errors.New("claim kapot")}
+		engine := beerdomain.NewEngine(beerdomain.EngineParams{Store: failing, POS: &adminBeerFakePOS{}, Logger: adminBeerDiscardLogger()})
+		activity := &stubAdminActivityStore{}
+		handler := NewBeerHandler(BeerHandlerParams{
+			BeerStore:     failing,
+			Engine:        engine,
+			ActivityStore: activity,
+			Now:           adminBeerTestNow,
+			Async:         func(fn func()) { fn() },
+		})
+		req := adminBeerFormRequest(t, http.MethodPost, "/admin/pas/sync-day", url.Values{"day": {"2026-12-20"}}, adminBeerActor())
+		rec := httptest.NewRecorder()
+		handler.SyncDay(rec, req)
+		if rec.Code != http.StatusSeeOther {
+			t.Fatalf("expected 303 despite processing error, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if location := rec.Header().Get("Location"); location != "/admin/pas?status=day_queued" {
+			t.Fatalf("unexpected redirect %q", location)
+		}
+		if len(activity.entries) != 1 {
+			t.Fatalf("expected activity to be logged")
+		}
+		if len(base.Jobs) != 1 || base.Jobs[0].Status != store.BeerSyncJobPending {
+			t.Fatalf("expected queued job to remain pending after claim error, got %+v", base.Jobs)
+		}
+	})
+}

@@ -249,7 +249,36 @@ func containsGroup(groups []store.Group, id uint) bool {
 }
 
 func (s *UserStore) PatchUser(user store.User) error {
-	return s.db.Model(&store.User{}).Where("id = ?", user.ID).Updates(user).Error
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		if user.ClearDebtorNumber {
+			user.DebtorNumber = nil
+		}
+		if user.DebtorNumber != nil {
+			var count int64
+			if err := tx.Model(&store.User{}).
+				Where("debtor_number = ? AND id <> ?", *user.DebtorNumber, user.ID).
+				Count(&count).Error; err != nil {
+				return err
+			}
+			if count > 0 {
+				return store.ErrDebtorNumberInUse
+			}
+			if err := tx.Model(&store.Group{}).
+				Where("debtor_number = ?", *user.DebtorNumber).
+				Count(&count).Error; err != nil {
+				return err
+			}
+			if count > 0 {
+				return store.ErrDebtorNumberInUse
+			}
+		}
+		if user.ClearDebtorNumber {
+			if err := tx.Model(&store.User{}).Where("id = ?", user.ID).Update("debtor_number", nil).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Model(&store.User{}).Where("id = ?", user.ID).Updates(user).Error
+	})
 }
 
 func (s *UserStore) DeleteUser(userId string) error {

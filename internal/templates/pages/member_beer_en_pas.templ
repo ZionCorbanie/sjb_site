@@ -1,13 +1,20 @@
 package pages
 
 import (
+	beertemplates "sjb_site/internal/templates/beer"
 	"sjb_site/internal/templates"
 	"sjb_site/internal/templates/components"
 )
 
-templ MemberBeerEnPasPage() {
-	@templates.ContentLayout("BEER en pas", "Twee begrippen die je als bewoner van een verenigingshuis of ambassadeurshuis tegenkomt: consumeren op rekening (BEER) en de huispas waarmee je met je huisgenoten kunt borrelen.", "/static/img/huizen.jpg") {
-		@components.PageSection("Wat is BEER?", "BEER staat voor consumeren op rekening.") {
+templ MemberBeerEnPasPage(view beertemplates.PageView) {
+	@templates.ContentLayout("BEER en pas", "Bekijk je saldo en consumpties op rekening en lees hoe BEER en de huispas werken.", "/static/img/huizen.jpg") {
+		@beertemplates.AccountDashboard(view)
+		@MemberBeerInfo()
+	}
+}
+
+templ MemberBeerInfo() {
+	@components.PageSection("Wat is BEER?", "BEER staat voor consumeren op rekening.") {
 			@components.Prose() {
 				<p>
 					Ambassadeurshuizen van Sint Jansbrug kunnen gebruikmaken van <strong>BEER</strong>: bij een bezoek aan de sociëteit consumeer je dan op rekening van je huis. De mogelijkheid tot BEER is een van de privileges die hoort bij het ambassadeurshuis.
@@ -58,6 +65,4 @@ templ MemberBeerEnPasPage() {
 				Wil je dat je huis een verenigingshuis of ambassadeurshuis wordt, of heb je vragen over BEER of je huispas? Mail het bestuur via <a class="link" href="mailto:bestuur@sintjansbrug.nl">bestuur@sintjansbrug.nl</a>. Als je huis aan de voorwaarden voldoet, komt het bestuur langs voor een ontbijtje, koffietje of borreltje.
 			</p>
 		}
-
-	}
 }

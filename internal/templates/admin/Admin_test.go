@@ -8,6 +8,20 @@ import (
 	"sjb_site/internal/templates/templatetest"
 )
 
+func TestAdminDashboardIncludesPasAndBeerLink(t *testing.T) {
+	body := templatetest.Render(t, Admin(nil, nil, nil, store.AdminStats{}))
+
+	for _, want := range []string{
+		`href="/admin/pas"`,
+		"Pas en BEER",
+		"Beheer debiteurnummers, kassa-accounts en synchronisatie.",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in rendered admin dashboard", want)
+		}
+	}
+}
+
 func TestAdminDashboardIncludesSjaarschResetButton(t *testing.T) {
 	body := templatetest.Render(t, Admin(nil, nil, nil, store.AdminStats{}))
 

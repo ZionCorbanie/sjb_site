@@ -1,0 +1,157 @@
+package main
+
+import (
+	"encoding/base64"
+	"errors"
+	"io"
+	"log"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"testing"
+
+	m "sjb_site/internal/middleware"
+	"sjb_site/internal/store"
+
+	"github.com/go-chi/chi/v5"
+)
+
+func silenceRouterLogs(t *testing.T) {
+	t.Helper()
+	previous := log.Writer()
+	log.SetOutput(io.Discard)
+	t.Cleanup(func() { log.SetOutput(previous) })
+}
+
+type routerSessionStore struct {
+	users map[string]*store.User
+}
+
+func (s *routerSessionStore) CreateSession(session *store.Session) (*store.Session, error) {
+	return session, nil
+}
+
+func (s *routerSessionStore) GetUserFromSession(sessionID string, userID string) (*store.User, error) {
+	user, ok := s.users[sessionID+":"+userID]
+	if !ok {
+		return nil, errors.New("session not found")
+	}
+	return user, nil
+}
+
+func routerTestAuth() *m.AuthMiddleware {
+	return m.NewAuthMiddleware(nil, "session")
+}
+
+func routerSessionCookie(sessionID string, userID uint) *http.Cookie {
+	value := base64.StdEncoding.EncodeToString([]byte(sessionID + ":" + strconv.FormatUint(uint64(userID), 10)))
+	return &http.Cookie{Name: "session", Value: value}
+}
+
+func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
+	silenceRouterLogs(t)
+	router := newRouter(routerDeps{
+		auth:              routerTestAuth(),
+		sessionCookieName: "session",
+	})
+
+	found := map[string]bool{}
+	if err := chi.Walk(router, func(method string, route string, handler http.Handler, middlewares ...func(http.Handler) http.Handler) error {
+		found[method+" "+route] = true
+		return nil
+	}); err != nil {
+		t.Fatalf("chi.Walk: %v", err)
+	}
+
+	want := []string{
+		"GET /leden/beer-en-pas",
+		"GET /leden/beer-en-pas/export.csv",
+		"GET /leden/beer-en-pas/groep/{groupId}",
+		"GET /leden/beer-en-pas/groep/{groupId}/export.csv",
+		"GET /admin/pas/",
+		"POST /admin/pas/sync",
+		"POST /admin/pas/backfill",
+		"POST /admin/pas/sync-day",
+	}
+	for _, route := range want {
+		if !found[route] {
+			t.Errorf("expected route %q to be registered; routes=%v", route, found)
+		}
+	}
+}
+
+func TestRouterRequiresLoginForBeerRoutes(t *testing.T) {
+	silenceRouterLogs(t)
+	router := newRouter(routerDeps{
+		auth:              routerTestAuth(),
+		sessionCookieName: "session",
+	})
+
+	cases := []struct {
+		method string
+		target string
+		path   string
+	}{
+		{method: http.MethodGet, target: "/leden/beer-en-pas", path: "/leden/beer-en-pas"},
+		{method: http.MethodGet, target: "/leden/beer-en-pas?from=2026-12-01&to=2026-12-31", path: "/leden/beer-en-pas"},
+		{method: http.MethodGet, target: "/leden/beer-en-pas/export.csv?from=2026-12-01&to=2026-12-31", path: "/leden/beer-en-pas/export.csv"},
+		{method: http.MethodGet, target: "/leden/beer-en-pas/groep/5", path: "/leden/beer-en-pas/groep/5"},
+		{method: http.MethodGet, target: "/leden/beer-en-pas/groep/5/export.csv?from=2026-12-01&to=2026-12-31", path: "/leden/beer-en-pas/groep/5/export.csv"},
+		{method: http.MethodGet, target: "/admin/pas", path: "/admin/pas"},
+		{method: http.MethodPost, target: "/admin/pas/sync", path: "/admin/pas/sync"},
+		{method: http.MethodPost, target: "/admin/pas/backfill", path: "/admin/pas/backfill"},
+		{method: http.MethodPost, target: "/admin/pas/sync-day", path: "/admin/pas/sync-day"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.method+" "+tc.target, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, tc.target, nil)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusFound {
+				t.Fatalf("expected 302 redirect, got %d: %s", rec.Code, rec.Body.String())
+			}
+			wantLocation := "/login?redirect=" + tc.path
+			if location := rec.Header().Get("Location"); location != wantLocation {
+				t.Fatalf("Location = %q, want %q", location, wantLocation)
+			}
+		})
+	}
+}
+
+func TestRouterRedirectsNonAdminAwayFromAdminBeerActions(t *testing.T) {
+	silenceRouterLogs(t)
+	auth := m.NewAuthMiddleware(&routerSessionStore{
+		users: map[string]*store.User{
+			"sess-1:7": {ID: 7, UserType: "lid"},
+		},
+	}, "session")
+	router := newRouter(routerDeps{
+		auth:              auth,
+		sessionCookieName: "session",
+	})
+
+	cases := []struct {
+		method string
+		target string
+	}{
+		{method: http.MethodGet, target: "/admin/pas"},
+		{method: http.MethodPost, target: "/admin/pas/sync"},
+		{method: http.MethodPost, target: "/admin/pas/backfill"},
+		{method: http.MethodPost, target: "/admin/pas/sync-day"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.method+" "+tc.target, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, tc.target, nil)
+			req.AddCookie(routerSessionCookie("sess-1", 7))
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusFound {
+				t.Fatalf("expected 302 redirect, got %d: %s", rec.Code, rec.Body.String())
+			}
+			if location := rec.Header().Get("Location"); location != "/" {
+				t.Fatalf("Location = %q, want %q", location, "/")
+			}
+		})
+	}
+}

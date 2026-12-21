@@ -153,6 +153,45 @@ func TestAdminGroupViewsRenderAllControlsAndRoles(t *testing.T) {
 	}
 }
 
+func TestAdminGroupEditorRendersDebtorNumberField(t *testing.T) {
+	start := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	debtor := uint(601)
+	group := store.Group{
+		ID:           5,
+		Name:         "Activiteitencommissie",
+		Prefix:       "Com",
+		GroupType:    "commissie",
+		StartDate:    start,
+		DebtorNumber: &debtor,
+	}
+	groups := []store.Group{group}
+	editorView := NewAdminGroupEditorView(&group, 0, nil, &groups)
+	body := templatetest.Render(t, AdminGroups(NewAdminGroupListView(&groups, nil, "", ""), editorView))
+	for _, want := range []string{
+		`name="debtor_number"`,
+		`id="group-debtor-number"`,
+		`value="601"`,
+		`type="number"`,
+		`min="1"`,
+		`step="1"`,
+		`inputmode="numeric"`,
+		"Debiteurnummer",
+		"Vul het debiteurnummer uit de kassa in. Laat leeg om de koppeling te verwijderen.",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in admin group editor, got %s", want, body)
+		}
+	}
+
+	group.DebtorNumber = nil
+	groups[0].DebtorNumber = nil
+	editorView = NewAdminGroupEditorView(&group, 0, nil, &groups)
+	emptyBody := templatetest.Render(t, AdminGroups(NewAdminGroupListView(&groups, nil, "", ""), editorView))
+	if !strings.Contains(emptyBody, `name="debtor_number"`) || strings.Contains(emptyBody, `value="601"`) {
+		t.Fatalf("expected empty debtor number input when no debtor is linked")
+	}
+}
+
 func TestAdminGroupEditorExcludesSelfFromParentOptions(t *testing.T) {
 	groups := []store.Group{
 		{ID: 1, Name: "Feestcommissie", GroupType: "overkoepelend"},
@@ -234,7 +273,7 @@ func TestAdminGroupUserResultsAndChairGroupEditRenderForms(t *testing.T) {
 			t.Fatalf("expected %q in public user search results, got %s", want, publicResults)
 		}
 	}
-	for _, forbidden := range []string{`name="name"`, `name="prefix"`, `name="start_date"`, `name="end_date"`, `select name="group_type"`, `select name="parent_id"`} {
+	for _, forbidden := range []string{`name="name"`, `name="prefix"`, `name="start_date"`, `name="end_date"`, `name="debtor_number"`, `select name="group_type"`, `select name="parent_id"`} {
 		if strings.Contains(editBody, forbidden) {
 			t.Fatalf("expected chair group edit to hide %q", forbidden)
 		}

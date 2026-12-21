@@ -1,0 +1,186 @@
+package admin
+
+import (
+	"fmt"
+
+	"sjb_site/internal/templates/components"
+)
+
+templ BeerAdmin(view BeerAdminView) {
+	<div id="beer-admin" class="space-y-8">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			@components.AdminPageHeader("Pas en BEER", "Beheer de kassa-koppeling, debiteurnummers en synchronisatie.")
+			<a href="/admin" class="text-sm link">Terug naar beheer</a>
+		</div>
+
+		if view.Notice != "" {
+			<div class="rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800" role="status">{ view.Notice }</div>
+		}
+		if view.Error != "" {
+			<div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">{ view.Error }</div>
+		}
+		if !view.Configured {
+			@components.Callout("Kassakoppeling niet geconfigureerd", "icon-[material-symbols-light--warning-outline]") {
+				<p>Stel <code>POS_URL</code>, <code>POS_USERNAME</code>, <code>POS_PASSWORD</code> en <code>POS_APP_TOKEN</code> in via de omgeving. Zonder deze instellingen kan de website niet synchroniseren met de kassa.</p>
+			}
+		}
+		if view.LastError != "" {
+			<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="alert">
+				<strong>Laatste synchronisatiefout:</strong> { view.LastError }
+			</div>
+		}
+
+		<div class="grid grid-cols-2 gap-4 border-y border-stone-200 py-4 sm:grid-cols-4">
+			<div>
+				<div class="text-2xl font-semibold tabular-nums text-neutral-900">{ fmt.Sprintf("%d", view.AccountCount) }</div>
+				<div class="text-sm text-neutral-500">kassa-accounts</div>
+			</div>
+			<div>
+				<div class="text-2xl font-semibold tabular-nums text-neutral-900">{ fmt.Sprintf("%d", view.MappedCount) }</div>
+				<div class="text-sm text-neutral-500">gekoppeld</div>
+			</div>
+			<div>
+				<div class="text-2xl font-semibold tabular-nums text-neutral-900">{ fmt.Sprintf("%d", view.UnmappedCount) }</div>
+				<div class="text-sm text-neutral-500">niet gekoppeld</div>
+			</div>
+			<div>
+				<div class="text-2xl font-semibold tabular-nums text-neutral-900">{ fmt.Sprintf("%d", view.ActiveCount) }</div>
+				<div class="text-sm text-neutral-500">actief</div>
+			</div>
+		</div>
+
+		<div class="grid gap-4 text-sm text-neutral-600 md:grid-cols-3">
+			<p><span class="font-medium text-neutral-900">Accounts laatst gesynct:</span> { view.LastAccountsSync }</p>
+			<p><span class="font-medium text-neutral-900">Artikelen laatst gesynct:</span> { view.LastArticlesSync }</p>
+			<p><span class="font-medium text-neutral-900">Laatste dagelijkse sync:</span> { view.LastDailySync }</p>
+		</div>
+
+		if view.Configured {
+			<section class="space-y-4">
+				@components.AdminSectionTitle("Synchronisatie")
+				<div class="grid gap-6 lg:grid-cols-3">
+					<div class="rounded-xl border border-stone-200 bg-stone-50 p-4">
+						<h3 class="font-medium text-neutral-900">Nu synchroniseren</h3>
+						<p class="mt-1 text-sm text-neutral-500">Haalt accounts, artikelen en de laatste 7 afgesloten kassadagen op.</p>
+						<form method="post" action="/admin/pas/sync" class="mt-4">
+							@components.SubmitButton("Nu synchroniseren", templ.Attributes{})
+						</form>
+					</div>
+					<div class="rounded-xl border border-stone-200 bg-stone-50 p-4">
+						<h3 class="font-medium text-neutral-900">Backfill</h3>
+						<p class="mt-1 text-sm text-neutral-500">Zet alle kassadagen in de gekozen periode in de wachtrij. Maximaal 2 jaar per keer.</p>
+						<form method="post" action="/admin/pas/backfill" class="mt-4 space-y-3">
+							<div class="grid gap-3 sm:grid-cols-2">
+								<div>
+									<label for="backfill-from" class="block text-xs font-medium text-neutral-700">Van</label>
+									<input id="backfill-from" type="date" name="from" value={ view.BackfillFrom } required class={ components.AdminFieldInputClass }/>
+								</div>
+								<div>
+									<label for="backfill-to" class="block text-xs font-medium text-neutral-700">Tot en met</label>
+									<input id="backfill-to" type="date" name="to" value={ view.BackfillTo } required class={ components.AdminFieldInputClass }/>
+								</div>
+							</div>
+							@components.SubmitButton("Backfill in wachtrij zetten", templ.Attributes{})
+						</form>
+					</div>
+					<div class="rounded-xl border border-stone-200 bg-stone-50 p-4">
+						<h3 class="font-medium text-neutral-900">Eén kassadag opnieuw</h3>
+						<p class="mt-1 text-sm text-neutral-500">Haalt één kassadag opnieuw op, bijvoorbeeld na een correctie in de kassa.</p>
+						<form method="post" action="/admin/pas/sync-day" class="mt-4 space-y-3">
+							<div>
+								<label for="sync-day" class="block text-xs font-medium text-neutral-700">Kassadag</label>
+								<input id="sync-day" type="date" name="day" value={ view.SyncDay } required class={ components.AdminFieldInputClass }/>
+							</div>
+							@components.SubmitButton("Dag opnieuw synchroniseren", templ.Attributes{})
+						</form>
+					</div>
+				</div>
+			</section>
+		}
+
+		<section class="space-y-3">
+			@components.AdminSectionTitle("Synchronisatietaken")
+			if len(view.Jobs) == 0 {
+				@components.AdminEmptyState("Nog geen synchronisatietaken.")
+			} else {
+				<div class="overflow-x-auto rounded-xl border border-stone-200">
+					<table class="min-w-full divide-y divide-stone-200 text-sm">
+						<thead class="bg-stone-50 text-left text-xs font-semibold uppercase tracking-wide text-neutral-500">
+							<tr>
+								<th class="px-4 py-3">Kassadag</th>
+								<th class="px-4 py-3">Status</th>
+								<th class="px-4 py-3 text-right">Pogingen</th>
+								<th class="px-4 py-3">Gestart</th>
+								<th class="px-4 py-3">Volgende poging</th>
+								<th class="px-4 py-3">Fout</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-stone-100 bg-white">
+							for _, row := range view.Jobs {
+								<tr>
+									<td class="whitespace-nowrap px-4 py-3 font-medium text-neutral-900">{ row.DayLabel }</td>
+									<td class="whitespace-nowrap px-4 py-3 text-neutral-700">{ row.StatusLabel }</td>
+									<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-neutral-700">{ fmt.Sprintf("%d", row.Job.Attempts) }</td>
+									<td class="whitespace-nowrap px-4 py-3 text-neutral-600">{ row.StartedLabel }</td>
+									<td class="whitespace-nowrap px-4 py-3 text-neutral-600">{ row.NextLabel }</td>
+									<td class="px-4 py-3 text-neutral-600">{ row.Error }</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</section>
+
+		<section class="space-y-3">
+			<div>
+				@components.AdminSectionTitle("Kassa-accounts")
+				<p class="mt-2 text-sm text-neutral-500">Koppel een account door hetzelfde debiteurnummer in te vullen bij een lid of groep. Persoonlijke accounts horen bij een lid; gedeelde BEER-accounts bij een groep.</p>
+			</div>
+			if len(view.Accounts) == 0 {
+				@components.AdminEmptyState("Nog geen kassa-accounts opgehaald.")
+			} else {
+				<div class="overflow-x-auto rounded-xl border border-stone-200">
+					<table class="min-w-full divide-y divide-stone-200 text-sm">
+						<thead class="bg-stone-50 text-left text-xs font-semibold uppercase tracking-wide text-neutral-500">
+							<tr>
+								<th class="px-4 py-3">Debiteurnr.</th>
+								<th class="px-4 py-3">Naam in kassa</th>
+								<th class="px-4 py-3">Type</th>
+								<th class="px-4 py-3 text-right">Saldo</th>
+								<th class="px-4 py-3">Actief</th>
+								<th class="px-4 py-3">Gekoppeld aan</th>
+								<th class="px-4 py-3">Laatst gezien</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-stone-100 bg-white">
+							for _, row := range view.Accounts {
+								<tr class={ templ.KV("bg-amber-50/60", !row.Mapped) }>
+									<td class="whitespace-nowrap px-4 py-3 font-medium text-neutral-900">{ row.DebtorLabel }</td>
+									<td class="px-4 py-3 text-neutral-900">{ row.Account.Name }</td>
+									<td class="whitespace-nowrap px-4 py-3 text-neutral-600">{ row.TypeLabel }</td>
+									<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-neutral-900">{ row.BalanceLabel }</td>
+									<td class="whitespace-nowrap px-4 py-3 text-neutral-600">
+										if row.Account.IsActive {
+											Actief
+										} else {
+											Inactief
+										}
+									</td>
+									<td class="px-4 py-3">
+										if row.Mapped {
+											<a href={ templ.URL(row.OwnerHref) } class="link">{ row.OwnerName }</a>
+										} else {
+											<span class="text-amber-800">Niet gekoppeld</span>
+										}
+									</td>
+									<td class="whitespace-nowrap px-4 py-3 text-neutral-600">{ row.LastSeenLabel }</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</section>
+	</div>
+}

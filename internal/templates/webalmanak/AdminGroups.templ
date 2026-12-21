@@ -199,6 +199,7 @@ templ adminGroupForm(view AdminGroupEditorView) {
 		startDate := ""
 		endDate := ""
 		image := "/static/img/placeholder-group.png"
+		debtorNumber := ""
 		groupType := "commissie"
 		submitLabel := "Groep aanmaken"
 		formAttrs := templ.Attributes{
@@ -218,6 +219,9 @@ templ adminGroupForm(view AdminGroupEditorView) {
 			}
 			if view.Group.Image != "" {
 				image = view.Group.Image
+			}
+			if view.Group.DebtorNumber != nil {
+				debtorNumber = fmt.Sprintf("%d", *view.Group.DebtorNumber)
 			}
 			if view.Group.GroupType != "" {
 				groupType = view.Group.GroupType
@@ -297,6 +301,8 @@ templ adminGroupForm(view AdminGroupEditorView) {
 				@components.InputField("E-mail", "email", "group-email", email, "email", "groep@sjb.nl", templ.Attributes{"maxlength": "255"})
 				@components.InputField("Website", "website", "group-website", website, "text", "https://...", templ.Attributes{"maxlength": "255"})
 			</div>
+			@components.InputField("Debiteurnummer", "debtor_number", "group-debtor-number", debtorNumber, "number", "Bijv. 1234", templ.Attributes{"min": "1", "step": "1", "inputmode": "numeric"})
+			<p class="-mt-2 text-xs text-neutral-500">Vul het debiteurnummer uit de kassa in. Laat leeg om de koppeling te verwijderen.</p>
 			@components.TextareaField("Beschrijving", "description", "group-description", description, "Korte omschrijving van de groep", 4, templ.Attributes{"maxlength": "2048"})
 			<div class="pt-1">
 				@components.SubmitButton(submitLabel, templ.Attributes{})

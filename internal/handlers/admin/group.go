@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -208,6 +209,16 @@ func (h *GroupHandler) saveGroup(w http.ResponseWriter, r *http.Request, groupID
 		return
 	}
 
+	var existingDebtor *uint
+	if existing != nil {
+		existingDebtor = existing.DebtorNumber
+	}
+	debtorNumber, _, err := parseDebtorNumber(r, existingDebtor)
+	if err != nil {
+		renderFormError(w, r, "group-form-error", err.Error())
+		return
+	}
+
 	groupType := strings.TrimSpace(r.FormValue("group_type"))
 	if !webalmanaktemplates.AdminGroupTypeIsValid(groupType) {
 		renderFormError(w, r, "group-form-error", "Kies een geldig groepstype.")
@@ -239,21 +250,26 @@ func (h *GroupHandler) saveGroup(w http.ResponseWriter, r *http.Request, groupID
 	}
 
 	group := &store.Group{
-		Name:        details.Name,
-		Prefix:      prefix,
-		Email:       details.Email,
-		Website:     details.Website,
-		GroupType:   groupType,
-		StartDate:   details.StartDate,
-		EndDate:     details.EndDate,
-		Description: details.Description,
-		Image:       image,
+		Name:         details.Name,
+		Prefix:       prefix,
+		Email:        details.Email,
+		Website:      details.Website,
+		GroupType:    groupType,
+		StartDate:    details.StartDate,
+		EndDate:      details.EndDate,
+		Description:  details.Description,
+		Image:        image,
+		DebtorNumber: debtorNumber,
 	}
 	if existing != nil {
 		group.ID = existing.ID
 	}
 
 	if err := h.groupStore.SaveGroup(group, parentID); err != nil {
+		if errors.Is(err, store.ErrDebtorNumberInUse) {
+			renderFormError(w, r, "group-form-error", debtorNumberErrorMessage(err))
+			return
+		}
 		http.Error(w, "Error saving group", http.StatusInternalServerError)
 		return
 	}
