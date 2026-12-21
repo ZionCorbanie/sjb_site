@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -314,22 +315,88 @@ func (h *FormsManageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/formulieren/beheer", http.StatusSeeOther)
 }
 
-func formResponsesView(r *http.Request, form *store.Form, schema forms.Schema, submissions *[]store.FormSubmission) templates.AdminFormResponsesView {
+func formResponsesView(r *http.Request, form *store.Form, schema forms.Schema, submissions *[]store.FormSubmission, searchQuery string) templates.AdminFormResponsesView {
+	searchQuery = strings.TrimSpace(searchQuery)
 	view := templates.AdminFormResponsesView{
-		Form:      *form,
-		Total:     len(*submissions),
-		IsAdmin:   middleware.IsAdmin(r.Context()),
-		ExportURL: fmt.Sprintf("/formulieren/beheer/%d/export.csv", form.ID),
-		EditURL:   fmt.Sprintf("/formulieren/beheer/%d", form.ID),
+		Form:        *form,
+		TotalAll:    len(*submissions),
+		SearchQuery: searchQuery,
+		IsAdmin:     middleware.IsAdmin(r.Context()),
+		ExportURL:   fmt.Sprintf("/formulieren/beheer/%d/export.csv", form.ID),
+		EditURL:     fmt.Sprintf("/formulieren/beheer/%d", form.ID),
 	}
-	fieldIDs := map[string]bool{}
+
+	type responseColumn struct {
+		fieldID string
+		label   string
+		field   forms.Field
+		known   bool
+	}
+	columns := make([]responseColumn, 0, len(schema.Fields))
+	knownFieldIDs := map[string]bool{}
 	for _, field := range schema.Fields {
-		if forms.IsAnswerableFieldType(field.Type) {
-			fieldIDs[field.ID] = true
+		if !forms.IsAnswerableFieldType(field.Type) {
+			continue
 		}
+		knownFieldIDs[field.ID] = true
+		label := strings.TrimSpace(field.Label)
+		if label == "" {
+			label = "Vraag"
+		}
+		columns = append(columns, responseColumn{
+			fieldID: field.ID,
+			label:   label,
+			field:   field,
+			known:   true,
+		})
 	}
+
+	parsedAnswers := make([]map[string][]string, 0, len(*submissions))
+	unknownFieldIDs := map[string]bool{}
 	for _, submission := range *submissions {
 		answers, _ := forms.ParseAnswers(submission.AnswersJSON)
+		parsedAnswers = append(parsedAnswers, answers)
+		for fieldID := range answers {
+			if !knownFieldIDs[fieldID] {
+				unknownFieldIDs[fieldID] = true
+			}
+		}
+	}
+	var unknownIDs []string
+	for fieldID := range unknownFieldIDs {
+		unknownIDs = append(unknownIDs, fieldID)
+	}
+	sort.Strings(unknownIDs)
+	for _, fieldID := range unknownIDs {
+		columns = append(columns, responseColumn{
+			fieldID: fieldID,
+			label:   "Vraag (niet meer in formulier)",
+		})
+	}
+
+	tokens := strings.Fields(strings.ToLower(searchQuery))
+	matchesSearch := func(submission store.FormSubmission) bool {
+		if len(tokens) == 0 {
+			return true
+		}
+		name := strings.ToLower(submission.Name)
+		email := ""
+		if submission.Email != nil {
+			email = strings.ToLower(*submission.Email)
+		}
+		for _, token := range tokens {
+			if !strings.Contains(name, token) && !strings.Contains(email, token) {
+				return false
+			}
+		}
+		return true
+	}
+
+	for index, submission := range *submissions {
+		if !matchesSearch(submission) {
+			continue
+		}
+		answers := parsedAnswers[index]
 		item := templates.AdminFormResponseItem{
 			Submission:     submission,
 			RespondentType: "Extern",
@@ -344,36 +411,20 @@ func formResponsesView(r *http.Request, form *store.Form, schema forms.Schema, s
 		if submission.Phone != nil {
 			item.Phone = *submission.Phone
 		}
-		for _, field := range schema.Fields {
-			if !forms.IsAnswerableFieldType(field.Type) {
-				continue
-			}
-			label := strings.TrimSpace(field.Label)
-			if label == "" {
-				label = "Vraag"
+		for _, column := range columns {
+			value := strings.Join(answers[column.fieldID], ", ")
+			if column.known {
+				value = forms.FormatAnswer(column.field, answers[column.fieldID])
 			}
 			item.Answers = append(item.Answers, templates.AdminFormResponseAnswer{
-				FieldID: field.ID,
-				Label:   label,
-				Value:   forms.FormatAnswer(field, answers[field.ID]),
-			})
-		}
-		var unknownIDs []string
-		for fieldID := range answers {
-			if !fieldIDs[fieldID] {
-				unknownIDs = append(unknownIDs, fieldID)
-			}
-		}
-		sort.Strings(unknownIDs)
-		for _, fieldID := range unknownIDs {
-			item.Answers = append(item.Answers, templates.AdminFormResponseAnswer{
-				FieldID: fieldID,
-				Label:   "Vraag (niet meer in formulier)",
-				Value:   strings.Join(answers[fieldID], ", "),
+				FieldID: column.fieldID,
+				Label:   column.label,
+				Value:   value,
 			})
 		}
 		view.Items = append(view.Items, item)
 	}
+	view.Total = len(view.Items)
 	return view
 }
 
@@ -410,8 +461,43 @@ func (h *FormsManageHandler) Responses(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error getting submissions", http.StatusInternalServerError)
 		return
 	}
-	view := formResponsesView(r, form, schema, submissions)
+	view := formResponsesView(r, form, schema, submissions, r.URL.Query().Get("q"))
 	RenderCardPage(w, r, form.Title+" - Reacties - Sint Jansbrug", templates.AdminFormResponses(view))
+}
+
+func (h *FormsManageHandler) DeleteSubmission(w http.ResponseWriter, r *http.Request) {
+	form, _, ok := h.loadFormAndSchema(w, r)
+	if !ok {
+		return
+	}
+	submissionID, err := strconv.ParseUint(chi.URLParam(r, "submissionId"), 10, 64)
+	if err != nil || submissionID == 0 {
+		http.Error(w, "Ongeldige reactie", http.StatusBadRequest)
+		return
+	}
+	submission, err := h.formStore.GetSubmission(form.ID, uint(submissionID))
+	if err != nil {
+		http.Error(w, "Error getting submission", http.StatusInternalServerError)
+		return
+	}
+	if submission == nil {
+		http.NotFound(w, r)
+		return
+	}
+	if err := h.formStore.DeleteSubmission(form.ID, uint(submissionID)); err != nil {
+		http.Error(w, "Error deleting submission", http.StatusInternalServerError)
+		return
+	}
+	RecordActivity(h.activityStore, r, "form", "submission_deleted", form.ID, fmt.Sprintf("Reactie van “%s” op formulier “%s” verwijderd", submission.Name, form.Title))
+	target := fmt.Sprintf("/formulieren/beheer/%d/reacties", form.ID)
+	query := strings.TrimSpace(r.FormValue("q"))
+	if query != "" {
+		if len([]rune(query)) > 255 {
+			query = string([]rune(query)[:255])
+		}
+		target += "?q=" + url.QueryEscape(query)
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
 func (h *FormsManageHandler) ExportCSV(w http.ResponseWriter, r *http.Request) {

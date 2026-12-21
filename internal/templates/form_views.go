@@ -3,6 +3,7 @@ package templates
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -49,12 +50,38 @@ type AdminFormResponseItem struct {
 }
 
 type AdminFormResponsesView struct {
-	Form      store.Form
-	Items     []AdminFormResponseItem
-	Total     int
-	IsAdmin   bool
-	ExportURL string
-	EditURL   string
+	Form        store.Form
+	Items       []AdminFormResponseItem
+	Total       int
+	TotalAll    int
+	SearchQuery string
+	IsAdmin     bool
+	ExportURL   string
+	EditURL     string
+}
+
+func truncateResponseText(value string, max int) string {
+	if max <= 3 {
+		return value
+	}
+	runes := []rune(strings.Join(strings.Fields(value), " "))
+	if len(runes) <= max {
+		return string(runes)
+	}
+	return string(runes[:max-3]) + "..."
+}
+
+func formResponsesCountLabel(view AdminFormResponsesView) string {
+	if view.SearchQuery != "" {
+		if view.Total == 1 {
+			return fmt.Sprintf("1 van %d reacties", view.TotalAll)
+		}
+		return fmt.Sprintf("%d van %d reacties", view.Total, view.TotalAll)
+	}
+	if view.Total == 1 {
+		return "1 reactie"
+	}
+	return fmt.Sprintf("%d reacties", view.Total)
 }
 
 type FormFillView struct {
@@ -130,12 +157,7 @@ func formFirstValue(view FormFillView, fieldID string) string {
 }
 
 func formHasAnswer(view FormFillView, fieldID string, value string) bool {
-	for _, candidate := range formAnswerValues(view, fieldID) {
-		if candidate == value {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(formAnswerValues(view, fieldID), value)
 }
 
 func formFieldError(view FormFillView, fieldID string) string {

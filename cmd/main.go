@@ -258,6 +258,7 @@ func main() {
 				r.Post("/{formId}", handler.Update)
 				r.Post("/{formId}/delete", handler.Delete)
 				r.Get("/{formId}/reacties", handler.Responses)
+				r.Post("/{formId}/reacties/{submissionId}/delete", handler.DeleteSubmission)
 				r.Get("/{formId}/export.csv", handler.ExportCSV)
 				r.Get("/{formId}/qr.png", handler.QRCode)
 			})

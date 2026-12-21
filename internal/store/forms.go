@@ -75,8 +75,10 @@ type FormStore interface {
 	ListForms() (*[]Form, error)
 	CountSubmissions(formID uint) (int64, error)
 	GetSubmissionByUser(formID uint, userID uint) (*FormSubmission, error)
+	GetSubmission(formID uint, submissionID uint) (*FormSubmission, error)
 	GetSubmissions(formID uint) (*[]FormSubmission, error)
 	CreateSubmission(submission *FormSubmission) error
+	DeleteSubmission(formID uint, submissionID uint) error
 }
 
 type RoleStore interface {

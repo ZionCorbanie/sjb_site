@@ -13,7 +13,6 @@ templ AdminForms(view AdminFormListView) {
 			@adminPageHeader("Formulieren beheren", "Maak formulieren, beheer de periode en bekijk of exporteer reacties.")
 			<div class="flex flex-wrap items-center gap-4 text-sm">
 				if view.IsAdmin {
-					<a href="/admin/rollen" class="link">Rollen beheren</a>
 					<a href="/admin" class="link">Terug naar beheer</a>
 				} else {
 					<a href="/leden" class="link">Terug naar ledenportaal</a>
@@ -44,15 +43,15 @@ templ AdminForms(view AdminFormListView) {
 									} else {
 										<span>{ item.Status }</span>
 									}
-									<span>·</span>
+									<span>-</span>
 									<span>{ formPeriodLabel(item.Form) }</span>
-									<span>·</span>
+									<span>-</span>
 									if item.Form.ExternalAllowed {
 										<span>Leden en externen</span>
 									} else {
 										<span>Alleen leden</span>
 									}
-									<span>·</span>
+									<span>-</span>
 									<span>{ fmt.Sprintf("%d reacties", item.ResponseCount) }</span>
 								</div>
 							</div>
@@ -167,8 +166,8 @@ templ AdminFormResponses(view AdminFormResponsesView) {
 	<div class="space-y-6">
 		<div class="flex flex-wrap items-start justify-between gap-3">
 			<div>
-				@adminPageHeader("Reacties: "+view.Form.Title, "Bekijk ingestuurde antwoorden of download ze als CSV-bestand.")
-				<p class="mt-1 text-sm text-neutral-500">{ fmt.Sprintf("%d reacties", view.Total) }</p>
+				@adminPageHeader("Reacties: "+view.Form.Title, "Bekijk ingestuurde antwoorden, zoek op naam of e-mail of download ze als CSV-bestand.")
+				<p class="mt-1 text-sm text-neutral-500">{ formResponsesCountLabel(view) }</p>
 			</div>
 			<div class="flex flex-wrap items-center gap-4 text-sm">
 				<a href={ templ.URL(view.EditURL) } class="link">Formulier bewerken</a>
@@ -177,35 +176,89 @@ templ AdminFormResponses(view AdminFormResponsesView) {
 			</div>
 		</div>
 
-		if len(view.Items) == 0 {
+		<form method="get" action={ fmt.Sprintf("/formulieren/beheer/%d/reacties", view.Form.ID) } class="flex flex-wrap items-end gap-3">
+			<div class="min-w-0 sm:min-w-72 sm:flex-1">
+				<label for="response-search" class="block text-sm/6 font-medium text-gray-900">Zoek op naam of e-mail</label>
+				<input
+					id="response-search"
+					type="search"
+					name="q"
+					value={ view.SearchQuery }
+					placeholder="Naam of e-mailadres van de invuller"
+					class={ adminFieldInputClass }
+				/>
+			</div>
+			<div class="flex items-center gap-3">
+				@components.SubmitButton("Zoeken", templ.Attributes{})
+				if view.SearchQuery != "" {
+					<a href={ templ.URL(fmt.Sprintf("/formulieren/beheer/%d/reacties", view.Form.ID)) } class="text-sm link">Wissen</a>
+				}
+			</div>
+		</form>
+
+		if view.TotalAll == 0 {
 			@adminEmptyState("Nog geen reacties op dit formulier.")
+		} else if len(view.Items) == 0 {
+			@adminEmptyState("Geen reacties gevonden voor deze zoekopdracht.")
 		} else {
-			<div class="space-y-6">
-				for _, item := range view.Items {
-					<article class="rounded-md border border-stone-200 p-4">
-						<div class="flex flex-col gap-1 border-b border-stone-100 pb-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-							<div>
-								<h2 class="font-medium text-neutral-900">{ item.Submission.Name }</h2>
-								<p class="text-xs text-neutral-500">{ formsResponseSummary(item) }</p>
-							</div>
-							<span class="shrink-0 text-xs text-neutral-500">{ item.CreatedAt }</span>
-						</div>
-						<dl class="mt-3 grid gap-3 sm:grid-cols-2">
-							for _, answer := range item.Answers {
-								<div class="min-w-0">
-									<dt class="text-xs font-medium text-neutral-500">{ answer.Label }</dt>
-									<dd class="mt-0.5 whitespace-pre-line text-sm text-neutral-900">
+			<div class="max-h-[70vh] overflow-auto rounded-md border border-stone-200">
+				<table class="min-w-full divide-y divide-stone-200 text-left text-sm">
+					<thead class="sticky top-0 z-10 bg-stone-100 text-xs font-medium text-neutral-600">
+						<tr>
+							<th class="whitespace-nowrap px-3 py-2">Datum</th>
+							<th class="whitespace-nowrap px-3 py-2">Naam</th>
+							<th class="whitespace-nowrap px-3 py-2">Type</th>
+							<th class="whitespace-nowrap px-3 py-2">E-mail</th>
+							<th class="whitespace-nowrap px-3 py-2">Telefoon</th>
+							if len(view.Items) > 0 {
+								for _, answer := range view.Items[0].Answers {
+									<th class="whitespace-nowrap px-3 py-2">{ answer.Label }</th>
+								}
+							}
+							<th class="whitespace-nowrap px-3 py-2 text-right">Acties</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-stone-100 bg-white">
+						for _, item := range view.Items {
+							<tr class="align-top hover:bg-stone-50">
+								<td class="whitespace-nowrap px-3 py-2 text-neutral-500">{ item.CreatedAt }</td>
+								<td class="px-3 py-2 font-medium text-neutral-900">{ item.Submission.Name }</td>
+								<td class="whitespace-nowrap px-3 py-2 text-neutral-600">{ item.RespondentType }</td>
+								<td class="px-3 py-2 text-neutral-700">
+									if item.Email != "" {
+										{ item.Email }
+									} else {
+										<span class="text-neutral-400">—</span>
+									}
+								</td>
+								<td class="whitespace-nowrap px-3 py-2 text-neutral-700">
+									if item.Phone != "" {
+										{ item.Phone }
+									} else {
+										<span class="text-neutral-400">—</span>
+									}
+								</td>
+								for _, answer := range item.Answers {
+									<td class="max-w-72 px-3 py-2 text-neutral-900">
 										if answer.Value != "" {
-											{ answer.Value }
+											<span title={ answer.Value }>{ truncateResponseText(answer.Value, 80) }</span>
 										} else {
 											<span class="text-neutral-400">—</span>
 										}
-									</dd>
-								</div>
-							}
-						</dl>
-					</article>
-				}
+									</td>
+								}
+								<td class="whitespace-nowrap px-3 py-2 text-right">
+									<form method="post" action={ fmt.Sprintf("/formulieren/beheer/%d/reacties/%d/delete", view.Form.ID, item.Submission.ID) } class="inline" onsubmit="return confirm('Weet je zeker dat je deze reactie wilt verwijderen?')">
+										if view.SearchQuery != "" {
+											<input type="hidden" name="q" value={ view.SearchQuery }/>
+										}
+										<button type="submit" class="cursor-pointer text-xs text-red-600 hover:text-red-700 hover:underline">Verwijderen</button>
+									</form>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
 			</div>
 		}
 	</div>

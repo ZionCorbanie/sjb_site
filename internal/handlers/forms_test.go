@@ -106,6 +106,28 @@ func (s *stubFormStore) GetSubmissionByUser(formID uint, userID uint) (*store.Fo
 	return nil, nil
 }
 
+func (s *stubFormStore) GetSubmission(formID uint, submissionID uint) (*store.FormSubmission, error) {
+	for _, submission := range s.submissions {
+		if submission.FormID == formID && submission.ID == submissionID {
+			copied := submission
+			return &copied, nil
+		}
+	}
+	return nil, nil
+}
+
+func (s *stubFormStore) DeleteSubmission(formID uint, submissionID uint) error {
+	kept := []store.FormSubmission{}
+	for _, submission := range s.submissions {
+		if submission.FormID == formID && submission.ID == submissionID {
+			continue
+		}
+		kept = append(kept, submission)
+	}
+	s.submissions = kept
+	return nil
+}
+
 func (s *stubFormStore) GetSubmissions(formID uint) (*[]store.FormSubmission, error) {
 	result := []store.FormSubmission{}
 	for _, submission := range s.submissions {
@@ -397,6 +419,88 @@ func TestPublicFormSubmitHoneypotPretendsSuccessWithoutStoring(t *testing.T) {
 	}
 	if len(formStore.submissions) != 0 {
 		t.Fatalf("expected honeypot submission not to be stored")
+	}
+}
+
+func TestFormResponsesTableSearchTruncateAndDelete(t *testing.T) {
+	formStore := newStubFormStore()
+	schema := forms.Schema{Fields: []forms.Field{
+		{ID: "f_note", Type: forms.FieldLongText, Label: "Lange opmerking"},
+	}}
+	schemaRaw, _ := forms.MarshalSchema(schema)
+	form := &store.Form{
+		Title:      "Zoekformulier",
+		Token:      "f_search",
+		Published:  true,
+		StartsAt:   time.Now().Add(-time.Hour),
+		EndsAt:     time.Now().Add(time.Hour),
+		SchemaJSON: schemaRaw,
+	}
+	if err := formStore.CreateForm(form); err != nil {
+		t.Fatalf("create form: %v", err)
+	}
+	longAnswer := strings.Repeat("x", 120)
+	answers, _ := forms.MarshalAnswers(map[string][]string{"f_note": {longAnswer}})
+	aliceEmail := "alice@example.com"
+	bobEmail := "bob@example.com"
+	formStore.submissions = append(formStore.submissions,
+		store.FormSubmission{ID: 1, FormID: form.ID, Name: "Alice Jansen", Email: &aliceEmail, AnswersJSON: answers, CreatedAt: time.Date(2026, 12, 20, 12, 0, 0, 0, time.Local)},
+		store.FormSubmission{ID: 2, FormID: form.ID, Name: "Bob de Vries", Email: &bobEmail, AnswersJSON: `{"f_note":["Kort"]}`, CreatedAt: time.Date(2026, 12, 20, 13, 0, 0, 0, time.Local)},
+	)
+	handler := NewFormsManageHandler(FormsManageHandlerParams{FormStore: formStore})
+
+	// Search by name and e-mail, with case-insensitive matching.
+	for _, query := range []string{"alice", "ALICE@EXAMPLE.COM"} {
+		req := withHandlerFormParams(httptest.NewRequest(http.MethodGet, "/formulieren/beheer/1/reacties?q="+query, nil), map[string]string{"formId": "1"})
+		rec := httptest.NewRecorder()
+		handler.Responses(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200 searching %q, got %d", query, rec.Code)
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, "Alice Jansen") || strings.Contains(body, "Bob de Vries") {
+			t.Fatalf("expected only Alice for query %q", query)
+		}
+		if !strings.Contains(body, "1 van 2 reacties") {
+			t.Fatalf("expected search count label, got body")
+		}
+		for _, want := range []string{"overflow-auto", "sticky top-0", "Zoek op naam of e-mail", `action="/formulieren/beheer/1/reacties/1/delete"`, longAnswer[:77] + "..."} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("expected %q in responses table for query %q", want, query)
+			}
+		}
+	}
+
+	// Search without matches shows empty state and clear link.
+	emptyReq := withHandlerFormParams(httptest.NewRequest(http.MethodGet, "/formulieren/beheer/1/reacties?q=nobody", nil), map[string]string{"formId": "1"})
+	emptyRec := httptest.NewRecorder()
+	handler.Responses(emptyRec, emptyReq)
+	if !strings.Contains(emptyRec.Body.String(), "Geen reacties gevonden voor deze zoekopdracht.") {
+		t.Fatalf("expected no-search-results message")
+	}
+
+	// Delete one response and preserve the search query.
+	deleteBody := strings.NewReader("q=alice")
+	deleteReq := withHandlerFormParams(httptest.NewRequest(http.MethodPost, "/formulieren/beheer/1/reacties/1/delete", deleteBody), map[string]string{"formId": "1", "submissionId": "1"})
+	deleteReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	deleteRec := httptest.NewRecorder()
+	handler.DeleteSubmission(deleteRec, deleteReq)
+	if deleteRec.Code != http.StatusSeeOther {
+		t.Fatalf("expected redirect after delete, got %d: %s", deleteRec.Code, deleteRec.Body.String())
+	}
+	if location := deleteRec.Header().Get("Location"); location != "/formulieren/beheer/1/reacties?q=alice" {
+		t.Fatalf("expected redirect preserving query, got %q", location)
+	}
+	if len(formStore.submissions) != 1 || formStore.submissions[0].ID != 2 {
+		t.Fatalf("expected Alice's response to be deleted, got %+v", formStore.submissions)
+	}
+
+	// Deleting a missing response returns 404.
+	missingReq := withHandlerFormParams(httptest.NewRequest(http.MethodPost, "/formulieren/beheer/1/reacties/999/delete", nil), map[string]string{"formId": "1", "submissionId": "999"})
+	missingRec := httptest.NewRecorder()
+	handler.DeleteSubmission(missingRec, missingReq)
+	if missingRec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 deleting missing submission, got %d", missingRec.Code)
 	}
 }
 

@@ -85,6 +85,22 @@ func (s *FormStore) GetSubmissionByUser(formID uint, userID uint) (*store.FormSu
 	return &submission, nil
 }
 
+func (s *FormStore) GetSubmission(formID uint, submissionID uint) (*store.FormSubmission, error) {
+	var submission store.FormSubmission
+	err := s.db.Where("form_id = ? AND id = ?", formID, submissionID).First(&submission).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &submission, nil
+}
+
+func (s *FormStore) DeleteSubmission(formID uint, submissionID uint) error {
+	return s.db.Where("form_id = ? AND id = ?", formID, submissionID).Delete(&store.FormSubmission{}).Error
+}
+
 func (s *FormStore) GetSubmissions(formID uint) (*[]store.FormSubmission, error) {
 	var submissions []store.FormSubmission
 	if err := s.db.Where("form_id = ?", formID).Order("created_at ASC, id ASC").Find(&submissions).Error; err != nil {
