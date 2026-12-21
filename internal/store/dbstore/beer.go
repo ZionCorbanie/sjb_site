@@ -78,18 +78,6 @@ func (s *BeerStore) EnsureBeerPlaceholderAccount(posClientID int64) (*store.Beer
 	return &account, nil
 }
 
-func (s *BeerStore) GetBeerAccountByID(id uint) (*store.BeerAccount, error) {
-	var account store.BeerAccount
-	err := s.db.Where("id = ?", id).First(&account).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &account, nil
-}
-
 func (s *BeerStore) GetBeerAccountByDebtorNumber(debtorNumber uint) (*store.BeerAccount, error) {
 	var account store.BeerAccount
 	err := s.db.Where("debtor_number = ?", debtorNumber).Order("pos_client_id ASC").First(&account).Error
@@ -105,15 +93,6 @@ func (s *BeerStore) GetBeerAccountByDebtorNumber(debtorNumber uint) (*store.Beer
 func (s *BeerStore) GetAllBeerAccounts() ([]store.BeerAccount, error) {
 	var accounts []store.BeerAccount
 	err := s.db.Order("debtor_number IS NULL, debtor_number ASC, name ASC").Find(&accounts).Error
-	return accounts, err
-}
-
-func (s *BeerStore) GetBeerAccountsByPosClientIDs(ids []int64) ([]store.BeerAccount, error) {
-	if len(ids) == 0 {
-		return []store.BeerAccount{}, nil
-	}
-	var accounts []store.BeerAccount
-	err := s.db.Where("pos_client_id IN ?", ids).Find(&accounts).Error
 	return accounts, err
 }
 

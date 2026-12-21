@@ -78,8 +78,6 @@ func TestNewRESTClientValidatesConfig(t *testing.T) {
 		{name: "malformed url", mutate: func(c *RESTConfig) { c.BaseURL = "not a url" }, wantErr: "POS_URL is geen geldige http(s)-URL"},
 		{name: "query in url", mutate: func(c *RESTConfig) { c.BaseURL = "http://pos.example:3064/api?x=1" }, wantErr: "POS_URL mag geen query of fragment bevatten"},
 		{name: "fragment in url", mutate: func(c *RESTConfig) { c.BaseURL = "http://pos.example:3064/api#x" }, wantErr: "POS_URL mag geen query of fragment bevatten"},
-		{name: "soap url", mutate: func(c *RESTConfig) { c.BaseURL = "https://pos.example:3063/shield/tpapi/soap/ITPAPIPOS" }, wantErr: "POS_URL is een SOAP/WSDL-adres"},
-		{name: "wsdl url", mutate: func(c *RESTConfig) { c.BaseURL = "http://pos.example:3063/wsdl/ITPAPIPOS" }, wantErr: "POS_URL is een SOAP/WSDL-adres"},
 		{name: "missing database", mutate: func(c *RESTConfig) { c.Database = "  " }, wantErr: "POS_DATABASE is niet ingesteld"},
 		{name: "missing username", mutate: func(c *RESTConfig) { c.Username = " " }, wantErr: "POS-inloggegevens zijn niet volledig ingesteld"},
 		{name: "missing password", mutate: func(c *RESTConfig) { c.Password = "" }, wantErr: "POS-inloggegevens zijn niet volledig ingesteld"},

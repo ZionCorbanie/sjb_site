@@ -45,10 +45,6 @@ func NewRESTClient(cfg RESTConfig) (*RESTClient, error) {
 	if parsed.RawQuery != "" || parsed.Fragment != "" {
 		return nil, errors.New("POS_URL mag geen query of fragment bevatten")
 	}
-	pathLower := strings.ToLower(parsed.Path)
-	if strings.Contains(pathLower, "/soap") || strings.Contains(pathLower, "/wsdl") {
-		return nil, errors.New("POS_URL is een SOAP/WSDL-adres; gebruik de REST-basis-URL (bijvoorbeeld http://host:3064/api)")
-	}
 	cfg.Database = strings.TrimSpace(cfg.Database)
 	if cfg.Database == "" {
 		return nil, errors.New("POS_DATABASE is niet ingesteld")
@@ -230,6 +226,35 @@ type restTransactionOrderItem struct {
 	Quantity    int      `json:"quantity"`
 	SinglePrice float64  `json:"singlePrice"`
 	Price       *float64 `json:"price"`
+}
+
+func parsePOSDateTime(raw string) (time.Time, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return time.Time{}, nil
+	}
+	if parsed, err := time.Parse(time.RFC3339, raw); err == nil {
+		return parsed, nil
+	}
+	for _, layout := range []string{
+		"2006-01-02T15:04:05.999999999-07:00",
+		"2006-01-02T15:04:05-07:00",
+		"2006-01-02 15:04:05",
+	} {
+		if parsed, err := time.Parse(layout, raw); err == nil {
+			return parsed, nil
+		}
+	}
+	// The REST API returns local datetimes without an offset.
+	for _, layout := range []string{
+		"2006-01-02T15:04:05.999999999",
+		"2006-01-02T15:04:05",
+	} {
+		if parsed, err := time.ParseInLocation(layout, raw, Amsterdam()); err == nil {
+			return parsed, nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("ongeldig POS-tijdstip %q", raw)
 }
 
 func (c *RESTClient) GetTurnoverLines(ctx context.Context, from time.Time, till time.Time, onlyPaid bool) ([]POSTurnoverLine, error) {

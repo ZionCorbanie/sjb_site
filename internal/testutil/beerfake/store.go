@@ -123,18 +123,6 @@ func (s *Store) EnsureBeerPlaceholderAccount(posClientID int64) (*store.BeerAcco
 	return &copied, nil
 }
 
-func (s *Store) GetBeerAccountByID(id uint) (*store.BeerAccount, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, account := range s.Accounts {
-		if account.ID == id {
-			copied := cloneAccount(account)
-			return &copied, nil
-		}
-	}
-	return nil, nil
-}
-
 func (s *Store) GetBeerAccountByDebtorNumber(debtorNumber uint) (*store.BeerAccount, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -168,22 +156,6 @@ func (s *Store) GetAllBeerAccounts() ([]store.BeerAccount, error) {
 		}
 		return left.Name < right.Name
 	})
-	return result, nil
-}
-
-func (s *Store) GetBeerAccountsByPosClientIDs(ids []int64) ([]store.BeerAccount, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	wanted := make(map[int64]bool, len(ids))
-	for _, id := range ids {
-		wanted[id] = true
-	}
-	result := []store.BeerAccount{}
-	for _, account := range s.Accounts {
-		if wanted[account.PosClientID] {
-			result = append(result, cloneAccount(account))
-		}
-	}
 	return result, nil
 }
 

@@ -94,6 +94,31 @@ func (e *Engine) SyncNow(ctx context.Context, now time.Time) error {
 	})
 }
 
+// QueueRange refreshes accounts and articles and enqueues only the selected
+// kassadagen.
+func (e *Engine) QueueRange(ctx context.Context, from time.Time, to time.Time, now time.Time) error {
+	if !e.Configured() {
+		return ErrPOSNotConfigured
+	}
+	days, err := validateSyncRange(from, to)
+	if err != nil {
+		return err
+	}
+	return e.store.WithBeerSyncLock(ctx, func() error {
+		if err := e.syncCatalogsLocked(ctx, now); err != nil {
+			e.recordError(now, err)
+			return err
+		}
+		for _, day := range days {
+			if err := e.store.EnqueueBeerSyncJob(day, now, true); err != nil {
+				e.recordError(now, err)
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 func (e *Engine) RunDaily(ctx context.Context, now time.Time) error {
 	if !e.Configured() {
 		return ErrPOSNotConfigured
@@ -126,17 +151,9 @@ func (e *Engine) EnqueueBackfill(from time.Time, to time.Time, now time.Time) er
 	if !e.Configured() {
 		return ErrPOSNotConfigured
 	}
-	from = NormalizeDate(from)
-	to = NormalizeDate(to)
-	if to.Before(from) {
-		return errors.New("De einddatum mag niet voor de startdatum liggen.")
-	}
-	days := DaysBetween(from, to)
-	if len(days) == 0 {
-		return errors.New("Kies een geldige periode.")
-	}
-	if len(days) > maxBackfillDays {
-		return fmt.Errorf("Backfill kan maximaal %d dagen per keer bevatten.", maxBackfillDays)
+	days, err := validateSyncRange(from, to)
+	if err != nil {
+		return err
 	}
 	for _, day := range days {
 		if err := e.store.EnqueueBeerSyncJob(day, now, true); err != nil {
@@ -144,6 +161,29 @@ func (e *Engine) EnqueueBackfill(from time.Time, to time.Time, now time.Time) er
 		}
 	}
 	return nil
+}
+
+// ValidateSyncRange checks that a sync period is valid and within the maximum
+// number of kassadagen per operation.
+func ValidateSyncRange(from time.Time, to time.Time) error {
+	_, err := validateSyncRange(from, to)
+	return err
+}
+
+func validateSyncRange(from time.Time, to time.Time) ([]time.Time, error) {
+	from = NormalizeDate(from)
+	to = NormalizeDate(to)
+	if to.Before(from) {
+		return nil, errors.New("De einddatum mag niet voor de startdatum liggen.")
+	}
+	days := DaysBetween(from, to)
+	if len(days) == 0 {
+		return nil, errors.New("Kies een geldige periode.")
+	}
+	if len(days) > maxBackfillDays {
+		return nil, fmt.Errorf("Backfill kan maximaal %d dagen per keer bevatten.", maxBackfillDays)
+	}
+	return days, nil
 }
 
 func (e *Engine) EnqueueDay(day time.Time, now time.Time) error {
@@ -180,7 +220,7 @@ func (e *Engine) catchUp(ctx context.Context, now time.Time) {
 		e.logger.Error("Beer sync status lezen mislukt", slog.Any("err", err))
 		return
 	}
-	if state.LastAccountsSyncAt == nil || now.Sub(*state.LastAccountsSyncAt) > 12*time.Hour {
+	if state.LastError != "" || state.LastAccountsSyncAt == nil || now.Sub(*state.LastAccountsSyncAt) > 12*time.Hour {
 		if err := e.SyncNow(ctx, now); err != nil && !errors.Is(err, store.ErrBeerSyncLocked) {
 			e.logger.Warn("Beer catch-up mislukt", slog.Any("err", err))
 		}
@@ -224,11 +264,7 @@ func (e *Engine) dailyDue(state *store.BeerSyncState, now time.Time) bool {
 }
 
 func (e *Engine) syncSetupLocked(ctx context.Context, now time.Time, markScheduled bool) error {
-	if err := e.syncAccounts(ctx, now); err != nil {
-		e.recordError(now, err)
-		return err
-	}
-	if err := e.syncArticles(ctx, now); err != nil {
+	if err := e.syncCatalogsLocked(ctx, now); err != nil {
 		e.recordError(now, err)
 		return err
 	}
@@ -249,6 +285,13 @@ func (e *Engine) syncSetupLocked(ctx context.Context, now time.Time, markSchedul
 		state.LastScheduledDate = now.In(amsterdamLocation).Format(dateLayout)
 	}
 	return e.store.SaveBeerSyncState(state)
+}
+
+func (e *Engine) syncCatalogsLocked(ctx context.Context, now time.Time) error {
+	if err := e.syncAccounts(ctx, now); err != nil {
+		return err
+	}
+	return e.syncArticles(ctx, now)
 }
 
 func (e *Engine) syncAccounts(ctx context.Context, now time.Time) error {
@@ -332,6 +375,17 @@ func (e *Engine) recordError(now time.Time, cause error) {
 	_ = e.store.SaveBeerSyncState(state)
 }
 
+func (e *Engine) clearError() {
+	state, err := e.store.GetBeerSyncState()
+	if err != nil || state.LastError == "" {
+		return
+	}
+	state.LastError = ""
+	if err := e.store.SaveBeerSyncState(state); err != nil {
+		e.logger.Warn("Beer sync status bijwerken mislukt", slog.Any("err", err))
+	}
+}
+
 func (e *Engine) processDueLocked(ctx context.Context, now time.Time, limit int) (int, error) {
 	processed := 0
 	var firstErr error
@@ -361,6 +415,9 @@ func (e *Engine) processDueLocked(ctx context.Context, now time.Time, limit int)
 		if err := e.store.CompleteBeerSyncJob(job.ID, now); err != nil {
 			return processed, err
 		}
+	}
+	if processed > 0 && firstErr == nil {
+		e.clearError()
 	}
 	return processed, firstErr
 }

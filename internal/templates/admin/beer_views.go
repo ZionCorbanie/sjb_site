@@ -2,11 +2,17 @@ package admin
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	beerdomain "sjb_site/internal/beer"
 	"sjb_site/internal/format"
 	"sjb_site/internal/store"
+)
+
+const (
+	beerMappingLinked   = "linked"
+	beerMappingUnlinked = "unlinked"
 )
 
 type BeerAccountRow struct {
@@ -21,13 +27,12 @@ type BeerAccountRow struct {
 }
 
 type BeerJobRow struct {
-	Job           store.BeerSyncJob
-	DayLabel      string
-	StatusLabel   string
-	StartedLabel  string
-	FinishedLabel string
-	NextLabel     string
-	Error         string
+	Job          store.BeerSyncJob
+	DayLabel     string
+	StatusLabel  string
+	StartedLabel string
+	NextLabel    string
+	Error        string
 }
 
 type BeerAdminView struct {
@@ -44,9 +49,10 @@ type BeerAdminView struct {
 	LastArticlesSync string
 	LastDailySync    string
 	LastError        string
-	LatestClosedDay  string
-	BackfillFrom     string
-	BackfillTo       string
+	Query            string
+	MappingFilter    string
+	SyncFrom         string
+	SyncTo           string
 	SyncDay          string
 }
 
@@ -63,13 +69,13 @@ func NewBeerAdminView(
 		ownerByDebtor[owner.DebtorNumber] = owner
 	}
 
+	latestClosed := beerdomain.LatestClosedDay(now)
 	view := BeerAdminView{
-		Configured:      configured,
-		AccountCount:    len(accounts),
-		LatestClosedDay: beerdomain.LatestClosedDay(now).Format("02-01-2006"),
-		BackfillTo:      beerdomain.LatestClosedDay(now).Format("2006-01-02"),
-		BackfillFrom:    beerdomain.LatestClosedDay(now).AddDate(0, -6, 0).Format("2006-01-02"),
-		SyncDay:         beerdomain.LatestClosedDay(now).Format("2006-01-02"),
+		Configured:   configured,
+		AccountCount: len(accounts),
+		SyncFrom:     latestClosed.AddDate(0, 0, -6).Format("2006-01-02"),
+		SyncTo:       latestClosed.Format("2006-01-02"),
+		SyncDay:      latestClosed.Format("2006-01-02"),
 	}
 	if state != nil {
 		view.LastAccountsSync = syncTimeLabel(state.LastAccountsSyncAt)
@@ -121,9 +127,6 @@ func NewBeerAdminView(
 		if job.StartedAt != nil && !job.StartedAt.IsZero() {
 			row.StartedLabel = job.StartedAt.In(beerdomain.Amsterdam()).Format("02-01-2006 15:04")
 		}
-		if job.FinishedAt != nil && !job.FinishedAt.IsZero() {
-			row.FinishedLabel = job.FinishedAt.In(beerdomain.Amsterdam()).Format("02-01-2006 15:04")
-		}
 		if job.Status == store.BeerSyncJobFailed && !job.NextAttemptAt.IsZero() {
 			row.NextLabel = job.NextAttemptAt.In(beerdomain.Amsterdam()).Format("02-01-2006 15:04")
 		}
@@ -131,6 +134,49 @@ func NewBeerAdminView(
 	}
 
 	return view
+}
+
+// ApplyAccountFilter filters the visible kassa-accounts by name/debtor number
+// and linking state while keeping the summary counts based on all accounts.
+func (v *BeerAdminView) ApplyAccountFilter(query string, mapping string) {
+	v.Query = strings.TrimSpace(query)
+	v.MappingFilter = normalizeBeerMappingFilter(mapping)
+	if v.Query == "" && v.MappingFilter == "" {
+		return
+	}
+	needle := strings.ToLower(v.Query)
+	filtered := make([]BeerAccountRow, 0, len(v.Accounts))
+	for _, row := range v.Accounts {
+		if v.MappingFilter == beerMappingLinked && !row.Mapped {
+			continue
+		}
+		if v.MappingFilter == beerMappingUnlinked && row.Mapped {
+			continue
+		}
+		if needle != "" {
+			haystack := strings.ToLower(row.Account.Name + " " + row.DebtorLabel + " " + row.OwnerName)
+			if !strings.Contains(haystack, needle) {
+				continue
+			}
+		}
+		filtered = append(filtered, row)
+	}
+	v.Accounts = filtered
+}
+
+func (v BeerAdminView) HasAccountFilter() bool {
+	return v.Query != "" || v.MappingFilter != ""
+}
+
+func normalizeBeerMappingFilter(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case beerMappingLinked:
+		return beerMappingLinked
+	case beerMappingUnlinked:
+		return beerMappingUnlinked
+	default:
+		return ""
+	}
 }
 
 func syncTimeLabel(value *time.Time) string {

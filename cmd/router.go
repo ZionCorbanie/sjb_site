@@ -318,7 +318,6 @@ func registerAdminSystemRoutes(r chi.Router, d routerDeps) {
 		})
 		r.Get("/", handler.Show)
 		r.Post("/sync", handler.Sync)
-		r.Post("/backfill", handler.Backfill)
 		r.Post("/sync-day", handler.SyncDay)
 	})
 }

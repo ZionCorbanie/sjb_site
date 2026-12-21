@@ -58,29 +58,22 @@ templ BeerAdmin(view BeerAdminView) {
 		if view.Configured {
 			<section class="space-y-4">
 				@components.AdminSectionTitle("Synchronisatie")
-				<div class="grid gap-6 lg:grid-cols-3">
+				<div class="grid gap-6 lg:grid-cols-2">
 					<div class="rounded-xl border border-stone-200 bg-stone-50 p-4">
-						<h3 class="font-medium text-neutral-900">Nu synchroniseren</h3>
-						<p class="mt-1 text-sm text-neutral-500">Haalt accounts, artikelen en de laatste 7 afgesloten kassadagen op.</p>
-						<form method="post" action="/admin/pas/sync" class="mt-4">
-							@components.SubmitButton("Nu synchroniseren", templ.Attributes{})
-						</form>
-					</div>
-					<div class="rounded-xl border border-stone-200 bg-stone-50 p-4">
-						<h3 class="font-medium text-neutral-900">Backfill</h3>
-						<p class="mt-1 text-sm text-neutral-500">Zet alle kassadagen in de gekozen periode in de wachtrij. Maximaal 2 jaar per keer.</p>
-						<form method="post" action="/admin/pas/backfill" class="mt-4 space-y-3">
+						<h3 class="font-medium text-neutral-900">Synchroniseren</h3>
+						<p class="mt-1 text-sm text-neutral-500">Haalt accounts en artikelen op en synchroniseert alleen de gekozen kassadagen. Standaard staan de laatste 7 afgesloten kassadagen ingevuld.</p>
+						<form method="post" action="/admin/pas/sync" class="mt-4 space-y-3">
 							<div class="grid gap-3 sm:grid-cols-2">
 								<div>
-									<label for="backfill-from" class="block text-xs font-medium text-neutral-700">Van</label>
-									<input id="backfill-from" type="date" name="from" value={ view.BackfillFrom } required class={ components.AdminFieldInputClass }/>
+									<label for="sync-from" class="block text-xs font-medium text-neutral-700">Van</label>
+									<input id="sync-from" type="date" name="from" value={ view.SyncFrom } required class={ components.AdminFieldInputClass }/>
 								</div>
 								<div>
-									<label for="backfill-to" class="block text-xs font-medium text-neutral-700">Tot en met</label>
-									<input id="backfill-to" type="date" name="to" value={ view.BackfillTo } required class={ components.AdminFieldInputClass }/>
+									<label for="sync-to" class="block text-xs font-medium text-neutral-700">Tot en met</label>
+									<input id="sync-to" type="date" name="to" value={ view.SyncTo } required class={ components.AdminFieldInputClass }/>
 								</div>
 							</div>
-							@components.SubmitButton("Backfill in wachtrij zetten", templ.Attributes{})
+							@components.SubmitButton("Periode synchroniseren", templ.Attributes{})
 						</form>
 					</div>
 					<div class="rounded-xl border border-stone-200 bg-stone-50 p-4">
@@ -137,9 +130,32 @@ templ BeerAdmin(view BeerAdminView) {
 				@components.AdminSectionTitle("Kassa-accounts")
 				<p class="mt-2 text-sm text-neutral-500">Koppel een account door hetzelfde debiteurnummer in te vullen bij een lid of groep. Persoonlijke accounts horen bij een lid; gedeelde BEER-accounts bij een groep.</p>
 			</div>
-			if len(view.Accounts) == 0 {
+			<form method="get" action="/admin/pas" class="grid gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
+				<div>
+					<label for="beer-account-search" class="block text-xs font-medium text-neutral-700">Zoeken</label>
+					<input id="beer-account-search" type="search" name="q" value={ view.Query } placeholder="Naam of debiteurnummer" class={ components.AdminFieldInputClass }/>
+				</div>
+				<div>
+					<label for="beer-account-mapping" class="block text-xs font-medium text-neutral-700">Koppeling</label>
+					<select id="beer-account-mapping" name="mapping" class={ components.AdminFieldInputClass }>
+						<option value="" selected?={ view.MappingFilter == "" }>Alle accounts</option>
+						<option value="linked" selected?={ view.MappingFilter == "linked" }>Gekoppeld</option>
+						<option value="unlinked" selected?={ view.MappingFilter == "unlinked" }>Niet gekoppeld</option>
+					</select>
+				</div>
+				<div class="flex items-center gap-3">
+					@components.SubmitButton("Zoeken", templ.Attributes{})
+					if view.HasAccountFilter() {
+						<a href="/admin/pas" class="text-sm link">Wissen</a>
+					}
+				</div>
+			</form>
+			if view.AccountCount == 0 {
 				@components.AdminEmptyState("Nog geen kassa-accounts opgehaald.")
+			} else if len(view.Accounts) == 0 {
+				@components.AdminEmptyState("Geen kassa-accounts gevonden voor deze zoekopdracht.")
 			} else {
+				<p class="text-sm text-neutral-500">{ fmt.Sprintf("%d van %d accounts", len(view.Accounts), view.AccountCount) }</p>
 				<div class="overflow-x-auto rounded-xl border border-stone-200">
 					<table class="min-w-full divide-y divide-stone-200 text-sm">
 						<thead class="bg-stone-50 text-left text-xs font-semibold uppercase tracking-wide text-neutral-500">

@@ -274,6 +274,63 @@ func mustDate(t *testing.T, raw string) time.Time {
 	return day
 }
 
+func TestSyncQueueRangeSyncsCatalogsAndOnlySelectedDays(t *testing.T) {
+	now := mustAmsterdam(t, 2026, 12, 21, 10, 30)
+	pos := &fakePOS{
+		clients:  []POSClient{{ID: 100, Number: 501, Name: "Jan", AccountBalance: 1, IsActive: true}},
+		articles: []POSArticle{{ID: 5, Name: "Bier"}},
+		linesByDay: map[string][]POSTurnoverLine{
+			"2026-11-01": {{
+				TransactionID: 1, OrderID: 1, ItemID: 1, ClientID: 100, ArticleID: 5,
+				Quantity: 1, SinglePrice: 2, Price: 2,
+				OrderedAt: time.Date(2026, 11, 1, 12, 0, 0, 0, Amsterdam()),
+			}},
+		},
+	}
+	beerStore := beerfake.NewStore()
+	if err := beerStore.SaveBeerSyncState(&store.BeerSyncState{LastError: "oude fout"}); err != nil {
+		t.Fatalf("SaveBeerSyncState: %v", err)
+	}
+	engine := newTestEngine(beerStore, pos, "10:15", 7)
+	if err := engine.QueueRange(context.Background(), mustDate(t, "2026-11-01"), mustDate(t, "2026-11-02"), now); err != nil {
+		t.Fatalf("QueueRange: %v", err)
+	}
+	if processed, err := engine.ProcessDue(context.Background(), now, 25); err != nil || processed != 2 {
+		t.Fatalf("ProcessDue = %d, %v; want 2, nil", processed, err)
+	}
+
+	clients, articles, turnover := pos.calls()
+	if clients != 1 || articles != 1 || len(turnover) != 2 {
+		t.Fatalf("unexpected POS calls: clients=%d articles=%d turnover=%d", clients, articles, len(turnover))
+	}
+	jobs, err := beerStore.GetBeerSyncJobs(20)
+	if err != nil || len(jobs) != 2 {
+		t.Fatalf("expected only 2 selected-day jobs, got %d, %v", len(jobs), err)
+	}
+	for _, job := range jobs {
+		if job.Status != store.BeerSyncJobSucceeded {
+			t.Fatalf("expected succeeded job, got %+v", job)
+		}
+	}
+	state, _ := beerStore.GetBeerSyncState()
+	if state.LastError != "" {
+		t.Fatalf("expected LastError cleared, got %q", state.LastError)
+	}
+	if state.LastAccountsSyncAt == nil || !state.LastAccountsSyncAt.Equal(now) ||
+		state.LastArticlesSyncAt == nil || !state.LastArticlesSyncAt.Equal(now) {
+		t.Fatalf("expected catalog timestamps updated, got %+v", state)
+	}
+	if state.LastDailySyncAt != nil {
+		t.Fatalf("manual range sync should not mark daily sync, got %+v", state.LastDailySyncAt)
+	}
+
+	account := findAccountByPosID(t, beerStore, 100)
+	txs, count, total, err := beerStore.GetBeerTransactions(account.ID, mustDate(t, "2026-11-01"), mustDate(t, "2026-11-01"), 0, 0)
+	if err != nil || count != 1 || total != 200 || len(txs) != 1 {
+		t.Fatalf("expected selected-day transaction, got count=%d total=%d txs=%+v err=%v", count, total, txs, err)
+	}
+}
+
 func TestRunDailyMarksScheduledDateAndSwallowsJobErrors(t *testing.T) {
 	now := mustAmsterdam(t, 2026, 12, 21, 10, 20)
 	pos := &fakePOS{turnoverErr: errors.New("kassa storing")}
@@ -466,8 +523,8 @@ func TestProcessDueRetriesWithBackoffAndSucceedsAfterRecovery(t *testing.T) {
 	t5 := t0.Add(800 * time.Minute)
 	assertAttempt(t5, 6, time.Time{}, false)
 	state, _ = beerStore.GetBeerSyncState()
-	if state.LastError != "kassa stuk" {
-		t.Fatalf("expected LastError to remain from earlier failures until setup sync clears it, got %q", state.LastError)
+	if state.LastError != "" {
+		t.Fatalf("expected LastError to be cleared after a successful retry, got %q", state.LastError)
 	}
 }
 
@@ -902,6 +959,29 @@ func TestCatchUpAndTickHandleStartupScenarios(t *testing.T) {
 		clients, articles, _ := pos.calls()
 		if clients != 1 || articles != 1 {
 			t.Fatalf("expected stale accounts to trigger setup sync, got clients=%d articles=%d", clients, articles)
+		}
+	})
+
+	t.Run("recorded error triggers verification sync and clears error", func(t *testing.T) {
+		pos := &fakePOS{}
+		beerStore := beerfake.NewStore()
+		recent := now.Add(-time.Hour)
+		if err := beerStore.SaveBeerSyncState(&store.BeerSyncState{
+			LastAccountsSyncAt: &recent,
+			LastScheduledDate:  "2026-12-21",
+			LastError:          "oude fout",
+		}); err != nil {
+			t.Fatalf("SaveBeerSyncState: %v", err)
+		}
+		engine := newTestEngine(beerStore, pos, "10:15", 7)
+		engine.catchUp(context.Background(), now)
+		clients, articles, turnover := pos.calls()
+		if clients != 1 || articles != 1 || len(turnover) != 7 {
+			t.Fatalf("expected verification sync, got clients=%d articles=%d turnover=%d", clients, articles, len(turnover))
+		}
+		state, _ := beerStore.GetBeerSyncState()
+		if state.LastError != "" {
+			t.Fatalf("expected recorded error to be cleared, got %q", state.LastError)
 		}
 	})
 

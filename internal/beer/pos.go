@@ -8,7 +8,6 @@ import (
 
 var (
 	ErrPOSNotConfigured = errors.New("POS-koppeling is niet geconfigureerd")
-	ErrBeerSyncRunning  = errors.New("BEER-sync is al bezig")
 )
 
 const (

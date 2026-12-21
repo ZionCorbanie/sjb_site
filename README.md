@@ -42,7 +42,7 @@ De overige testleden hebben allemaal het wachtwoord `lid123`. Hun gebruikersname
 
 De kassakoppeling gebruikt de TPAPI-POS JSON REST API en uitsluitend omgevingsvariabelen. Zet nooit kassagegevens in de repository of in een gecommit bestand.
 
-* `POS_URL` - basis-URL van de REST-API, bijvoorbeeld `http://host:3064/api` of via SSL `https://host/shield/api`. De client voegt zelf `/v1/<POS_DATABASE>/` toe. Een SOAP- of WSDL-URL wordt geweigerd.
+* `POS_URL` - basis-URL van de REST-API, bijvoorbeeld `http://host:3064/api` of via SSL `https://host/shield/api`. De client voegt zelf `/v1/<POS_DATABASE>/` toe.
 * `POS_DATABASE` - naam van de unTill-database (verplicht, hoofdlettergevoelig). Deze staat in de unTill-omgeving/Backoffice of in de unTill-configuratie.
 * `POS_USERNAME`, `POS_PASSWORD` - inloggegevens van een TPAPI-gebruiker voor Basic auth. Geef deze gebruiker in unTill Backoffice minimaal de rechten **Backoffice view** (artikelen), **Client management** (klanten) en **Reporting** (omzettransacties).
 * `POS_APP_TOKEN` - TPAPI-apptoken van unTill; `POS_APP_NAME` is optioneel (standaard `SintJansbrug`). De client stuurt de header `AppToken: <token>:<appname>` mee.
@@ -52,7 +52,7 @@ De kassakoppeling gebruikt de TPAPI-POS JSON REST API en uitsluitend omgevingsva
 * `BEER_CORRECTION_DAYS` - aantal afgesloten kassadagen dat automatisch opnieuw wordt opgehaald (standaard `7`).
 * `BEER_WORKER_INTERVAL` - interval waarop de achtergrondworker de wachtrij controleert (standaard `1m`).
 
-De REST-API van unTill Server draait standaard op `UNTILLSRV_PORT + 4`. Bij de standaard `UNTILLSRV_PORT=3060` is dat poort `3064`; de oude SOAP-interface gebruikt `3063`. De OpenAPI-documentatie van de kassa is bereikbaar op `http://<kassa>:3064/api/` (specificatie op `/api/openapi.yaml`).
+De REST-API van unTill Server draait standaard op `UNTILLSRV_PORT + 4`. Bij de standaard `UNTILLSRV_PORT=3060` is dat poort `3064`. De OpenAPI-documentatie van de kassa is bereikbaar op `http://<kassa>:3064/api/` (specificatie op `/api/openapi.yaml`).
 
 Handmatig synchroniseren of backfillen kan met de CLI:
 

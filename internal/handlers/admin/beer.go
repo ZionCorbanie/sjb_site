@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	beerdomain "sjb_site/internal/beer"
@@ -57,8 +58,8 @@ func (h *BeerHandler) Show(w http.ResponseWriter, r *http.Request) {
 		errorMessage = "Synchronisatie is niet gelukt. Bekijk de laatste fout en de synchronisatietaken."
 	case "sync_locked":
 		errorMessage = "Er loopt al een synchronisatie. Probeer het later opnieuw."
-	case "backfill_queued":
-		notice = "Backfill staat in de wachtrij. De achtergrondworker verwerkt de kassadagen automatisch."
+	case "sync_queued":
+		notice = "Synchronisatie van de gekozen periode staat in de wachtrij."
 	case "day_queued":
 		notice = "Kassadag staat opnieuw in de wachtrij."
 	}
@@ -70,8 +71,48 @@ func (h *BeerHandler) Sync(w http.ResponseWriter, r *http.Request) {
 		h.render(w, r, http.StatusServiceUnavailable, "", "POS-koppeling is niet geconfigureerd.")
 		return
 	}
+	if err := r.ParseForm(); err != nil {
+		h.render(w, r, http.StatusBadRequest, "", "Het formulier kon niet worden gelezen.")
+		return
+	}
+	fromRaw := strings.TrimSpace(r.FormValue("from"))
+	toRaw := strings.TrimSpace(r.FormValue("to"))
+	useRange := fromRaw != "" || toRaw != ""
+	var from, to time.Time
+	if useRange {
+		var err error
+		from, err = beerdomain.ParseDate(fromRaw)
+		if err != nil {
+			h.render(w, r, http.StatusBadRequest, "", "Kies een geldige startdatum.")
+			return
+		}
+		to, err = beerdomain.ParseDate(toRaw)
+		if err != nil {
+			h.render(w, r, http.StatusBadRequest, "", "Kies een geldige einddatum.")
+			return
+		}
+		if err := beerdomain.ValidateSyncRange(from, to); err != nil {
+			h.render(w, r, http.StatusBadRequest, "", err.Error())
+			return
+		}
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
+	if useRange {
+		if err := h.engine.QueueRange(ctx, from, to, h.now()); err != nil {
+			if errors.Is(err, store.ErrBeerSyncLocked) {
+				http.Redirect(w, r, "/admin/pas?status=sync_locked", http.StatusSeeOther)
+				return
+			}
+			http.Redirect(w, r, "/admin/pas?status=sync_error", http.StatusSeeOther)
+			return
+		}
+		handlers.RecordActivity(h.activityStore, r, "beer", "sync", 0, "BEER-synchronisatie "+beerdomain.FormatDate(from)+" t/m "+beerdomain.FormatDate(to)+" uitgevoerd")
+		h.triggerProcessing()
+		http.Redirect(w, r, "/admin/pas?status=sync_queued", http.StatusSeeOther)
+		return
+	}
 	if err := h.engine.SyncNow(ctx, h.now()); err != nil {
 		if errors.Is(err, store.ErrBeerSyncLocked) {
 			http.Redirect(w, r, "/admin/pas?status=sync_locked", http.StatusSeeOther)
@@ -82,34 +123,6 @@ func (h *BeerHandler) Sync(w http.ResponseWriter, r *http.Request) {
 	}
 	handlers.RecordActivity(h.activityStore, r, "beer", "sync", 0, "BEER-synchronisatie uitgevoerd")
 	http.Redirect(w, r, "/admin/pas?status=sync_ok", http.StatusSeeOther)
-}
-
-func (h *BeerHandler) Backfill(w http.ResponseWriter, r *http.Request) {
-	if !h.configured() {
-		h.render(w, r, http.StatusServiceUnavailable, "", "POS-koppeling is niet geconfigureerd.")
-		return
-	}
-	if err := r.ParseForm(); err != nil {
-		h.render(w, r, http.StatusBadRequest, "", "Het formulier kon niet worden gelezen.")
-		return
-	}
-	from, err := beerdomain.ParseDate(r.FormValue("from"))
-	if err != nil {
-		h.render(w, r, http.StatusBadRequest, "", "Kies een geldige startdatum.")
-		return
-	}
-	to, err := beerdomain.ParseDate(r.FormValue("to"))
-	if err != nil {
-		h.render(w, r, http.StatusBadRequest, "", "Kies een geldige einddatum.")
-		return
-	}
-	if err := h.engine.EnqueueBackfill(from, to, h.now()); err != nil {
-		h.render(w, r, http.StatusBadRequest, "", err.Error())
-		return
-	}
-	handlers.RecordActivity(h.activityStore, r, "beer", "backfill", 0, "Backfill van "+beerdomain.FormatDate(from)+" t/m "+beerdomain.FormatDate(to)+" in wachtrij gezet")
-	h.triggerProcessing()
-	http.Redirect(w, r, "/admin/pas?status=backfill_queued", http.StatusSeeOther)
 }
 
 func (h *BeerHandler) SyncDay(w http.ResponseWriter, r *http.Request) {
@@ -178,5 +191,6 @@ func (h *BeerHandler) render(w http.ResponseWriter, r *http.Request, status int,
 	view := admintemplates.NewBeerAdminView(accounts, owners, jobs, state, h.configured(), h.now())
 	view.Notice = notice
 	view.Error = errorMessage
+	view.ApplyAccountFilter(r.URL.Query().Get("q"), r.URL.Query().Get("mapping"))
 	handlers.RenderStatusCardPage(w, r, status, "Sint Jansbrug - Pas en BEER", admintemplates.BeerAdmin(view))
 }

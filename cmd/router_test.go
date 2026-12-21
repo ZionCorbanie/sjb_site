@@ -70,7 +70,6 @@ func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
 		"GET /leden/beer-en-pas/groep/{groupId}/export.csv",
 		"GET /admin/pas/",
 		"POST /admin/pas/sync",
-		"POST /admin/pas/backfill",
 		"POST /admin/pas/sync-day",
 	}
 	for _, route := range want {
@@ -99,7 +98,6 @@ func TestRouterRequiresLoginForBeerRoutes(t *testing.T) {
 		{method: http.MethodGet, target: "/leden/beer-en-pas/groep/5/export.csv?from=2026-12-01&to=2026-12-31", path: "/leden/beer-en-pas/groep/5/export.csv"},
 		{method: http.MethodGet, target: "/admin/pas", path: "/admin/pas"},
 		{method: http.MethodPost, target: "/admin/pas/sync", path: "/admin/pas/sync"},
-		{method: http.MethodPost, target: "/admin/pas/backfill", path: "/admin/pas/backfill"},
 		{method: http.MethodPost, target: "/admin/pas/sync-day", path: "/admin/pas/sync-day"},
 	}
 	for _, tc := range cases {
@@ -136,7 +134,6 @@ func TestRouterRedirectsNonAdminAwayFromAdminBeerActions(t *testing.T) {
 	}{
 		{method: http.MethodGet, target: "/admin/pas"},
 		{method: http.MethodPost, target: "/admin/pas/sync"},
-		{method: http.MethodPost, target: "/admin/pas/backfill"},
 		{method: http.MethodPost, target: "/admin/pas/sync-day"},
 	}
 	for _, tc := range cases {

@@ -573,11 +573,6 @@ func TestBuildEngine(t *testing.T) {
 			wantErr: "POS_URL is geen geldige http(s)-URL",
 		},
 		{
-			name:    "soap url rejected",
-			mutate:  func(cfg *config.Config) { cfg.POSURL = "https://pos.example:3063/shield/tpapi/soap/ITPAPIPOS" },
-			wantErr: "POS_URL is een SOAP/WSDL-adres",
-		},
-		{
 			name:    "missing database",
 			mutate:  func(cfg *config.Config) { cfg.POSDatabase = "  " },
 			wantErr: "POS_DATABASE is niet ingesteld",
