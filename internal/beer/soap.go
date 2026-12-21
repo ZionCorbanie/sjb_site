@@ -16,12 +16,12 @@ import (
 )
 
 const (
-	soapNamespace      = "urn:TPAPIPosIntfU-ITPAPIPOS"
-	soapTypeNamespace  = "urn:TPAPIPosIntfU"
-	maxSOAPResponse    = 128 << 20
-	defaultSOAPTimeout = 2 * time.Minute
+	soapNamespace     = "urn:TPAPIPosIntfU-ITPAPIPOS"
+	soapTypeNamespace = "urn:TPAPIPosIntfU"
 )
 
+// SOAPConfig configures the deprecated legacy TPAPI-POS SOAP interface.
+// Production integrations use RESTClient instead.
 type SOAPConfig struct {
 	URL        string
 	Username   string
@@ -57,7 +57,7 @@ func NewSOAPClient(cfg SOAPConfig) (*SOAPClient, error) {
 		cfg.AppName = "SintJansbrug"
 	}
 	if cfg.Timeout <= 0 {
-		cfg.Timeout = defaultSOAPTimeout
+		cfg.Timeout = defaultPOSHTTPTimeout
 	}
 	client := cfg.HTTPClient
 	if client == nil {
@@ -148,11 +148,11 @@ func (c *SOAPClient) fetchWSDLEndpoint(ctx context.Context, rawURL string) (stri
 	}
 	defer resp.Body.Close()
 
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxSOAPResponse+1))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxPOSResponseSize+1))
 	if err != nil {
 		return "", fmt.Errorf("POS-WSDL lezen mislukt: %w", err)
 	}
-	if len(data) > maxSOAPResponse {
+	if len(data) > maxPOSResponseSize {
 		return "", errors.New("POS-WSDL is te groot")
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -175,11 +175,11 @@ func (c *SOAPClient) postSOAP(ctx context.Context, endpoint string, body *bytes.
 	}
 	defer resp.Body.Close()
 
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxSOAPResponse+1))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxPOSResponseSize+1))
 	if err != nil {
 		return nil, fmt.Errorf("POS-antwoord %s lezen mislukt: %w", method, err)
 	}
-	if len(data) > maxSOAPResponse {
+	if len(data) > maxPOSResponseSize {
 		return nil, fmt.Errorf("POS-antwoord %s is te groot", method)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -425,6 +425,15 @@ func parsePOSDateTime(raw string) (time.Time, error) {
 		"2006-01-02 15:04:05",
 	} {
 		if parsed, err := time.Parse(layout, raw); err == nil {
+			return parsed, nil
+		}
+	}
+	// The REST API returns local datetimes without an offset.
+	for _, layout := range []string{
+		"2006-01-02T15:04:05.999999999",
+		"2006-01-02T15:04:05",
+	} {
+		if parsed, err := time.ParseInLocation(layout, raw, Amsterdam()); err == nil {
 			return parsed, nil
 		}
 	}

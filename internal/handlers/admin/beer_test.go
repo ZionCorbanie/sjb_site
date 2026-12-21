@@ -343,6 +343,7 @@ func TestBeerAdminShowUnconfiguredState(t *testing.T) {
 	for _, want := range []string{
 		"Kassakoppeling niet geconfigureerd",
 		"POS_URL",
+		"POS_DATABASE",
 		"POS_USERNAME",
 		"POS_PASSWORD",
 		"POS_APP_TOKEN",

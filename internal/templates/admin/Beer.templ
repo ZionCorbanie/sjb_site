@@ -21,7 +21,7 @@ templ BeerAdmin(view BeerAdminView) {
 		}
 		if !view.Configured {
 			@components.Callout("Kassakoppeling niet geconfigureerd", "icon-[material-symbols-light--warning-outline]") {
-				<p>Stel <code>POS_URL</code>, <code>POS_USERNAME</code>, <code>POS_PASSWORD</code> en <code>POS_APP_TOKEN</code> in via de omgeving. Zonder deze instellingen kan de website niet synchroniseren met de kassa.</p>
+				<p>Stel <code>POS_URL</code>, <code>POS_DATABASE</code>, <code>POS_USERNAME</code>, <code>POS_PASSWORD</code> en <code>POS_APP_TOKEN</code> in via de omgeving. Zonder deze instellingen kan de website niet synchroniseren met de kassa.</p>
 			}
 		}
 		if view.LastError != "" {

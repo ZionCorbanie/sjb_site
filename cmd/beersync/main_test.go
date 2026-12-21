@@ -516,7 +516,8 @@ func TestExecuteErrors(t *testing.T) {
 func TestBuildEngine(t *testing.T) {
 	valid := func() *config.Config {
 		return &config.Config{
-			POSURL:             "https://pos.example.test/service",
+			POSURL:             "https://pos.example.test/api",
+			POSDatabase:        "DEMO",
 			POSUsername:        "gebruiker",
 			POSPassword:        "geheim",
 			POSAppToken:        "token",
@@ -541,7 +542,7 @@ func TestBuildEngine(t *testing.T) {
 
 	t.Run("valid http url", func(t *testing.T) {
 		cfg := valid()
-		cfg.POSURL = "http://pos.example.test/service"
+		cfg.POSURL = "http://pos.example.test:3064/api"
 		engine, err := buildEngine(cfg, beerStore, logger)
 		if err != nil {
 			t.Fatalf("buildEngine: %v", err)
@@ -570,6 +571,16 @@ func TestBuildEngine(t *testing.T) {
 			name:    "malformed url",
 			mutate:  func(cfg *config.Config) { cfg.POSURL = "://geen url" },
 			wantErr: "POS_URL is geen geldige http(s)-URL",
+		},
+		{
+			name:    "soap url rejected",
+			mutate:  func(cfg *config.Config) { cfg.POSURL = "https://pos.example:3063/shield/tpapi/soap/ITPAPIPOS" },
+			wantErr: "POS_URL is een SOAP/WSDL-adres",
+		},
+		{
+			name:    "missing database",
+			mutate:  func(cfg *config.Config) { cfg.POSDatabase = "  " },
+			wantErr: "POS_DATABASE is niet ingesteld",
 		},
 		{
 			name:    "missing username",

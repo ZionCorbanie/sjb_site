@@ -39,9 +39,10 @@ func main() {
 	auth := m.NewAuthMiddleware(stores.sessions, cfg.SessionCookieName, stores.roles)
 
 	var posClient beerdomain.POS
-	if cfg.POSURL != "" || cfg.POSUsername != "" || cfg.POSPassword != "" || cfg.POSAppToken != "" {
-		client, err := beerdomain.NewSOAPClient(beerdomain.SOAPConfig{
-			URL:      cfg.POSURL,
+	if cfg.POSURL != "" || cfg.POSDatabase != "" || cfg.POSUsername != "" || cfg.POSPassword != "" || cfg.POSAppToken != "" {
+		client, err := beerdomain.NewRESTClient(beerdomain.RESTConfig{
+			BaseURL:  cfg.POSURL,
+			Database: cfg.POSDatabase,
 			Username: cfg.POSUsername,
 			Password: cfg.POSPassword,
 			AppToken: cfg.POSAppToken,

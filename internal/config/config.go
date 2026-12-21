@@ -12,6 +12,7 @@ type Config struct {
 	SessionCookieName string `envconfig:"SESSION_COOKIE_NAME" default:"session"`
 
 	POSURL      string        `envconfig:"POS_URL"`
+	POSDatabase string        `envconfig:"POS_DATABASE"`
 	POSUsername string        `envconfig:"POS_USERNAME"`
 	POSPassword string        `envconfig:"POS_PASSWORD"`
 	POSAppToken string        `envconfig:"POS_APP_TOKEN"`

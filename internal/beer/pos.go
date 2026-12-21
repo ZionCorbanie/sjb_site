@@ -11,6 +11,11 @@ var (
 	ErrBeerSyncRunning  = errors.New("BEER-sync is al bezig")
 )
 
+const (
+	defaultPOSHTTPTimeout = 2 * time.Minute
+	maxPOSResponseSize    = 128 << 20
+)
+
 type POSClient struct {
 	ID              int64
 	Number          uint

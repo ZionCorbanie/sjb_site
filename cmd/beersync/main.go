@@ -117,8 +117,9 @@ func execute(ctx context.Context, opts options, engine *beerdomain.Engine, now t
 }
 
 func buildEngine(cfg *config.Config, beerStore *dbstore.BeerStore, logger *slog.Logger) (*beerdomain.Engine, error) {
-	client, err := beerdomain.NewSOAPClient(beerdomain.SOAPConfig{
-		URL:      cfg.POSURL,
+	client, err := beerdomain.NewRESTClient(beerdomain.RESTConfig{
+		BaseURL:  cfg.POSURL,
+		Database: cfg.POSDatabase,
 		Username: cfg.POSUsername,
 		Password: cfg.POSPassword,
 		AppToken: cfg.POSAppToken,
