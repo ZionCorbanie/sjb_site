@@ -244,9 +244,9 @@ func (h *MemberHandler) buildView(r *http.Request, account *store.BeerAccount, f
 		Account:         account,
 		From:            from,
 		To:              to,
-		FromValue:       beerdomain.FormatDate(from),
-		ToValue:         beerdomain.FormatDate(to),
-		LatestClosedDay: latestClosed.Format("02-01-2006"),
+		FromValue:       beerdomain.FormatDisplayDate(from),
+		ToValue:         beerdomain.FormatDisplayDate(to),
+		LatestClosedDay: beerdomain.FormatDisplayDate(latestClosed),
 		DisplayLimit:    displayLimit,
 		Presets:         rangePresets(options.filterAction, latestClosed),
 		Groups:          options.groups,
@@ -285,14 +285,14 @@ func parseDateRange(r *http.Request, now time.Time) (time.Time, time.Time, error
 	fromRaw := strings.TrimSpace(r.URL.Query().Get("from"))
 	toRaw := strings.TrimSpace(r.URL.Query().Get("to"))
 	if fromRaw != "" {
-		parsed, err := beerdomain.ParseDate(fromRaw)
+		parsed, err := beerdomain.ParseInputDate(fromRaw)
 		if err != nil {
 			return defaultFrom, defaultTo, errors.New("Kies een geldige startdatum.")
 		}
 		from = parsed
 	}
 	if toRaw != "" {
-		parsed, err := beerdomain.ParseDate(toRaw)
+		parsed, err := beerdomain.ParseInputDate(toRaw)
 		if err != nil {
 			return defaultFrom, defaultTo, errors.New("Kies een geldige einddatum.")
 		}

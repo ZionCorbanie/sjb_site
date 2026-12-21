@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -12,6 +13,11 @@ import (
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/store"
 	admintemplates "sjb_site/internal/templates/admin"
+)
+
+const (
+	syncJobsDisplayLimit = 100
+	defaultSyncJobsDays  = 7
 )
 
 type BeerHandler struct {
@@ -81,12 +87,12 @@ func (h *BeerHandler) Sync(w http.ResponseWriter, r *http.Request) {
 	var from, to time.Time
 	if useRange {
 		var err error
-		from, err = beerdomain.ParseDate(fromRaw)
+		from, err = beerdomain.ParseInputDate(fromRaw)
 		if err != nil {
 			h.render(w, r, http.StatusBadRequest, "", "Kies een geldige startdatum.")
 			return
 		}
-		to, err = beerdomain.ParseDate(toRaw)
+		to, err = beerdomain.ParseInputDate(toRaw)
 		if err != nil {
 			h.render(w, r, http.StatusBadRequest, "", "Kies een geldige einddatum.")
 			return
@@ -108,9 +114,13 @@ func (h *BeerHandler) Sync(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/admin/pas?status=sync_error", http.StatusSeeOther)
 			return
 		}
-		handlers.RecordActivity(h.activityStore, r, "beer", "sync", 0, "BEER-synchronisatie "+beerdomain.FormatDate(from)+" t/m "+beerdomain.FormatDate(to)+" uitgevoerd")
+		handlers.RecordActivity(h.activityStore, r, "beer", "sync", 0, "BEER-synchronisatie "+beerdomain.FormatDisplayDate(from)+" t/m "+beerdomain.FormatDisplayDate(to)+" uitgevoerd")
 		h.triggerProcessing()
-		http.Redirect(w, r, "/admin/pas?status=sync_queued", http.StatusSeeOther)
+		values := url.Values{}
+		values.Set("status", "sync_queued")
+		values.Set("job_from", beerdomain.FormatDisplayDate(from))
+		values.Set("job_to", beerdomain.FormatDisplayDate(to))
+		http.Redirect(w, r, "/admin/pas?"+values.Encode(), http.StatusSeeOther)
 		return
 	}
 	if err := h.engine.SyncNow(ctx, h.now()); err != nil {
@@ -134,7 +144,7 @@ func (h *BeerHandler) SyncDay(w http.ResponseWriter, r *http.Request) {
 		h.render(w, r, http.StatusBadRequest, "", "Het formulier kon niet worden gelezen.")
 		return
 	}
-	day, err := beerdomain.ParseDate(r.FormValue("day"))
+	day, err := beerdomain.ParseInputDate(r.FormValue("day"))
 	if err != nil {
 		h.render(w, r, http.StatusBadRequest, "", "Kies een geldige kassadag.")
 		return
@@ -143,9 +153,13 @@ func (h *BeerHandler) SyncDay(w http.ResponseWriter, r *http.Request) {
 		h.render(w, r, http.StatusInternalServerError, "", err.Error())
 		return
 	}
-	handlers.RecordActivity(h.activityStore, r, "beer", "resync_day", 0, "Kassadag "+beerdomain.FormatDate(day)+" opnieuw in wachtrij gezet")
+	handlers.RecordActivity(h.activityStore, r, "beer", "resync_day", 0, "Kassadag "+beerdomain.FormatDisplayDate(day)+" opnieuw in wachtrij gezet")
 	h.triggerProcessing()
-	http.Redirect(w, r, "/admin/pas?status=day_queued", http.StatusSeeOther)
+	values := url.Values{}
+	values.Set("status", "day_queued")
+	values.Set("job_from", beerdomain.FormatDisplayDate(day))
+	values.Set("job_to", beerdomain.FormatDisplayDate(day))
+	http.Redirect(w, r, "/admin/pas?"+values.Encode(), http.StatusSeeOther)
 }
 
 func (h *BeerHandler) configured() bool {
@@ -177,10 +191,14 @@ func (h *BeerHandler) render(w http.ResponseWriter, r *http.Request, status int,
 		http.Error(w, "Error getting debtor owners", http.StatusInternalServerError)
 		return
 	}
-	jobs, err := h.beerStore.GetBeerSyncJobs(50)
-	if err != nil {
-		http.Error(w, "Error getting BEER sync jobs", http.StatusInternalServerError)
-		return
+	from, to, fromValue, toValue, jobRangeActive, jobRangeErr := h.parseJobRange(r)
+	var jobs []store.BeerSyncJob
+	if jobRangeErr == "" {
+		jobs, err = h.beerStore.GetBeerSyncJobsBetween(from, to, syncJobsDisplayLimit)
+		if err != nil {
+			http.Error(w, "Error getting BEER sync jobs", http.StatusInternalServerError)
+			return
+		}
 	}
 	state, err := h.beerStore.GetBeerSyncState()
 	if err != nil {
@@ -189,8 +207,56 @@ func (h *BeerHandler) render(w http.ResponseWriter, r *http.Request, status int,
 	}
 
 	view := admintemplates.NewBeerAdminView(accounts, owners, jobs, state, h.configured(), h.now())
+	view.JobFrom = fromValue
+	view.JobTo = toValue
+	view.JobRangeActive = jobRangeActive
+	view.JobRangeError = jobRangeErr
 	view.Notice = notice
 	view.Error = errorMessage
 	view.ApplyAccountFilter(r.URL.Query().Get("q"), r.URL.Query().Get("mapping"))
+	if handlers.IsHTMX(r) {
+		switch r.Header.Get("HX-Target") {
+		case "beer-jobs-results":
+			handlers.RenderTemplate(w, r, admintemplates.BeerJobsHTMXResults(view))
+			return
+		case "beer-accounts-results":
+			handlers.RenderTemplate(w, r, admintemplates.BeerAccountsHTMXResults(view))
+			return
+		}
+	}
 	handlers.RenderStatusCardPage(w, r, status, "Sint Jansbrug - Pas en BEER", admintemplates.BeerAdmin(view))
+}
+
+func (h *BeerHandler) parseJobRange(r *http.Request) (from time.Time, to time.Time, fromValue string, toValue string, active bool, rangeErr string) {
+	query := r.URL.Query()
+	_, hasFrom := query["job_from"]
+	_, hasTo := query["job_to"]
+	if !hasFrom && !hasTo {
+		latestClosed := beerdomain.LatestClosedDay(h.now())
+		from = latestClosed.AddDate(0, 0, -(defaultSyncJobsDays - 1))
+		to = latestClosed
+		return from, to, beerdomain.FormatDisplayDate(from), beerdomain.FormatDisplayDate(to), true, ""
+	}
+	fromValue = strings.TrimSpace(query.Get("job_from"))
+	toValue = strings.TrimSpace(query.Get("job_to"))
+	if fromValue != "" {
+		parsed, err := beerdomain.ParseInputDate(fromValue)
+		if err != nil {
+			return time.Time{}, time.Time{}, fromValue, toValue, false, "Kies een geldige startdatum."
+		}
+		from = parsed
+		fromValue = beerdomain.FormatDisplayDate(parsed)
+	}
+	if toValue != "" {
+		parsed, err := beerdomain.ParseInputDate(toValue)
+		if err != nil {
+			return time.Time{}, time.Time{}, fromValue, toValue, false, "Kies een geldige einddatum."
+		}
+		to = parsed
+		toValue = beerdomain.FormatDisplayDate(parsed)
+	}
+	if !from.IsZero() && !to.IsZero() && to.Before(from) {
+		return from, to, fromValue, toValue, false, "De einddatum mag niet voor de startdatum liggen."
+	}
+	return from, to, fromValue, toValue, !from.IsZero() || !to.IsZero(), ""
 }

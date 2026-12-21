@@ -2,6 +2,7 @@ package admin
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -51,6 +52,10 @@ type BeerAdminView struct {
 	LastError        string
 	Query            string
 	MappingFilter    string
+	JobFrom          string
+	JobTo            string
+	JobRangeActive   bool
+	JobRangeError    string
 	SyncFrom         string
 	SyncTo           string
 	SyncDay          string
@@ -73,9 +78,9 @@ func NewBeerAdminView(
 	view := BeerAdminView{
 		Configured:   configured,
 		AccountCount: len(accounts),
-		SyncFrom:     latestClosed.AddDate(0, 0, -6).Format("2006-01-02"),
-		SyncTo:       latestClosed.Format("2006-01-02"),
-		SyncDay:      latestClosed.Format("2006-01-02"),
+		SyncFrom:     beerdomain.FormatDisplayDate(latestClosed.AddDate(0, 0, -6)),
+		SyncTo:       beerdomain.FormatDisplayDate(latestClosed),
+		SyncDay:      beerdomain.FormatDisplayDate(latestClosed),
 	}
 	if state != nil {
 		view.LastAccountsSync = syncTimeLabel(state.LastAccountsSyncAt)
@@ -120,7 +125,7 @@ func NewBeerAdminView(
 	for _, job := range jobs {
 		row := BeerJobRow{
 			Job:         job,
-			DayLabel:    job.BusinessDate.Format("02-01-2006"),
+			DayLabel:    beerdomain.FormatDisplayDate(job.BusinessDate),
 			StatusLabel: beerJobStatusLabel(job.Status),
 			Error:       format.Truncate(job.LastError, 160),
 		}
@@ -166,6 +171,26 @@ func (v *BeerAdminView) ApplyAccountFilter(query string, mapping string) {
 
 func (v BeerAdminView) HasAccountFilter() bool {
 	return v.Query != "" || v.MappingFilter != ""
+}
+
+func (v BeerAdminView) JobsAllHref() string {
+	values := url.Values{}
+	if v.Query != "" {
+		values.Set("q", v.Query)
+	}
+	if v.MappingFilter != "" {
+		values.Set("mapping", v.MappingFilter)
+	}
+	values.Set("job_from", "")
+	values.Set("job_to", "")
+	return "/admin/pas?" + values.Encode()
+}
+
+func (v BeerAdminView) AccountsAllHref() string {
+	values := url.Values{}
+	values.Set("job_from", v.JobFrom)
+	values.Set("job_to", v.JobTo)
+	return "/admin/pas?" + values.Encode()
 }
 
 func normalizeBeerMappingFilter(raw string) string {

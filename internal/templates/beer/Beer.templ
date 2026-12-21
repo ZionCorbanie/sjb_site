@@ -60,11 +60,11 @@ templ AccountDashboard(view PageView) {
 			<form action={ view.FilterAction } method="get" class="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
 				<div>
 					<label for="beer-from" class="block text-sm/6 font-medium text-gray-900">Van</label>
-					<input id="beer-from" type="date" name="from" value={ view.FromValue } class={ components.AdminFieldInputClass }/>
+					<input id="beer-from" type="text" name="from" value={ view.FromValue } placeholder="dd-mm-jjjj" inputmode="numeric" maxlength="10" autocomplete="off" class={ components.AdminFieldInputClass }/>
 				</div>
 				<div>
 					<label for="beer-to" class="block text-sm/6 font-medium text-gray-900">Tot en met</label>
-					<input id="beer-to" type="date" name="to" value={ view.ToValue } class={ components.AdminFieldInputClass }/>
+					<input id="beer-to" type="text" name="to" value={ view.ToValue } placeholder="dd-mm-jjjj" inputmode="numeric" maxlength="10" autocomplete="off" class={ components.AdminFieldInputClass }/>
 				</div>
 				<div>
 					@components.SubmitButton("Tonen", templ.Attributes{})

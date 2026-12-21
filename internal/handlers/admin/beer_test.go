@@ -297,13 +297,23 @@ func TestBeerAdminShowRendersAccountsJobsStateAndStatusMessages(t *testing.T) {
 		"kassa storing",
 		`action="/admin/pas/sync"`,
 		`action="/admin/pas/sync-day"`,
+		`id="beer-job-filters"`,
+		`id="beer-jobs-results"`,
+		`hx-target="#beer-jobs-results"`,
+		`id="beer-account-filters"`,
+		`id="beer-accounts-results"`,
+		`hx-target="#beer-accounts-results"`,
+		`hx-trigger="input changed delay:350ms, search"`,
+		`hx-include="#beer-account-filters"`,
+		`hx-push-url="true"`,
 		`name="q"`,
 		`name="mapping"`,
+		`placeholder="dd-mm-jjjj"`,
 		"Gekoppeld",
 		"Niet gekoppeld",
 		"3 van 3 accounts",
-		`value="2026-12-14"`,
-		`value="2026-12-20"`,
+		`value="14-12-2026"`,
+		`value="20-12-2026"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in admin BEER page", want)
@@ -409,6 +419,140 @@ func TestBeerAdminAccountSearchAndMappingFilter(t *testing.T) {
 	}
 }
 
+func TestBeerAdminSyncJobDateFilter(t *testing.T) {
+	fixture := newAdminBeerFixture(t, nil)
+	seedAdminBeerAccounts(t, fixture.beer)
+	seedAdminBeerJobs(t, fixture.beer, fixture.now)
+	if err := fixture.beer.EnqueueBeerSyncJob(adminBeerDate(t, "2026-11-05"), fixture.now, false); err != nil {
+		t.Fatalf("EnqueueBeerSyncJob: %v", err)
+	}
+
+	cases := []struct {
+		name    string
+		target  string
+		want    []string
+		notWant []string
+	}{
+		{
+			name:    "defaults to last seven closed days",
+			target:  "/admin/pas",
+			want:    []string{`value="14-12-2026"`, `value="20-12-2026"`, "3 taken", "20-12-2026"},
+			notWant: []string{"05-11-2026"},
+		},
+		{
+			name:    "filters November tasks",
+			target:  "/admin/pas?job_from=01-11-2026&job_to=30-11-2026",
+			want:    []string{`value="01-11-2026"`, `value="30-11-2026"`, "1 taken", "05-11-2026"},
+			notWant: []string{"18-12-2026", "19-12-2026"},
+		},
+		{
+			name:   "ISO dates remain accepted and shown in Dutch format",
+			target: "/admin/pas?job_from=2026-11-01&job_to=2026-11-30",
+			want:   []string{`value="01-11-2026"`, `value="30-11-2026"`, "1 taken", "05-11-2026"},
+		},
+		{
+			name:    "one-sided from filter",
+			target:  "/admin/pas?job_from=19-12-2026&job_to=",
+			want:    []string{"2 taken", "20-12-2026", "19-12-2026"},
+			notWant: []string{"18-12-2026", "05-11-2026"},
+		},
+		{
+			name:   "explicit empty dates show all tasks",
+			target: "/admin/pas?job_from=&job_to=",
+			want:   []string{"4 taken", "05-11-2026", "20-12-2026", "18-12-2026"},
+		},
+		{
+			name:   "invalid date shows error",
+			target: "/admin/pas?job_from=31-02-2026&job_to=20-12-2026",
+			want:   []string{"Kies een geldige startdatum."},
+		},
+		{
+			name:   "reversed range shows error",
+			target: "/admin/pas?job_from=20-12-2026&job_to=19-12-2026",
+			want:   []string{"De einddatum mag niet voor de startdatum liggen."},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			fixture.handler.Show(rec, adminBeerActionRequest(http.MethodGet, tc.target, adminBeerActor()))
+			if rec.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+			}
+			body := rec.Body.String()
+			for _, want := range tc.want {
+				if !strings.Contains(body, want) {
+					t.Fatalf("expected %q in filtered tasks page", want)
+				}
+			}
+			for _, notWant := range tc.notWant {
+				if strings.Contains(body, notWant) {
+					t.Fatalf("did not expect %q in filtered tasks page", notWant)
+				}
+			}
+		})
+	}
+}
+
+func TestBeerAdminHTMXSwapsOnlyTheRequestedResults(t *testing.T) {
+	fixture := newAdminBeerFixture(t, nil)
+	seedAdminBeerAccounts(t, fixture.beer)
+	seedAdminBeerJobs(t, fixture.beer, fixture.now)
+	if err := fixture.beer.EnqueueBeerSyncJob(adminBeerDate(t, "2026-11-05"), fixture.now, false); err != nil {
+		t.Fatalf("EnqueueBeerSyncJob: %v", err)
+	}
+
+	t.Run("account results", func(t *testing.T) {
+		req := adminBeerActionRequest(http.MethodGet, "/admin/pas?q=jan&job_from=01-11-2026&job_to=30-11-2026", adminBeerActor())
+		req.Header.Set("HX-Request", "true")
+		req.Header.Set("HX-Target", "beer-accounts-results")
+		rec := httptest.NewRecorder()
+		fixture.handler.Show(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", rec.Code)
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, "Jan Jansen") || !strings.Contains(body, "1 van 3 accounts") {
+			t.Fatalf("expected filtered account result, got %s", body)
+		}
+		for _, want := range []string{`id="beer-job-query"`, `hx-swap-oob="true"`, `value="jan"`} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("expected OOB sync %q in account HTMX partial", want)
+			}
+		}
+		for _, notWant := range []string{"Com Activiteitencommissie", "Onbekend account", "Synchronisatietaken", "Terug naar beheer", "id=\"beer-admin\""} {
+			if strings.Contains(body, notWant) {
+				t.Fatalf("did not expect %q in account HTMX partial", notWant)
+			}
+		}
+	})
+
+	t.Run("job results", func(t *testing.T) {
+		req := adminBeerActionRequest(http.MethodGet, "/admin/pas?q=jan&job_from=01-11-2026&job_to=30-11-2026", adminBeerActor())
+		req.Header.Set("HX-Request", "true")
+		req.Header.Set("HX-Target", "beer-jobs-results")
+		rec := httptest.NewRecorder()
+		fixture.handler.Show(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", rec.Code)
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, "05-11-2026") || !strings.Contains(body, "1 taken") {
+			t.Fatalf("expected filtered job result, got %s", body)
+		}
+		for _, want := range []string{`id="beer-account-job-from"`, `hx-swap-oob="true"`, `value="01-11-2026"`} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("expected OOB sync %q in jobs HTMX partial", want)
+			}
+		}
+		for _, notWant := range []string{"20-12-2026", "Kassa-accounts", "Terug naar beheer", "id=\"beer-admin\""} {
+			if strings.Contains(body, notWant) {
+				t.Fatalf("did not expect %q in jobs HTMX partial", notWant)
+			}
+		}
+	})
+}
+
 func TestBeerAdminShowUnconfiguredState(t *testing.T) {
 	fixture := newUnconfiguredAdminBeerFixture(t)
 	req := adminBeerActionRequest(http.MethodGet, "/admin/pas", adminBeerActor())
@@ -425,7 +569,7 @@ func TestBeerAdminShowUnconfiguredState(t *testing.T) {
 		"POS_USERNAME",
 		"POS_PASSWORD",
 		"POS_APP_TOKEN",
-		"Nog geen synchronisatietaken.",
+		"Geen synchronisatietaken in de gekozen periode.",
 		"Nog geen kassa-accounts opgehaald.",
 	} {
 		if !strings.Contains(body, want) {
@@ -464,6 +608,13 @@ func (s *beerAdminErrorStore) GetBeerSyncJobs(limit int) ([]store.BeerSyncJob, e
 		return nil, s.jobsErr
 	}
 	return s.BeerStore.GetBeerSyncJobs(limit)
+}
+
+func (s *beerAdminErrorStore) GetBeerSyncJobsBetween(from time.Time, to time.Time, limit int) ([]store.BeerSyncJob, error) {
+	if s.jobsErr != nil {
+		return nil, s.jobsErr
+	}
+	return s.BeerStore.GetBeerSyncJobsBetween(from, to, limit)
 }
 
 func (s *beerAdminErrorStore) GetBeerSyncState() (*store.BeerSyncState, error) {
@@ -576,7 +727,7 @@ func TestBeerAdminSyncRangeUsesSelectedPeriodAndClearsError(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("expected 303, got %d: %s", rec.Code, rec.Body.String())
 	}
-	if location := rec.Header().Get("Location"); location != "/admin/pas?status=sync_queued" {
+	if location := rec.Header().Get("Location"); location != "/admin/pas?job_from=01-12-2026&job_to=03-12-2026&status=sync_queued" {
 		t.Fatalf("unexpected redirect %q", location)
 	}
 
@@ -622,7 +773,7 @@ func TestBeerAdminSyncRangeUsesSelectedPeriodAndClearsError(t *testing.T) {
 	if len(fixture.activity.entries) != 1 {
 		t.Fatalf("expected 1 activity entry, got %+v", fixture.activity.entries)
 	}
-	if summary := fixture.activity.entries[0].Summary; summary != "BEER-synchronisatie 2026-12-01 t/m 2026-12-03 uitgevoerd" {
+	if summary := fixture.activity.entries[0].Summary; summary != "BEER-synchronisatie 01-12-2026 t/m 03-12-2026 uitgevoerd" {
 		t.Fatalf("unexpected sync activity summary %q", summary)
 	}
 
@@ -838,7 +989,7 @@ func TestBeerAdminSyncDayEnqueuesLogsAndProcesses(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("expected 303, got %d: %s", rec.Code, rec.Body.String())
 	}
-	if location := rec.Header().Get("Location"); location != "/admin/pas?status=day_queued" {
+	if location := rec.Header().Get("Location"); location != "/admin/pas?job_from=20-12-2026&job_to=20-12-2026&status=day_queued" {
 		t.Fatalf("unexpected redirect %q", location)
 	}
 	jobs, err := fixture.beer.GetBeerSyncJobs(10)
@@ -860,7 +1011,7 @@ func TestBeerAdminSyncDayEnqueuesLogsAndProcesses(t *testing.T) {
 		t.Fatalf("expected 1 activity entry, got %+v", fixture.activity.entries)
 	}
 	entry := fixture.activity.entries[0]
-	if entry.EntityType != "beer" || entry.Action != "resync_day" || entry.Summary != "Kassadag 2026-12-20 opnieuw in wachtrij gezet" {
+	if entry.EntityType != "beer" || entry.Action != "resync_day" || entry.Summary != "Kassadag 20-12-2026 opnieuw in wachtrij gezet" {
 		t.Fatalf("unexpected SyncDay activity entry: %+v", entry)
 	}
 }
@@ -979,7 +1130,7 @@ func TestBeerAdminTriggerProcessingIgnoresLockedAndContinuesOnErrors(t *testing.
 			if rec.Code != http.StatusSeeOther {
 				t.Fatalf("expected 303, got %d: %s", rec.Code, rec.Body.String())
 			}
-			if location := rec.Header().Get("Location"); location != "/admin/pas?status=day_queued" {
+			if location := rec.Header().Get("Location"); location != "/admin/pas?job_from=20-12-2026&job_to=20-12-2026&status=day_queued" {
 				t.Fatalf("unexpected redirect %q", location)
 			}
 			return nil
@@ -1017,7 +1168,7 @@ func TestBeerAdminTriggerProcessingIgnoresLockedAndContinuesOnErrors(t *testing.
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("expected 303 despite processing error, got %d: %s", rec.Code, rec.Body.String())
 		}
-		if location := rec.Header().Get("Location"); location != "/admin/pas?status=day_queued" {
+		if location := rec.Header().Get("Location"); location != "/admin/pas?job_from=20-12-2026&job_to=20-12-2026&status=day_queued" {
 			t.Fatalf("unexpected redirect %q", location)
 		}
 		if len(activity.entries) != 1 {

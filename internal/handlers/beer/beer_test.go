@@ -268,8 +268,8 @@ func TestPersonalRendersAccountTransactionsTotalsAndDefaultRange(t *testing.T) {
 		"20-12-2026 21:00",
 		"2 regels",
 		"€ 7,00",
-		`value="2026-11-21"`,
-		`value="2026-12-20"`,
+		`value="21-11-2026"`,
+		`value="20-12-2026"`,
 		`/leden/beer-en-pas/export.csv?from=2026-11-21&to=2026-12-20`,
 		"Laatste 30 dagen",
 		"Deze maand",
@@ -294,7 +294,7 @@ func TestPersonalDateRangeFiltering(t *testing.T) {
 
 	handler := newMemberTestHandler(beerStore, nil, nil)
 	user := &store.User{ID: 7, DebtorNumber: uintPtr(501), UserType: "lid"}
-	req := memberRequest(http.MethodGet, "/leden/beer-en-pas?from=2026-12-01&to=2026-12-10", user)
+	req := memberRequest(http.MethodGet, "/leden/beer-en-pas?from=01-12-2026&to=10-12-2026", user)
 	rec := httptest.NewRecorder()
 	handler.Personal(rec, req)
 
@@ -305,8 +305,8 @@ func TestPersonalDateRangeFiltering(t *testing.T) {
 	for _, want := range []string{
 		"December eerste",
 		"December tiende",
-		`value="2026-12-01"`,
-		`value="2026-12-10"`,
+		`value="01-12-2026"`,
+		`value="10-12-2026"`,
 		"2 regels",
 		"€ 7,00",
 		`/leden/beer-en-pas/export.csv?from=2026-12-01&to=2026-12-10`,
@@ -349,8 +349,8 @@ func TestPersonalInvalidDateRangeShowsErrorAndFallsBackToDefault(t *testing.T) {
 			for _, want := range []string{
 				tc.errMsg,
 				`role="alert"`,
-				`value="2026-11-21"`,
-				`value="2026-12-20"`,
+				`value="21-11-2026"`,
+				`value="20-12-2026"`,
 				"Binnen bereik",
 				`/leden/beer-en-pas/export.csv?from=2026-11-21&to=2026-12-20`,
 			} {
@@ -554,7 +554,7 @@ func TestPersonalBuildViewAppliesDisplayLimitAndLabels(t *testing.T) {
 	if view.DebtorLabel != "501" || view.LastSyncLabel != "Nog niet" || view.LatestClosedDay != "20-12-2026" {
 		t.Fatalf("unexpected labels: debtor=%q sync=%q latest=%q", view.DebtorLabel, view.LastSyncLabel, view.LatestClosedDay)
 	}
-	if view.FromValue != "2026-11-21" || view.ToValue != "2026-12-20" {
+	if view.FromValue != "21-11-2026" || view.ToValue != "20-12-2026" {
 		t.Fatalf("unexpected date values: from=%q to=%q", view.FromValue, view.ToValue)
 	}
 	if len(view.Presets) != 4 {
@@ -608,6 +608,7 @@ func TestParseDateRange(t *testing.T) {
 	}{
 		{name: "defaults to last 30 days", target: "/leden/beer-en-pas", wantFrom: "2026-11-21", wantTo: "2026-12-20"},
 		{name: "explicit range", target: "/leden/beer-en-pas?from=2026-01-01&to=2026-02-01", wantFrom: "2026-01-01", wantTo: "2026-02-01"},
+		{name: "dutch input range", target: "/leden/beer-en-pas?from=01-01-2026&to=01-02-2026", wantFrom: "2026-01-01", wantTo: "2026-02-01"},
 		{name: "from only", target: "/leden/beer-en-pas?from=2026-12-05", wantFrom: "2026-12-05", wantTo: "2026-12-20"},
 		{name: "to only", target: "/leden/beer-en-pas?to=2026-12-05", wantFrom: "2026-11-21", wantTo: "2026-12-05"},
 		{name: "invalid from", target: "/leden/beer-en-pas?from=foo&to=2026-12-05", wantFrom: "2026-11-21", wantTo: "2026-12-20", wantErr: "Kies een geldige startdatum."},
@@ -860,7 +861,7 @@ func TestGroupPageAuthorizationAndRendering(t *testing.T) {
 		t.Fatalf("expected 200 with inline error, got %d", rec.Code)
 	}
 	body = rec.Body.String()
-	if !strings.Contains(body, "Kies een geldige startdatum.") || !strings.Contains(body, `value="2026-11-21"`) {
+	if !strings.Contains(body, "Kies een geldige startdatum.") || !strings.Contains(body, `value="21-11-2026"`) {
 		t.Fatalf("expected inline date error and fallback values on group page")
 	}
 }

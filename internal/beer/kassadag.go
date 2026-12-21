@@ -2,6 +2,8 @@ package beer
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 )
 
@@ -84,6 +86,26 @@ func ParseDate(raw string) (time.Time, error) {
 // FormatDate formats a date as YYYY-MM-DD.
 func FormatDate(t time.Time) string {
 	return NormalizeDate(t).Format(dateLayout)
+}
+
+// FormatDisplayDate formats a date as DD-MM-YYYY for the Dutch UI.
+func FormatDisplayDate(t time.Time) string {
+	return NormalizeDate(t).Format("02-01-2006")
+}
+
+// ParseInputDate parses date form input in Dutch (DD-MM-YYYY) or ISO
+// (YYYY-MM-DD) format.
+func ParseInputDate(raw string) (time.Time, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return time.Time{}, errors.New("datum is leeg")
+	}
+	for _, layout := range []string{"02-01-2006", "2-1-2006", dateLayout} {
+		if parsed, err := time.Parse(layout, raw); err == nil {
+			return NormalizeDate(parsed), nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("ongeldige datum %q", raw)
 }
 
 // DaysBetween returns all kassadagen from from through to inclusive.

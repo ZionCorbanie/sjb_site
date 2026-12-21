@@ -66,11 +66,11 @@ templ BeerAdmin(view BeerAdminView) {
 							<div class="grid gap-3 sm:grid-cols-2">
 								<div>
 									<label for="sync-from" class="block text-xs font-medium text-neutral-700">Van</label>
-									<input id="sync-from" type="date" name="from" value={ view.SyncFrom } required class={ components.AdminFieldInputClass }/>
+									<input id="sync-from" type="text" name="from" value={ view.SyncFrom } placeholder="dd-mm-jjjj" inputmode="numeric" maxlength="10" autocomplete="off" required class={ components.AdminFieldInputClass }/>
 								</div>
 								<div>
 									<label for="sync-to" class="block text-xs font-medium text-neutral-700">Tot en met</label>
-									<input id="sync-to" type="date" name="to" value={ view.SyncTo } required class={ components.AdminFieldInputClass }/>
+									<input id="sync-to" type="text" name="to" value={ view.SyncTo } placeholder="dd-mm-jjjj" inputmode="numeric" maxlength="10" autocomplete="off" required class={ components.AdminFieldInputClass }/>
 								</div>
 							</div>
 							@components.SubmitButton("Periode synchroniseren", templ.Attributes{})
@@ -82,7 +82,7 @@ templ BeerAdmin(view BeerAdminView) {
 						<form method="post" action="/admin/pas/sync-day" class="mt-4 space-y-3">
 							<div>
 								<label for="sync-day" class="block text-xs font-medium text-neutral-700">Kassadag</label>
-								<input id="sync-day" type="date" name="day" value={ view.SyncDay } required class={ components.AdminFieldInputClass }/>
+								<input id="sync-day" type="text" name="day" value={ view.SyncDay } placeholder="dd-mm-jjjj" inputmode="numeric" maxlength="10" autocomplete="off" required class={ components.AdminFieldInputClass }/>
 							</div>
 							@components.SubmitButton("Dag opnieuw synchroniseren", templ.Attributes{})
 						</form>
@@ -92,37 +92,40 @@ templ BeerAdmin(view BeerAdminView) {
 		}
 
 		<section class="space-y-3">
-			@components.AdminSectionTitle("Synchronisatietaken")
-			if len(view.Jobs) == 0 {
-				@components.AdminEmptyState("Nog geen synchronisatietaken.")
-			} else {
-				<div class="overflow-x-auto rounded-xl border border-stone-200">
-					<table class="min-w-full divide-y divide-stone-200 text-sm">
-						<thead class="bg-stone-50 text-left text-xs font-semibold uppercase tracking-wide text-neutral-500">
-							<tr>
-								<th class="px-4 py-3">Kassadag</th>
-								<th class="px-4 py-3">Status</th>
-								<th class="px-4 py-3 text-right">Pogingen</th>
-								<th class="px-4 py-3">Gestart</th>
-								<th class="px-4 py-3">Volgende poging</th>
-								<th class="px-4 py-3">Fout</th>
-							</tr>
-						</thead>
-						<tbody class="divide-y divide-stone-100 bg-white">
-							for _, row := range view.Jobs {
-								<tr>
-									<td class="whitespace-nowrap px-4 py-3 font-medium text-neutral-900">{ row.DayLabel }</td>
-									<td class="whitespace-nowrap px-4 py-3 text-neutral-700">{ row.StatusLabel }</td>
-									<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-neutral-700">{ fmt.Sprintf("%d", row.Job.Attempts) }</td>
-									<td class="whitespace-nowrap px-4 py-3 text-neutral-600">{ row.StartedLabel }</td>
-									<td class="whitespace-nowrap px-4 py-3 text-neutral-600">{ row.NextLabel }</td>
-									<td class="px-4 py-3 text-neutral-600">{ row.Error }</td>
-								</tr>
-							}
-						</tbody>
-					</table>
+			<div>
+				@components.AdminSectionTitle("Synchronisatietaken")
+				<p class="mt-2 text-sm text-neutral-500">Filter taken op kassadag. Standaard staan de laatste 7 afgesloten kassadagen geselecteerd.</p>
+			</div>
+			<form
+				id="beer-job-filters"
+				action="/admin/pas"
+				method="get"
+				class="grid gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+				hx-get="/admin/pas"
+				hx-target="#beer-jobs-results"
+				hx-swap="innerHTML"
+				hx-push-url="true"
+				hx-trigger="submit, change">
+				<input type="hidden" id="beer-job-query" name="q" value={ view.Query }/>
+				<input type="hidden" id="beer-job-mapping" name="mapping" value={ view.MappingFilter }/>
+				<div>
+					<label for="job-from" class="block text-xs font-medium text-neutral-700">Van</label>
+					<input id="job-from" type="text" name="job_from" value={ view.JobFrom } placeholder="dd-mm-jjjj" inputmode="numeric" maxlength="10" autocomplete="off" class={ components.AdminFieldInputClass }/>
 				</div>
-			}
+				<div>
+					<label for="job-to" class="block text-xs font-medium text-neutral-700">Tot en met</label>
+					<input id="job-to" type="text" name="job_to" value={ view.JobTo } placeholder="dd-mm-jjjj" inputmode="numeric" maxlength="10" autocomplete="off" class={ components.AdminFieldInputClass }/>
+				</div>
+				<div class="flex items-center gap-3">
+					@components.SubmitButton("Filteren", templ.Attributes{})
+					if view.JobRangeActive || view.JobRangeError != "" {
+						<a href={ templ.URL(view.JobsAllHref()) } hx-get={ view.JobsAllHref() } hx-target="#beer-jobs-results" hx-swap="innerHTML" hx-push-url="true" class="text-sm link">Alles tonen</a>
+					}
+				</div>
+			</form>
+			<div id="beer-jobs-results">
+				@BeerJobsResults(view)
+			</div>
 		</section>
 
 		<section class="space-y-3">
@@ -130,10 +133,33 @@ templ BeerAdmin(view BeerAdminView) {
 				@components.AdminSectionTitle("Kassa-accounts")
 				<p class="mt-2 text-sm text-neutral-500">Koppel een account door hetzelfde debiteurnummer in te vullen bij een lid of groep. Persoonlijke accounts horen bij een lid; gedeelde BEER-accounts bij een groep.</p>
 			</div>
-			<form method="get" action="/admin/pas" class="grid gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
+			<form
+				id="beer-account-filters"
+				action="/admin/pas"
+				method="get"
+				class="grid gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
+				hx-get="/admin/pas"
+				hx-target="#beer-accounts-results"
+				hx-swap="innerHTML"
+				hx-push-url="true"
+				hx-trigger="submit, change">
+				<input type="hidden" id="beer-account-job-from" name="job_from" value={ view.JobFrom }/>
+				<input type="hidden" id="beer-account-job-to" name="job_to" value={ view.JobTo }/>
 				<div>
 					<label for="beer-account-search" class="block text-xs font-medium text-neutral-700">Zoeken</label>
-					<input id="beer-account-search" type="search" name="q" value={ view.Query } placeholder="Naam of debiteurnummer" class={ components.AdminFieldInputClass }/>
+					<input
+						id="beer-account-search"
+						type="search"
+						name="q"
+						value={ view.Query }
+						placeholder="Naam of debiteurnummer"
+						class={ components.AdminFieldInputClass }
+						hx-get="/admin/pas"
+						hx-trigger="input changed delay:350ms, search"
+						hx-target="#beer-accounts-results"
+						hx-swap="innerHTML"
+						hx-push-url="true"
+						hx-include="#beer-account-filters"/>
 				</div>
 				<div>
 					<label for="beer-account-mapping" class="block text-xs font-medium text-neutral-700">Koppeling</label>
@@ -146,57 +172,119 @@ templ BeerAdmin(view BeerAdminView) {
 				<div class="flex items-center gap-3">
 					@components.SubmitButton("Zoeken", templ.Attributes{})
 					if view.HasAccountFilter() {
-						<a href="/admin/pas" class="text-sm link">Wissen</a>
+						<a href={ templ.URL(view.AccountsAllHref()) } hx-get={ view.AccountsAllHref() } hx-target="#beer-accounts-results" hx-swap="innerHTML" hx-push-url="true" class="text-sm link">Wissen</a>
 					}
 				</div>
 			</form>
-			if view.AccountCount == 0 {
-				@components.AdminEmptyState("Nog geen kassa-accounts opgehaald.")
-			} else if len(view.Accounts) == 0 {
-				@components.AdminEmptyState("Geen kassa-accounts gevonden voor deze zoekopdracht.")
-			} else {
-				<p class="text-sm text-neutral-500">{ fmt.Sprintf("%d van %d accounts", len(view.Accounts), view.AccountCount) }</p>
-				<div class="overflow-x-auto rounded-xl border border-stone-200">
-					<table class="min-w-full divide-y divide-stone-200 text-sm">
-						<thead class="bg-stone-50 text-left text-xs font-semibold uppercase tracking-wide text-neutral-500">
-							<tr>
-								<th class="px-4 py-3">Debiteurnr.</th>
-								<th class="px-4 py-3">Naam in kassa</th>
-								<th class="px-4 py-3">Type</th>
-								<th class="px-4 py-3 text-right">Saldo</th>
-								<th class="px-4 py-3">Actief</th>
-								<th class="px-4 py-3">Gekoppeld aan</th>
-								<th class="px-4 py-3">Laatst gezien</th>
-							</tr>
-						</thead>
-						<tbody class="divide-y divide-stone-100 bg-white">
-							for _, row := range view.Accounts {
-								<tr class={ templ.KV("bg-amber-50/60", !row.Mapped) }>
-									<td class="whitespace-nowrap px-4 py-3 font-medium text-neutral-900">{ row.DebtorLabel }</td>
-									<td class="px-4 py-3 text-neutral-900">{ row.Account.Name }</td>
-									<td class="whitespace-nowrap px-4 py-3 text-neutral-600">{ row.TypeLabel }</td>
-									<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-neutral-900">{ row.BalanceLabel }</td>
-									<td class="whitespace-nowrap px-4 py-3 text-neutral-600">
-										if row.Account.IsActive {
-											Actief
-										} else {
-											Inactief
-										}
-									</td>
-									<td class="px-4 py-3">
-										if row.Mapped {
-											<a href={ templ.URL(row.OwnerHref) } class="link">{ row.OwnerName }</a>
-										} else {
-											<span class="text-amber-800">Niet gekoppeld</span>
-										}
-									</td>
-									<td class="whitespace-nowrap px-4 py-3 text-neutral-600">{ row.LastSeenLabel }</td>
-								</tr>
-							}
-						</tbody>
-					</table>
-				</div>
-			}
+			<div id="beer-accounts-results">
+				@BeerAccountsResults(view)
+			</div>
 		</section>
+	</div>
+}
+
+templ BeerJobsHTMXResults(view BeerAdminView) {
+	@BeerJobsResults(view)
+	<input type="hidden" id="beer-account-job-from" name="job_from" value={ view.JobFrom } hx-swap-oob="true"/>
+	<input type="hidden" id="beer-account-job-to" name="job_to" value={ view.JobTo } hx-swap-oob="true"/>
+}
+
+templ BeerAccountsHTMXResults(view BeerAdminView) {
+	@BeerAccountsResults(view)
+	<input type="hidden" id="beer-job-query" name="q" value={ view.Query } hx-swap-oob="true"/>
+	<input type="hidden" id="beer-job-mapping" name="mapping" value={ view.MappingFilter } hx-swap-oob="true"/>
+}
+
+templ BeerJobsResults(view BeerAdminView) {
+	<div>
+		if view.JobRangeError != "" {
+			<div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">{ view.JobRangeError }</div>
+		} else if len(view.Jobs) == 0 {
+			if view.JobRangeActive {
+				@components.AdminEmptyState("Geen synchronisatietaken in de gekozen periode.")
+			} else {
+				@components.AdminEmptyState("Nog geen synchronisatietaken.")
+			}
+		} else {
+			<p class="text-sm text-neutral-500">{ fmt.Sprintf("%d taken", len(view.Jobs)) }</p>
+			<div class="max-h-96 overflow-auto rounded-xl border border-stone-200">
+				<table class="min-w-full divide-y divide-stone-200 text-sm">
+					<thead class="sticky top-0 z-10 bg-stone-50 text-left text-xs font-semibold uppercase tracking-wide text-neutral-500">
+						<tr>
+							<th class="px-4 py-3">Kassadag</th>
+							<th class="px-4 py-3">Status</th>
+							<th class="px-4 py-3 text-right">Pogingen</th>
+							<th class="px-4 py-3">Gestart</th>
+							<th class="px-4 py-3">Volgende poging</th>
+							<th class="px-4 py-3">Fout</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-stone-100 bg-white">
+						for _, row := range view.Jobs {
+							<tr>
+								<td class="whitespace-nowrap px-4 py-3 font-medium text-neutral-900">{ row.DayLabel }</td>
+								<td class="whitespace-nowrap px-4 py-3 text-neutral-700">{ row.StatusLabel }</td>
+								<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-neutral-700">{ fmt.Sprintf("%d", row.Job.Attempts) }</td>
+								<td class="whitespace-nowrap px-4 py-3 text-neutral-600">{ row.StartedLabel }</td>
+								<td class="whitespace-nowrap px-4 py-3 text-neutral-600">{ row.NextLabel }</td>
+								<td class="px-4 py-3 text-neutral-600">{ row.Error }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</div>
+}
+
+templ BeerAccountsResults(view BeerAdminView) {
+	<div>
+		if view.AccountCount == 0 {
+			@components.AdminEmptyState("Nog geen kassa-accounts opgehaald.")
+		} else if len(view.Accounts) == 0 {
+			@components.AdminEmptyState("Geen kassa-accounts gevonden voor deze zoekopdracht.")
+		} else {
+			<p class="text-sm text-neutral-500">{ fmt.Sprintf("%d van %d accounts", len(view.Accounts), view.AccountCount) }</p>
+			<div class="max-h-[36rem] overflow-auto rounded-xl border border-stone-200">
+				<table class="min-w-full divide-y divide-stone-200 text-sm">
+					<thead class="sticky top-0 z-10 bg-stone-50 text-left text-xs font-semibold uppercase tracking-wide text-neutral-500">
+						<tr>
+							<th class="px-4 py-3">Debiteurnr.</th>
+							<th class="px-4 py-3">Naam in kassa</th>
+							<th class="px-4 py-3">Type</th>
+							<th class="px-4 py-3 text-right">Saldo</th>
+							<th class="px-4 py-3">Actief</th>
+							<th class="px-4 py-3">Gekoppeld aan</th>
+							<th class="px-4 py-3">Laatst gezien</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-stone-100 bg-white">
+						for _, row := range view.Accounts {
+							<tr class={ templ.KV("bg-amber-50/60", !row.Mapped) }>
+								<td class="whitespace-nowrap px-4 py-3 font-medium text-neutral-900">{ row.DebtorLabel }</td>
+								<td class="px-4 py-3 text-neutral-900">{ row.Account.Name }</td>
+								<td class="whitespace-nowrap px-4 py-3 text-neutral-600">{ row.TypeLabel }</td>
+								<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-neutral-900">{ row.BalanceLabel }</td>
+								<td class="whitespace-nowrap px-4 py-3 text-neutral-600">
+									if row.Account.IsActive {
+										Actief
+									} else {
+										Inactief
+									}
+								</td>
+								<td class="px-4 py-3">
+									if row.Mapped {
+										<a href={ templ.URL(row.OwnerHref) } class="link">{ row.OwnerName }</a>
+									} else {
+										<span class="text-amber-800">Niet gekoppeld</span>
+									}
+								</td>
+								<td class="whitespace-nowrap px-4 py-3 text-neutral-600">{ row.LastSeenLabel }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
 	</div>
 }

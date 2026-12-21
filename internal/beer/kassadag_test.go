@@ -147,6 +147,28 @@ func TestLatestClosedDayAndRecentClosedDays(t *testing.T) {
 	}
 }
 
+func TestParseInputDateAndDisplayFormat(t *testing.T) {
+	dutch, err := ParseInputDate("05-12-2026")
+	if err != nil {
+		t.Fatalf("ParseInputDate Dutch: %v", err)
+	}
+	iso, err := ParseInputDate("2026-12-05")
+	if err != nil {
+		t.Fatalf("ParseInputDate ISO: %v", err)
+	}
+	if FormatDate(dutch) != "2026-12-05" || !dutch.Equal(iso) {
+		t.Fatalf("unexpected parsed dates: dutch=%v iso=%v", dutch, iso)
+	}
+	if got := FormatDisplayDate(dutch); got != "05-12-2026" {
+		t.Fatalf("FormatDisplayDate = %q", got)
+	}
+	for _, raw := range []string{"", "31-02-2026", "2026/12/05"} {
+		if _, err := ParseInputDate(raw); err == nil {
+			t.Fatalf("expected ParseInputDate(%q) to fail", raw)
+		}
+	}
+}
+
 func TestParseFormatAndNormalizeDate(t *testing.T) {
 	parsed, err := ParseDate("2026-12-21")
 	if err != nil {

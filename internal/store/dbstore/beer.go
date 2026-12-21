@@ -312,11 +312,22 @@ func (s *BeerStore) FailBeerSyncJob(id uint, message string, nextAttemptAt time.
 }
 
 func (s *BeerStore) GetBeerSyncJobs(limit int) ([]store.BeerSyncJob, error) {
+	return s.GetBeerSyncJobsBetween(time.Time{}, time.Time{}, limit)
+}
+
+func (s *BeerStore) GetBeerSyncJobsBetween(from time.Time, to time.Time, limit int) ([]store.BeerSyncJob, error) {
 	if limit <= 0 {
 		limit = 50
 	}
+	query := s.db.Order("business_date DESC, id DESC").Limit(limit)
+	if !from.IsZero() {
+		query = query.Where("business_date >= ?", beerDayString(from))
+	}
+	if !to.IsZero() {
+		query = query.Where("business_date <= ?", beerDayString(to))
+	}
 	var jobs []store.BeerSyncJob
-	err := s.db.Order("business_date DESC, id DESC").Limit(limit).Find(&jobs).Error
+	err := query.Find(&jobs).Error
 	return jobs, err
 }
 

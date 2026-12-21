@@ -388,13 +388,32 @@ func (s *Store) FailBeerSyncJob(id uint, message string, nextAttemptAt time.Time
 }
 
 func (s *Store) GetBeerSyncJobs(limit int) ([]store.BeerSyncJob, error) {
+	return s.GetBeerSyncJobsBetween(time.Time{}, time.Time{}, limit)
+}
+
+func (s *Store) GetBeerSyncJobsBetween(from time.Time, to time.Time, limit int) ([]store.BeerSyncJob, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if limit <= 0 {
 		limit = 50
 	}
+	fromDay := time.Time{}
+	toDay := time.Time{}
+	if !from.IsZero() {
+		fromDay = normalizeDay(from)
+	}
+	if !to.IsZero() {
+		toDay = normalizeDay(to)
+	}
 	result := make([]store.BeerSyncJob, 0, len(s.Jobs))
 	for _, job := range s.Jobs {
+		day := normalizeDay(job.BusinessDate)
+		if !fromDay.IsZero() && day.Before(fromDay) {
+			continue
+		}
+		if !toDay.IsZero() && day.After(toDay) {
+			continue
+		}
 		result = append(result, cloneJob(job))
 	}
 	sort.SliceStable(result, func(i, j int) bool {

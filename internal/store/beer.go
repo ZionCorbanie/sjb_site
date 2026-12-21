@@ -105,6 +105,7 @@ type BeerStore interface {
 	CompleteBeerSyncJob(id uint, now time.Time) error
 	FailBeerSyncJob(id uint, message string, nextAttemptAt time.Time, now time.Time) error
 	GetBeerSyncJobs(limit int) ([]BeerSyncJob, error)
+	GetBeerSyncJobsBetween(from time.Time, to time.Time, limit int) ([]BeerSyncJob, error)
 	GetBeerSyncState() (*BeerSyncState, error)
 	SaveBeerSyncState(state *BeerSyncState) error
 	WithBeerSyncLock(ctx context.Context, fn func() error) error
