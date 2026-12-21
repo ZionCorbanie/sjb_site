@@ -118,8 +118,8 @@ func (h *BeerHandler) Sync(w http.ResponseWriter, r *http.Request) {
 		h.triggerProcessing()
 		values := url.Values{}
 		values.Set("status", "sync_queued")
-		values.Set("job_from", beerdomain.FormatDisplayDate(from))
-		values.Set("job_to", beerdomain.FormatDisplayDate(to))
+		values.Set("job_from", beerdomain.FormatDate(from))
+		values.Set("job_to", beerdomain.FormatDate(to))
 		http.Redirect(w, r, "/admin/pas?"+values.Encode(), http.StatusSeeOther)
 		return
 	}
@@ -157,8 +157,8 @@ func (h *BeerHandler) SyncDay(w http.ResponseWriter, r *http.Request) {
 	h.triggerProcessing()
 	values := url.Values{}
 	values.Set("status", "day_queued")
-	values.Set("job_from", beerdomain.FormatDisplayDate(day))
-	values.Set("job_to", beerdomain.FormatDisplayDate(day))
+	values.Set("job_from", beerdomain.FormatDate(day))
+	values.Set("job_to", beerdomain.FormatDate(day))
 	http.Redirect(w, r, "/admin/pas?"+values.Encode(), http.StatusSeeOther)
 }
 
@@ -235,7 +235,7 @@ func (h *BeerHandler) parseJobRange(r *http.Request) (from time.Time, to time.Ti
 		latestClosed := beerdomain.LatestClosedDay(h.now())
 		from = latestClosed.AddDate(0, 0, -(defaultSyncJobsDays - 1))
 		to = latestClosed
-		return from, to, beerdomain.FormatDisplayDate(from), beerdomain.FormatDisplayDate(to), true, ""
+		return from, to, beerdomain.FormatDate(from), beerdomain.FormatDate(to), true, ""
 	}
 	fromValue = strings.TrimSpace(query.Get("job_from"))
 	toValue = strings.TrimSpace(query.Get("job_to"))
@@ -245,7 +245,7 @@ func (h *BeerHandler) parseJobRange(r *http.Request) (from time.Time, to time.Ti
 			return time.Time{}, time.Time{}, fromValue, toValue, false, "Kies een geldige startdatum."
 		}
 		from = parsed
-		fromValue = beerdomain.FormatDisplayDate(parsed)
+		fromValue = beerdomain.FormatDate(parsed)
 	}
 	if toValue != "" {
 		parsed, err := beerdomain.ParseInputDate(toValue)
@@ -253,7 +253,7 @@ func (h *BeerHandler) parseJobRange(r *http.Request) (from time.Time, to time.Ti
 			return time.Time{}, time.Time{}, fromValue, toValue, false, "Kies een geldige einddatum."
 		}
 		to = parsed
-		toValue = beerdomain.FormatDisplayDate(parsed)
+		toValue = beerdomain.FormatDate(parsed)
 	}
 	if !from.IsZero() && !to.IsZero() && to.Before(from) {
 		return from, to, fromValue, toValue, false, "De einddatum mag niet voor de startdatum liggen."

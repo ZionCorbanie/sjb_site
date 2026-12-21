@@ -308,12 +308,12 @@ func TestBeerAdminShowRendersAccountsJobsStateAndStatusMessages(t *testing.T) {
 		`hx-push-url="true"`,
 		`name="q"`,
 		`name="mapping"`,
-		`placeholder="dd-mm-jjjj"`,
+		`type="date"`,
 		"Gekoppeld",
 		"Niet gekoppeld",
 		"3 van 3 accounts",
-		`value="14-12-2026"`,
-		`value="20-12-2026"`,
+		`value="2026-12-14"`,
+		`value="2026-12-20"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in admin BEER page", want)
@@ -436,19 +436,19 @@ func TestBeerAdminSyncJobDateFilter(t *testing.T) {
 		{
 			name:    "defaults to last seven closed days",
 			target:  "/admin/pas",
-			want:    []string{`value="14-12-2026"`, `value="20-12-2026"`, "3 taken", "20-12-2026"},
+			want:    []string{`value="2026-12-14"`, `value="2026-12-20"`, "3 taken", "20-12-2026"},
 			notWant: []string{"05-11-2026"},
 		},
 		{
 			name:    "filters November tasks",
 			target:  "/admin/pas?job_from=01-11-2026&job_to=30-11-2026",
-			want:    []string{`value="01-11-2026"`, `value="30-11-2026"`, "1 taken", "05-11-2026"},
+			want:    []string{`value="2026-11-01"`, `value="2026-11-30"`, "1 taken", "05-11-2026"},
 			notWant: []string{"18-12-2026", "19-12-2026"},
 		},
 		{
 			name:   "ISO dates remain accepted and shown in Dutch format",
 			target: "/admin/pas?job_from=2026-11-01&job_to=2026-11-30",
-			want:   []string{`value="01-11-2026"`, `value="30-11-2026"`, "1 taken", "05-11-2026"},
+			want:   []string{`value="2026-11-01"`, `value="2026-11-30"`, "1 taken", "05-11-2026"},
 		},
 		{
 			name:    "one-sided from filter",
@@ -540,7 +540,7 @@ func TestBeerAdminHTMXSwapsOnlyTheRequestedResults(t *testing.T) {
 		if !strings.Contains(body, "05-11-2026") || !strings.Contains(body, "1 taken") {
 			t.Fatalf("expected filtered job result, got %s", body)
 		}
-		for _, want := range []string{`id="beer-account-job-from"`, `hx-swap-oob="true"`, `value="01-11-2026"`} {
+		for _, want := range []string{`id="beer-account-job-from"`, `hx-swap-oob="true"`, `value="2026-11-01"`} {
 			if !strings.Contains(body, want) {
 				t.Fatalf("expected OOB sync %q in jobs HTMX partial", want)
 			}
@@ -727,7 +727,7 @@ func TestBeerAdminSyncRangeUsesSelectedPeriodAndClearsError(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("expected 303, got %d: %s", rec.Code, rec.Body.String())
 	}
-	if location := rec.Header().Get("Location"); location != "/admin/pas?job_from=01-12-2026&job_to=03-12-2026&status=sync_queued" {
+	if location := rec.Header().Get("Location"); location != "/admin/pas?job_from=2026-12-01&job_to=2026-12-03&status=sync_queued" {
 		t.Fatalf("unexpected redirect %q", location)
 	}
 
@@ -989,7 +989,7 @@ func TestBeerAdminSyncDayEnqueuesLogsAndProcesses(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("expected 303, got %d: %s", rec.Code, rec.Body.String())
 	}
-	if location := rec.Header().Get("Location"); location != "/admin/pas?job_from=20-12-2026&job_to=20-12-2026&status=day_queued" {
+	if location := rec.Header().Get("Location"); location != "/admin/pas?job_from=2026-12-20&job_to=2026-12-20&status=day_queued" {
 		t.Fatalf("unexpected redirect %q", location)
 	}
 	jobs, err := fixture.beer.GetBeerSyncJobs(10)
@@ -1130,7 +1130,7 @@ func TestBeerAdminTriggerProcessingIgnoresLockedAndContinuesOnErrors(t *testing.
 			if rec.Code != http.StatusSeeOther {
 				t.Fatalf("expected 303, got %d: %s", rec.Code, rec.Body.String())
 			}
-			if location := rec.Header().Get("Location"); location != "/admin/pas?job_from=20-12-2026&job_to=20-12-2026&status=day_queued" {
+			if location := rec.Header().Get("Location"); location != "/admin/pas?job_from=2026-12-20&job_to=2026-12-20&status=day_queued" {
 				t.Fatalf("unexpected redirect %q", location)
 			}
 			return nil
@@ -1168,7 +1168,7 @@ func TestBeerAdminTriggerProcessingIgnoresLockedAndContinuesOnErrors(t *testing.
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("expected 303 despite processing error, got %d: %s", rec.Code, rec.Body.String())
 		}
-		if location := rec.Header().Get("Location"); location != "/admin/pas?job_from=20-12-2026&job_to=20-12-2026&status=day_queued" {
+		if location := rec.Header().Get("Location"); location != "/admin/pas?job_from=2026-12-20&job_to=2026-12-20&status=day_queued" {
 			t.Fatalf("unexpected redirect %q", location)
 		}
 		if len(activity.entries) != 1 {

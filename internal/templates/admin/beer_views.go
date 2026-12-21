@@ -78,9 +78,9 @@ func NewBeerAdminView(
 	view := BeerAdminView{
 		Configured:   configured,
 		AccountCount: len(accounts),
-		SyncFrom:     beerdomain.FormatDisplayDate(latestClosed.AddDate(0, 0, -6)),
-		SyncTo:       beerdomain.FormatDisplayDate(latestClosed),
-		SyncDay:      beerdomain.FormatDisplayDate(latestClosed),
+		SyncFrom:     beerdomain.FormatDate(latestClosed.AddDate(0, 0, -6)),
+		SyncTo:       beerdomain.FormatDate(latestClosed),
+		SyncDay:      beerdomain.FormatDate(latestClosed),
 	}
 	if state != nil {
 		view.LastAccountsSync = syncTimeLabel(state.LastAccountsSyncAt)

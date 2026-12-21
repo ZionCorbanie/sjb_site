@@ -268,8 +268,8 @@ func TestPersonalRendersAccountTransactionsTotalsAndDefaultRange(t *testing.T) {
 		"20-12-2026 21:00",
 		"2 regels",
 		"€ 7,00",
-		`value="21-11-2026"`,
-		`value="20-12-2026"`,
+		`value="2026-11-21"`,
+		`value="2026-12-20"`,
 		`/leden/beer-en-pas/export.csv?from=2026-11-21&to=2026-12-20`,
 		"Laatste 30 dagen",
 		"Deze maand",
@@ -305,8 +305,8 @@ func TestPersonalDateRangeFiltering(t *testing.T) {
 	for _, want := range []string{
 		"December eerste",
 		"December tiende",
-		`value="01-12-2026"`,
-		`value="10-12-2026"`,
+		`value="2026-12-01"`,
+		`value="2026-12-10"`,
 		"2 regels",
 		"€ 7,00",
 		`/leden/beer-en-pas/export.csv?from=2026-12-01&to=2026-12-10`,
@@ -349,8 +349,8 @@ func TestPersonalInvalidDateRangeShowsErrorAndFallsBackToDefault(t *testing.T) {
 			for _, want := range []string{
 				tc.errMsg,
 				`role="alert"`,
-				`value="21-11-2026"`,
-				`value="20-12-2026"`,
+				`value="2026-11-21"`,
+				`value="2026-12-20"`,
 				"Binnen bereik",
 				`/leden/beer-en-pas/export.csv?from=2026-11-21&to=2026-12-20`,
 			} {
@@ -554,7 +554,7 @@ func TestPersonalBuildViewAppliesDisplayLimitAndLabels(t *testing.T) {
 	if view.DebtorLabel != "501" || view.LastSyncLabel != "Nog niet" || view.LatestClosedDay != "20-12-2026" {
 		t.Fatalf("unexpected labels: debtor=%q sync=%q latest=%q", view.DebtorLabel, view.LastSyncLabel, view.LatestClosedDay)
 	}
-	if view.FromValue != "21-11-2026" || view.ToValue != "20-12-2026" {
+	if view.FromValue != "2026-11-21" || view.ToValue != "2026-12-20" {
 		t.Fatalf("unexpected date values: from=%q to=%q", view.FromValue, view.ToValue)
 	}
 	if len(view.Presets) != 4 {
@@ -861,7 +861,7 @@ func TestGroupPageAuthorizationAndRendering(t *testing.T) {
 		t.Fatalf("expected 200 with inline error, got %d", rec.Code)
 	}
 	body = rec.Body.String()
-	if !strings.Contains(body, "Kies een geldige startdatum.") || !strings.Contains(body, `value="21-11-2026"`) {
+	if !strings.Contains(body, "Kies een geldige startdatum.") || !strings.Contains(body, `value="2026-11-21"`) {
 		t.Fatalf("expected inline date error and fallback values on group page")
 	}
 }
