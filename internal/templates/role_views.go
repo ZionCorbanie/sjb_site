@@ -3,6 +3,7 @@ package templates
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"sjb_site/internal/store"
@@ -122,7 +123,7 @@ func roleUserLabel(user store.User) string {
 		name = user.Username
 	}
 	if name == "" {
-		name = "Lid #" + uintString(user.ID)
+		name = "Lid #" + strconv.FormatUint(uint64(user.ID), 10)
 	}
 	if user.Username != "" {
 		return name + " (" + user.Username + ")"
@@ -141,18 +142,6 @@ func roleUserSearchText(user store.User) string {
 
 func roleGroupSearchText(group store.Group) string {
 	return strings.ToLower(strings.TrimSpace(group.Name))
-}
-
-func uintString(value uint) string {
-	if value == 0 {
-		return "0"
-	}
-	digits := ""
-	for value > 0 {
-		digits = string(rune('0'+value%10)) + digits
-		value /= 10
-	}
-	return digits
 }
 
 func NewAdminUserRolesView(user store.User, roles []store.Role, rolePermissions map[uint][]string, access *store.UserRoleAccess, isSelf bool) AdminUserRolesView {

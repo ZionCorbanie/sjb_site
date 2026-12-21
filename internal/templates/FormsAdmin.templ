@@ -3,7 +3,6 @@ package templates
 import (
 	"fmt"
 	"sjb_site/internal/forms"
-	"sjb_site/internal/store"
 	"sjb_site/internal/templates/components"
 )
 
@@ -285,10 +284,6 @@ func formEditorSubmitLabel(isNew bool) string {
 	return "Formulier opslaan"
 }
 
-func formPublicOptionID(field forms.Field, option forms.Option) string {
-	return field.ID + "_" + option.ID
-}
-
 func formFieldInputID(fieldID string) string {
 	return "field_" + fieldID
 }
@@ -298,11 +293,4 @@ func formRequiredLabel(field forms.Field) string {
 		return field.Label + " *"
 	}
 	return field.Label
-}
-
-func formStoredUserLabel(submission store.FormSubmission) string {
-	if submission.UserID != nil {
-		return fmt.Sprintf("Lid #%d", *submission.UserID)
-	}
-	return "Extern"
 }

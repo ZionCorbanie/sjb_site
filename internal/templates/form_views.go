@@ -192,14 +192,3 @@ func formExternalFieldError(view FormFillView, key string) string {
 	}
 	return view.Errors[key]
 }
-
-func formsResponseSummary(item AdminFormResponseItem) string {
-	parts := []string{item.RespondentType}
-	if item.Email != "" {
-		parts = append(parts, item.Email)
-	}
-	if item.Phone != "" {
-		parts = append(parts, item.Phone)
-	}
-	return strings.Join(parts, " · ")
-}

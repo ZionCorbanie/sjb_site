@@ -2,6 +2,7 @@ package forms
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -111,7 +112,7 @@ func BuildAnswers(schema Schema, values url.Values) (map[string][]string, *Answe
 				maxLength = MaxLongTextLength
 			}
 			if utf8.RuneCountInString(value) > maxLength {
-				answerError.Add(field.ID, "Het antwoord bij “"+label+"” mag maximaal "+itoa(maxLength)+" tekens bevatten.")
+				answerError.Add(field.ID, "Het antwoord bij “"+label+"” mag maximaal "+strconv.Itoa(maxLength)+" tekens bevatten.")
 				continue
 			}
 			if field.Required && value == "" {
@@ -176,18 +177,6 @@ func BuildAnswers(schema Schema, values url.Values) (map[string][]string, *Answe
 	return answers, nil
 }
 
-func itoa(value int) string {
-	if value == 0 {
-		return "0"
-	}
-	digits := ""
-	for value > 0 {
-		digits = string(rune('0'+value%10)) + digits
-		value /= 10
-	}
-	return digits
-}
-
 func FormatAnswer(field Field, values []string) string {
 	values = nonEmptyValues(values)
 	if len(values) == 0 {
@@ -205,11 +194,4 @@ func FormatAnswer(field Field, values []string) string {
 		return strings.Join(labels, ", ")
 	}
 	return strings.Join(values, "\n")
-}
-
-func FieldOptionLabel(field Field, value string) string {
-	if option := findOption(field, value); option != nil {
-		return option.Label
-	}
-	return value
 }

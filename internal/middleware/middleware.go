@@ -241,7 +241,7 @@ func GetPermissions(ctx context.Context) []string {
 }
 
 func HasPermission(ctx context.Context, permission string) bool {
-	return slices.Contains(GetPermissions(ctx) ,permission)
+	return slices.Contains(GetPermissions(ctx), permission)
 }
 
 func IsAdmin(ctx context.Context) bool {
@@ -251,13 +251,4 @@ func IsAdmin(ctx context.Context) bool {
 	}
 
 	return user.UserType == "admin" || HasPermission(ctx, store.PermissionAdminAccess)
-}
-
-func CanPost(ctx context.Context) bool {
-	user := GetUser(ctx)
-	if user == nil {
-		return false
-	}
-
-	return user.UserType == "admin" || user.UserType == "poster"
 }
