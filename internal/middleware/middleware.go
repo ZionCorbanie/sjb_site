@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"sjb_site/internal/store"
+	"slices"
 	"strings"
 )
 
@@ -240,12 +241,7 @@ func GetPermissions(ctx context.Context) []string {
 }
 
 func HasPermission(ctx context.Context, permission string) bool {
-	for _, granted := range GetPermissions(ctx) {
-		if granted == permission {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(GetPermissions(ctx) ,permission)
 }
 
 func IsAdmin(ctx context.Context) bool {
