@@ -128,7 +128,7 @@ func (h *MemberHandler) renderMemberBeer(w http.ResponseWriter, r *http.Request,
 		http.Error(w, "Error getting groups", http.StatusInternalServerError)
 		return
 	}
-	options := []beertemplates.BeerOption{{Value: personalBeerValue, Label: "Mijn eigen BEER"}}
+	options := []beertemplates.BeerOption{{Value: personalBeerValue, Label: "Persoonlijke Pas"}}
 	hasSelection := selection.Value == personalBeerValue
 	for _, group := range groups {
 		options = append(options, beertemplates.BeerOption{Value: group.Value, Label: group.Name})

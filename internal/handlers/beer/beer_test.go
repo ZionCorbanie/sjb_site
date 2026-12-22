@@ -263,7 +263,7 @@ func TestPersonalRendersAccountTransactionsTotalsAndDefaultRange(t *testing.T) {
 		`id="beer-filter-form"`,
 		`name="beer"`,
 		`value="persoonlijk"`,
-		"Mijn eigen BEER",
+		"Persoonlijke Pas",
 		`hx-get="/leden/beer-en-pas"`,
 		`hx-target="#beer-results"`,
 		`hx-swap="innerHTML"`,
@@ -518,7 +518,7 @@ func TestPersonalGroupsFiltersActiveTreasurersAndAdminGroups(t *testing.T) {
 	body := html.UnescapeString(rec.Body.String())
 	for _, want := range []string{
 		`name="beer"`,
-		"Mijn eigen BEER",
+		"Persoonlijke Pas",
 		`value="groep-5"`,
 		`value="groep-8"`,
 		"Com Activiteiten",
@@ -540,7 +540,7 @@ func TestPersonalGroupsFiltersActiveTreasurersAndAdminGroups(t *testing.T) {
 		t.Fatalf("expected 200 for admin, got %d", adminBody.Code)
 	}
 	adminHTML := html.UnescapeString(adminBody.Body.String())
-	for _, want := range []string{"Mijn eigen BEER", `value="groep-5"`, `value="groep-6"`, `value="groep-7"`, `value="groep-8"`, `value="groep-9"`} {
+	for _, want := range []string{"Persoonlijke Pas", `value="groep-5"`, `value="groep-6"`, `value="groep-7"`, `value="groep-8"`, `value="groep-9"`} {
 		if !strings.Contains(adminHTML, want) {
 			t.Fatalf("expected %q in admin beer dropdown", want)
 		}
