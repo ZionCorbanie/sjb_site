@@ -3,26 +3,19 @@ set -e  # Exit on error
 
 cd /app
 
-if [ "$ENVIRONMENT" = "development" ]; then
-    echo "Starting in development mode..."
+echo "Starting in development mode..."
 
-    echo "Generating templates..."
-    make templ-generate
+echo "Generating templates and downloading vendor assets..."
+make templ-generate
+npm run vendor
 
-    echo "Starting dev server..."
-    air &
+echo "Starting dev server..."
+air &
 
-    echo "Starting tailwind watch..."
-	#pnpm build &
+echo "Starting templ watch..."
+make templ-watch &
 
-    echo "Starting templ watch..."
-    make templ-watch &
+echo "Starting tailwind watch..."
+npx @tailwindcss/cli -i ./static/css/input.css -o ./static/css/style.css --watch
 
-    npx @tailwindcss/cli -i ./static/css/input.css -o ./static/css/style.css --watch
-
-    wait
-else
-    echo "Starting in production mode..."
-    make build
-    ./bin/app
-fi
+wait

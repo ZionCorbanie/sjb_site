@@ -12,12 +12,16 @@ staticcheck:
 test:
 	go test -race -v -timeout 30s ./...
 
+.PHONY: vendor-assets
+vendor-assets:
+	npm run vendor
+
 .PHONY: tailwind-watch
-tailwind-watch:
+tailwind-watch: vendor-assets
 	npx @tailwindcss/cli -i ./static/css/input.css -o ./static/css/style.css --watch
 
 .PHONY: tailwind-build
-tailwind-build:
+tailwind-build: vendor-assets
 	npx @tailwindcss/cli -i ./static/css/input.css -o ./static/css/style.min.css --minify
 
 .PHONY: templ-watch
@@ -27,24 +31,22 @@ templ-watch:
 .PHONY: templ-generate
 templ-generate:
 	templ generate
-	
+
 .PHONY: dev
-dev:
-	go build -o ./tmp/main ./cmd/main.go && air
+dev: vendor-assets
+	go build -o ./tmp/main ./cmd && air
 
 .PHONY: build
-build:
-	make tailwind-build
-	make templ-generate
-	go build -ldflags "-X main.Environment=production" -o ./bin/$(APP_NAME) ./cmd/main.go
+build: tailwind-build templ-generate
+	go build -o ./bin/$(APP_NAME) ./cmd
 
 .PHONY: docker-build
 docker-build:
-	docker compose -f ./dev/docker-compose.yml build
+	docker compose -f ./dev/docker-compose.yml build --pull
 
 .PHONY: docker-up
 docker-up:
-	docker compose -f ./dev/docker-compose.yml up -d
+	docker compose -f ./dev/docker-compose.yml up -d --build --remove-orphans
 
 .PHONY: docker-dev
 docker-dev:

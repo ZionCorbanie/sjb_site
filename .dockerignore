@@ -1,0 +1,27 @@
+.git
+.gitignore
+.direnv
+.env
+**/.env
+node_modules
+bin
+tmp
+.air.toml
+
+# Runtime/dev data
+dev/database
+dev/docker-compose*.yml
+dev/prometheus.yml
+static/uploads
+
+# Generated files: always recreate them inside Docker
+**/*_templ.go
+internal/templates/*.txt
+static/css/style.css
+static/css/style.min.css
+static/css/sweetalert2.min.css
+static/script/htmx.min.js
+static/script/response-targets.min.js
+static/script/sweetalert2.min.js
+static/script/quill.js
+static/script/quill.imageUploader.min.js

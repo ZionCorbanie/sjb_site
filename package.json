@@ -5,6 +5,16 @@
     "@tailwindcss/cli": "^4.3.5",
     "@tailwindcss/forms": "^0.5.11",
     "@tailwindcss/typography": "^0.5.20",
+    "htmx-ext-response-targets": "2.0.4",
+    "htmx.org": "2.0.11",
+    "quill": "2.0.3",
+    "quill-image-uploader": "1.3.0",
+    "sweetalert2": "11.26.28",
     "tailwindcss": "^4.3.5"
+  },
+  "scripts": {
+    "vendor": "sh dev/scripts/vendor-assets.sh",
+    "tailwind:build": "npx @tailwindcss/cli -i ./static/css/input.css -o ./static/css/style.min.css --minify",
+    "assets:build": "npm run vendor && npm run tailwind:build"
   }
 }

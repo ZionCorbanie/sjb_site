@@ -9,9 +9,11 @@ Een nieuwe, snelle en veilige site voor Sint Jansbrug gemaakt met Go, Tailwind, 
 ## Makefile
 De makefile zorgt ervoor dat je makkelijk de site kan draaien en bouwen. 
 
-`make docker-dev` zorgt ervoor dat je niet elke keer opnieuw moet builden bij veranderingen.
+`make docker-dev` start de development-omgeving (met Air, templ-watch en Tailwind-watch).
 
-Momenteel werkt alleen de dev omgeving, maar er is ook een productie omgeving.
+`make docker-up` bouwt de productie-image opnieuw en start deze (`docker compose -f ./dev/docker-compose.yml up -d --build`). De productie-image bevat de gecompileerde Go-binary, alle gegenereerde `*_templ.go`-code, de gebouwde CSS en de gedownloade JavaScript-libraries. De build gebruikt `dev/.env` voor configuratie; zet daarin onder andere `ENVIRONMENT=production` en de database-/POS-instellingen. De container luistert op poort `4000` (met `APP_PORT` aan te passen in de host-poortmapping).
+
+Alle gegenereerde bestanden staan niet in git: `internal/templates/**/*_templ.go`, `static/css/style*.css`, `static/css/sweetalert2.min.css` en de vendor-JavaScript-libraries in `static/script/` worden door Docker (of `make vendor-assets` / `make tailwind-build` / `make templ-generate`) aangemaakt. `npm ci` downloadt de vastgepinde versies uit `package-lock.json`.
 
 ## Ports
 
