@@ -50,7 +50,7 @@ type Group struct {
 	Name         string    `json:"name" gorm:"type:varchar(255);not null"`
 	Email        string    `json:"email" gorm:"type:varchar(255)"`
 	Website      string    `json:"website" gorm:"type:varchar(255)"`
-	GroupType    string    `json:"group_type" gorm:"type:enum('barploeg','bestuur','commissie','gilde','huis','jaarclub','ondervereniging','overkoepelend','werkgroep')"`
+	GroupType    string    `json:"group_type" gorm:"type:enum('barploeg','bestuur','commissie','dispuut','gilde','huis','jaarclub','ondervereniging','overkoepelend','werkgroep')"`
 	StartDate    time.Time `json:"start_date;default:current_timestamp;not null"`
 	EndDate      time.Time `json:"end_date"`
 	Description  string    `json:"description" gorm:"type:varchar(2048)"`
@@ -69,6 +69,8 @@ func DefaultGroupPrefix(groupType string) string {
 		return "Gilde"
 	case "commissie":
 		return "Com"
+	case "dispuut":
+		return "Dispuut"
 	case "bestuur":
 		return "Bestuur"
 	case "ondervereniging":

@@ -21,22 +21,23 @@ func TestAdminGroupListViewCoversAllGroupTypesAndFilters(t *testing.T) {
 		{ID: 7, Name: "De Vroege Vogels", GroupType: "jaarclub", StartDate: start},
 		{ID: 8, Name: "Werkgroep Website", GroupType: "werkgroep", StartDate: start},
 		{ID: 9, Name: "Leukotheia", GroupType: "ondervereniging", StartDate: start},
+		{ID: 10, Name: "Dispuut der Oude Wijzen", GroupType: "dispuut", StartDate: start},
 	}
 	parents := []store.ParentGroup{{ParentID: 1, ChildID: 2}}
 
 	view := NewAdminGroupListView(&groups, &parents, "", "")
-	if view.Total != 9 || len(view.Sections) != 9 {
-		t.Fatalf("expected all 9 group types, got total=%d sections=%d", view.Total, len(view.Sections))
+	if view.Total != 10 || len(view.Sections) != 10 {
+		t.Fatalf("expected all 10 group types, got total=%d sections=%d", view.Total, len(view.Sections))
 	}
-	if len(view.TypeOptions) != 9 {
-		t.Fatalf("expected 9 type filter options, got %d", len(view.TypeOptions))
+	if len(view.TypeOptions) != 10 {
+		t.Fatalf("expected 10 type filter options, got %d", len(view.TypeOptions))
 	}
 
 	labels := make(map[string]bool)
 	for _, section := range view.Sections {
 		labels[section.Label] = true
 	}
-	for _, label := range []string{"Barploegen", "Besturen", "Commissies", "Gilden", "Huizen", "Jaarclubs", "Onderverenigingen", "Overkoepelende groepen", "Werkgroepen"} {
+	for _, label := range []string{"Barploegen", "Besturen", "Commissies", "Disputen", "Gilden", "Huizen", "Jaarclubs", "Onderverenigingen", "Overkoepelende groepen", "Werkgroepen"} {
 		if !labels[label] {
 			t.Fatalf("expected section label %q in %+v", label, labels)
 		}
@@ -66,9 +67,13 @@ func TestAdminGroupListViewCoversAllGroupTypesAndFilters(t *testing.T) {
 	if byType.Total != 1 || byType.Type != "commissie" || len(byType.Sections) != 1 || byType.Sections[0].Label != "Commissies" {
 		t.Fatalf("unexpected type filter result %+v", byType)
 	}
+	disputen := NewAdminGroupListView(&groups, &parents, "", "dispuut")
+	if disputen.Total != 1 || disputen.Type != "dispuut" || len(disputen.Sections) != 1 || disputen.Sections[0].Label != "Disputen" {
+		t.Fatalf("unexpected dispute filter result %+v", disputen)
+	}
 
 	invalidType := NewAdminGroupListView(&groups, &parents, "", "onbekend")
-	if invalidType.Type != "" || invalidType.Total != 9 {
+	if invalidType.Type != "" || invalidType.Total != 10 {
 		t.Fatalf("expected invalid type filter to be ignored, got %+v", invalidType)
 	}
 }
@@ -150,6 +155,19 @@ func TestAdminGroupViewsRenderAllControlsAndRoles(t *testing.T) {
 	}
 	if strings.Contains(newBody, `id="group-members"`) {
 		t.Fatalf("did not expect members section in new group editor")
+	}
+}
+
+func TestPublicGroupListRendersDisputen(t *testing.T) {
+	start := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	groups := []store.Group{
+		{ID: 10, Name: "Dispuut der Oude Wijzen", GroupType: "dispuut", StartDate: start},
+	}
+	body := templatetest.Render(t, Groups(&groups))
+	for _, want := range []string{"Disputen", "Dispuut der Oude Wijzen", `/webalmanak/groep/10`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in public group list, got %s", want, body)
+		}
 	}
 }
 

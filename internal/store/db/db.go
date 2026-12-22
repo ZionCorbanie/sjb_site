@@ -125,7 +125,8 @@ func migrateGroupTypeEnum(db *gorm.DB) error {
 	if err != nil {
 		return err
 	}
-	if strings.Contains(strings.ToLower(columnType), "'ondervereniging'") {
+	columnType = strings.ToLower(columnType)
+	if strings.Contains(columnType, "'ondervereniging'") && strings.Contains(columnType, "'dispuut'") {
 		return nil
 	}
 	return db.Migrator().AlterColumn(&store.Group{}, "GroupType")

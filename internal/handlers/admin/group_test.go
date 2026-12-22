@@ -463,6 +463,7 @@ func TestAdminGroupCreatePrefixDefaultsAndExplicitPrefix(t *testing.T) {
 		"jaarclub":        "J.C.",
 		"gilde":           "Gilde",
 		"commissie":       "Com",
+		"dispuut":         "Dispuut",
 		"bestuur":         "Bestuur",
 		"ondervereniging": "Ondervereniging",
 		"huis":            "Huize",

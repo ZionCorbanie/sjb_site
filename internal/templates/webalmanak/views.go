@@ -82,6 +82,7 @@ func AdminGroupTypeOptions() []AdminSelectOption {
 		{Value: "barploeg", Label: "Barploegen"},
 		{Value: "bestuur", Label: "Besturen"},
 		{Value: "commissie", Label: "Commissies"},
+		{Value: "dispuut", Label: "Disputen"},
 		{Value: "gilde", Label: "Gilden"},
 		{Value: "huis", Label: "Huizen"},
 		{Value: "jaarclub", Label: "Jaarclubs"},

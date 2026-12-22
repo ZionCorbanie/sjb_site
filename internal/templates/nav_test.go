@@ -6,6 +6,7 @@ func TestWebalmanakNavIncludesBarploegenAndOnderverenigingen(t *testing.T) {
 	expected := map[string]string{
 		"Barploegen":        "/webalmanak/barploeg",
 		"Onderverenigingen": "/webalmanak/ondervereniging",
+		"Disputen":          "/webalmanak/dispuut",
 	}
 	for _, item := range webalmanakDrop {
 		if link, ok := expected[item.name]; ok {

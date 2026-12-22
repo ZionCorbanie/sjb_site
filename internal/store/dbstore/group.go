@@ -109,6 +109,9 @@ func (s *GroupStore) GetSimilarGroups(group *store.Group) (*[]store.Group, strin
 			Where("pg.parent_id = (?) AND groups.id != ?", subquery, group.ID).
 			Find(&groups).Error
 		title = "Commissies"
+	case "dispuut":
+		err = s.db.Where("group_type = ? AND "+activeEndDate+" AND id != ?", "dispuut", group.ID).Find(&groups).Error
+		title = "Disputen"
 	case "bestuur":
 		err = s.db.Where("group_type = ? AND id != ?", "bestuur", group.ID).Find(&groups).Error
 		title = "Besturen"
