@@ -287,6 +287,13 @@ func TestShowForgotPasswordPage(t *testing.T) {
 	for _, want := range []string{
 		"Wachtwoord vergeten",
 		`hx-post="/wachtwoord-vergeten"`,
+		`hx-indicator="#forgot-password-spinner"`,
+		`hx-disabled-elt="#forgot-password-submit"`,
+		`id="forgot-password-submit"`,
+		`id="forgot-password-spinner"`,
+		"htmx-indicator",
+		"animate-spin",
+		"border-t-white",
 		`name="username"`,
 		`href="/login"`,
 	} {
