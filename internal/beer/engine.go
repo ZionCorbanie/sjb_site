@@ -354,6 +354,9 @@ func (e *Engine) syncArticles(ctx context.Context, now time.Time) error {
 	if err := e.store.UpsertBeerArticles(records); err != nil {
 		return err
 	}
+	if _, err := e.store.RefreshBeerTransactionArticleNames(); err != nil {
+		return err
+	}
 	state, err := e.store.GetBeerSyncState()
 	if err != nil {
 		return err

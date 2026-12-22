@@ -97,6 +97,7 @@ type BeerStore interface {
 
 	UpsertBeerArticles(articles []BeerArticle) error
 	GetBeerArticles() ([]BeerArticle, error)
+	RefreshBeerTransactionArticleNames() (int64, error)
 
 	ReplaceBeerTransactionsForDay(businessDate time.Time, transactions []BeerTransaction) error
 	GetBeerTransactions(accountID uint, from time.Time, to time.Time, limit int, offset int) ([]BeerTransaction, int64, int64, error)

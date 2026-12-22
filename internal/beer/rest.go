@@ -189,8 +189,10 @@ type restArticle struct {
 }
 
 func (c *RESTClient) GetArticles(ctx context.Context) ([]POSArticle, error) {
+	// Use the full article endpoint: /article-short only contains active
+	// articles, while historical turnover lines can reference inactive ones.
 	var raw []restArticle
-	if err := c.getJSON(ctx, "GetArticles", "/article-short", nil, &raw); err != nil {
+	if err := c.getJSON(ctx, "GetArticles", "/article", nil, &raw); err != nil {
 		return nil, err
 	}
 	articles := make([]POSArticle, 0, len(raw))

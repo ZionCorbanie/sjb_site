@@ -210,6 +210,28 @@ func (s *Store) GetBeerArticles() ([]store.BeerArticle, error) {
 	return result, nil
 }
 
+func (s *Store) RefreshBeerTransactionArticleNames() (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	articles := make(map[int64]string, len(s.Articles))
+	for _, article := range s.Articles {
+		articles[article.PosArticleID] = article.Name
+	}
+	var updated int64
+	for i := range s.Transactions {
+		transaction := &s.Transactions[i]
+		name, ok := articles[transaction.ArticleID]
+		if !ok || name == "" || transaction.ArticleName == name {
+			continue
+		}
+		if transaction.ArticleName == "" || transaction.ArticleName == fmt.Sprintf("Artikel #%d", transaction.ArticleID) {
+			transaction.ArticleName = name
+			updated++
+		}
+	}
+	return updated, nil
+}
+
 func (s *Store) ReplaceBeerTransactionsForDay(businessDate time.Time, transactions []store.BeerTransaction) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

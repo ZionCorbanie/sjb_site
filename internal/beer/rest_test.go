@@ -154,10 +154,11 @@ func TestRESTClientGetArticlesRequestAndParsing(t *testing.T) {
 		{"id":5,"name":"Bier","number":1,"salesAreaId":5000000208,"departmentId":5000000170,"hqId":"bier"},
 		{"id":6,"name":"  "},
 		{"id":0,"name":"Ongeldig"},
-		{"id":7,"name":" Cola "}
+		{"id":7,"name":" Cola "},
+		{"id":8,"name":"Pitcher Bier (actie)","active":false}
 	]`
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/DEMO/article-short" {
+		if r.URL.Path != "/api/v1/DEMO/article" {
 			t.Errorf("path = %q", r.URL.Path)
 		}
 		if r.URL.RawQuery != "" {
@@ -172,10 +173,10 @@ func TestRESTClientGetArticlesRequestAndParsing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetArticles: %v", err)
 	}
-	if len(articles) != 3 {
-		t.Fatalf("expected 3 articles, got %d: %+v", len(articles), articles)
+	if len(articles) != 4 {
+		t.Fatalf("expected 4 articles, got %d: %+v", len(articles), articles)
 	}
-	if articles[0].ID != 5 || articles[0].Name != "Bier" || articles[1].ID != 6 || articles[1].Name != "Artikel 6" || articles[2].ID != 7 || articles[2].Name != "Cola" {
+	if articles[0].ID != 5 || articles[0].Name != "Bier" || articles[1].ID != 6 || articles[1].Name != "Artikel 6" || articles[2].ID != 7 || articles[2].Name != "Cola" || articles[3].ID != 8 || articles[3].Name != "Pitcher Bier (actie)" {
 		t.Fatalf("unexpected articles: %+v", articles)
 	}
 }

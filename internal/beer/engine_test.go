@@ -1086,3 +1086,34 @@ func TestRunStopsWhenContextIsCancelled(t *testing.T) {
 	unconfigured := newTestEngine(beerStore, nil, "10:15", 7)
 	unconfigured.Run(context.Background(), time.Millisecond)
 }
+
+func TestSyncArticlesRefreshesFallbackTransactionNames(t *testing.T) {
+	now := mustAmsterdam(t, 2026, 12, 21, 10, 30)
+	day := mustDate(t, "2026-12-15")
+	beerStore := beerfake.NewStore()
+	if err := beerStore.ReplaceBeerTransactionsForDay(day, []store.BeerTransaction{
+		{AccountID: 1, PosItemID: 1, ArticleID: 205000162271, ArticleName: "Artikel #205000162271", Quantity: 1, AmountCents: 200},
+		{AccountID: 1, PosItemID: 2, ArticleID: 205000162271, ArticleName: "Bestaande naam", Quantity: 1, AmountCents: 200},
+	}); err != nil {
+		t.Fatalf("ReplaceBeerTransactionsForDay: %v", err)
+	}
+	pos := &fakePOS{articles: []POSArticle{{ID: 205000162271, Name: "Pitcher Bier (actie)"}}}
+	engine := newTestEngine(beerStore, pos, "10:15", 7)
+	if err := engine.syncArticles(context.Background(), now); err != nil {
+		t.Fatalf("syncArticles: %v", err)
+	}
+
+	if len(beerStore.Transactions) != 2 {
+		t.Fatalf("expected 2 transactions, got %+v", beerStore.Transactions)
+	}
+	byItem := map[int64]store.BeerTransaction{}
+	for _, tx := range beerStore.Transactions {
+		byItem[tx.PosItemID] = tx
+	}
+	if byItem[1].ArticleName != "Pitcher Bier (actie)" {
+		t.Fatalf("expected fallback name to be refreshed, got %+v", byItem[1])
+	}
+	if byItem[2].ArticleName != "Bestaande naam" {
+		t.Fatalf("expected existing non-fallback name to be preserved, got %+v", byItem[2])
+	}
+}

@@ -175,6 +175,19 @@ func (s *BeerStore) GetBeerArticles() ([]store.BeerArticle, error) {
 	return articles, err
 }
 
+// RefreshBeerTransactionArticleNames replaces fallback article names stored on
+// historical transactions once the article catalog contains the article.
+func (s *BeerStore) RefreshBeerTransactionArticleNames() (int64, error) {
+	result := s.db.Exec(`
+		UPDATE beer_transactions
+		INNER JOIN beer_articles ON beer_articles.pos_article_id = beer_transactions.article_id
+		SET beer_transactions.article_name = beer_articles.name
+		WHERE beer_transactions.article_name = CONCAT('Artikel #', beer_transactions.article_id)
+		   OR beer_transactions.article_name = ''
+	`)
+	return result.RowsAffected, result.Error
+}
+
 func (s *BeerStore) ReplaceBeerTransactionsForDay(businessDate time.Time, transactions []store.BeerTransaction) error {
 	day := beerDayString(businessDate)
 	return s.db.Transaction(func(tx *gorm.DB) error {
