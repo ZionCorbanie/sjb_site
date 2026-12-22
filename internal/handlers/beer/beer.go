@@ -316,9 +316,15 @@ func beerViewOptions() []beertemplates.ViewOption {
 }
 
 func summarizeTransactionsByDay(transactions []store.BeerTransaction) []beertemplates.DaySummary {
+	type articleAggregate struct {
+		quantity       int
+		unitPriceCents int64
+		totalCents     int64
+	}
 	type dayAggregate struct {
-		date   time.Time
-		totals map[string]int
+		date       time.Time
+		articles   map[string]*articleAggregate
+		totalCents int64
 	}
 	order := []string{}
 	days := make(map[string]*dayAggregate)
@@ -327,7 +333,7 @@ func summarizeTransactionsByDay(transactions []store.BeerTransaction) []beertemp
 		key := beerdomain.FormatDate(day)
 		dayAgg, ok := days[key]
 		if !ok {
-			dayAgg = &dayAggregate{date: day, totals: map[string]int{}}
+			dayAgg = &dayAggregate{date: day, articles: map[string]*articleAggregate{}}
 			days[key] = dayAgg
 			order = append(order, key)
 		}
@@ -335,19 +341,33 @@ func summarizeTransactionsByDay(transactions []store.BeerTransaction) []beertemp
 		if name == "" {
 			name = "Onbekend artikel"
 		}
-		dayAgg.totals[name] += transaction.Quantity
+		article, ok := dayAgg.articles[name]
+		if !ok {
+			article = &articleAggregate{unitPriceCents: transaction.SinglePriceCents}
+			dayAgg.articles[name] = article
+		} else if article.unitPriceCents == 0 && transaction.SinglePriceCents != 0 {
+			article.unitPriceCents = transaction.SinglePriceCents
+		}
+		article.quantity += transaction.Quantity
+		article.totalCents += transaction.AmountCents
+		dayAgg.totalCents += transaction.AmountCents
 	}
 	sort.Strings(order)
 
 	summaries := make([]beertemplates.DaySummary, 0, len(order))
 	for _, key := range order {
 		dayAgg := days[key]
-		articles := make([]beertemplates.ArticleQuantity, 0, len(dayAgg.totals))
-		for name, quantity := range dayAgg.totals {
-			if quantity == 0 {
+		articles := make([]beertemplates.ArticleQuantity, 0, len(dayAgg.articles))
+		for name, aggregate := range dayAgg.articles {
+			if aggregate.quantity == 0 && aggregate.totalCents == 0 {
 				continue
 			}
-			articles = append(articles, beertemplates.ArticleQuantity{Name: name, Quantity: quantity})
+			articles = append(articles, beertemplates.ArticleQuantity{
+				Name:           name,
+				Quantity:       aggregate.quantity,
+				UnitPriceCents: aggregate.unitPriceCents,
+				TotalCents:     aggregate.totalCents,
+			})
 		}
 		if len(articles) == 0 {
 			continue
@@ -359,9 +379,10 @@ func summarizeTransactionsByDay(transactions []store.BeerTransaction) []beertemp
 			return strings.ToLower(articles[i].Name) < strings.ToLower(articles[j].Name)
 		})
 		summaries = append(summaries, beertemplates.DaySummary{
-			Date:      dayAgg.date,
-			DateLabel: monday.Format(dayAgg.date, "2 January 2006", monday.LocaleNlNL),
-			Articles:  articles,
+			Date:       dayAgg.date,
+			DateLabel:  monday.Format(dayAgg.date, "2 January 2006", monday.LocaleNlNL),
+			Articles:   articles,
+			TotalCents: dayAgg.totalCents,
 		})
 	}
 	return summaries

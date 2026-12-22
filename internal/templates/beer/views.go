@@ -29,14 +29,17 @@ type GroupLink struct {
 }
 
 type ArticleQuantity struct {
-	Name     string
-	Quantity int
+	Name           string
+	Quantity       int
+	UnitPriceCents int64
+	TotalCents     int64
 }
 
 type DaySummary struct {
-	Date      time.Time
-	DateLabel string
-	Articles  []ArticleQuantity
+	Date       time.Time
+	DateLabel  string
+	Articles   []ArticleQuantity
+	TotalCents int64
 }
 
 // PageView is shared by the personal and group BEER pages.

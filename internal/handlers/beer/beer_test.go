@@ -280,8 +280,13 @@ func TestPersonalRendersAccountTransactionsTotalsAndDefaultRange(t *testing.T) {
 		"20-12-2026 10:16",
 		"20 december 2026",
 		"19 december 2026",
-		"2 Pils",
-		"1 Cola",
+		"Pils",
+		"Cola",
+		"2 × € 2,50",
+		"€ 5,00",
+		"1 × € 2,00",
+		"€ 2,00",
+		"Dagtotaal",
 		"2 regels",
 		"€ 7,00",
 		`value="2026-11-21"`,
@@ -426,10 +431,19 @@ func TestMemberBeerDailySummaryAndTableView(t *testing.T) {
 			"Samenvatting per kassadag",
 			"15 december 2026",
 			"16 december 2026",
-			"15 Bier",
-			"5 Pul Bier",
-			"3 Zakje chips",
-			"2 Bier",
+			"Bier",
+			"Pul Bier",
+			"Zakje chips",
+			"15 × € 2,00",
+			"5 × € 2,50",
+			"3 × € 1,50",
+			"€ 30,00",
+			"€ 12,50",
+			"€ 4,50",
+			"€ 47,00",
+			"2 × € 2,00",
+			"€ 4,00",
+			"Dagtotaal",
 			"5 regels",
 			"€ 51,00",
 		} {
@@ -442,7 +456,7 @@ func TestMemberBeerDailySummaryAndTableView(t *testing.T) {
 				t.Fatalf("did not expect %q in daily summary", notWant)
 			}
 		}
-		order := []string{"15 december 2026", "15 Bier", "5 Pul Bier", "3 Zakje chips", "16 december 2026", "2 Bier"}
+		order := []string{"15 december 2026", "Bier", "15 × € 2,00", "€ 30,00", "Pul Bier", "5 × € 2,50", "€ 12,50", "Zakje chips", "3 × € 1,50", "€ 4,50", "Dagtotaal", "€ 47,00", "16 december 2026", "2 × € 2,00", "€ 4,00"}
 		last := -1
 		for _, token := range order {
 			index := strings.Index(body, token)
@@ -476,7 +490,7 @@ func TestMemberBeerDailySummaryAndTableView(t *testing.T) {
 				t.Fatalf("expected %q in table view", want)
 			}
 		}
-		if strings.Contains(body, "15 december 2026") || strings.Contains(body, "15 Bier") {
+		if strings.Contains(body, "15 december 2026") || strings.Contains(body, "15 × € 2,00") || strings.Contains(body, "Dagtotaal") {
 			t.Fatalf("did not expect daily summary in table view")
 		}
 		if strings.Contains(body, "Buiten selectie") {
@@ -493,7 +507,7 @@ func TestMemberBeerDailySummaryAndTableView(t *testing.T) {
 			t.Fatalf("expected 200, got %d", summaryRec.Code)
 		}
 		summaryBody := html.UnescapeString(summaryRec.Body.String())
-		if !strings.Contains(summaryBody, "15 Bier") || !strings.Contains(summaryBody, "15 december 2026") {
+		if !strings.Contains(summaryBody, "15 × € 2,00") || !strings.Contains(summaryBody, "15 december 2026") || !strings.Contains(summaryBody, "Dagtotaal") {
 			t.Fatalf("expected daily summary partial, got %s", summaryBody)
 		}
 		if strings.Contains(summaryBody, "Besteld op") || strings.Contains(summaryBody, `name="weergave"`) {
@@ -691,11 +705,12 @@ func TestPersonalBuildViewAppliesDisplayLimitAndLabels(t *testing.T) {
 	txs := make([]store.BeerTransaction, 0, 505)
 	for i := 0; i < 505; i++ {
 		txs = append(txs, store.BeerTransaction{
-			AccountID:   account.ID,
-			PosItemID:   int64(i + 1),
-			ArticleName: "Pils",
-			Quantity:    1,
-			AmountCents: 100,
+			AccountID:        account.ID,
+			PosItemID:        int64(i + 1),
+			ArticleName:      "Pils",
+			Quantity:         1,
+			SinglePriceCents: 100,
+			AmountCents:      100,
 		})
 	}
 	seedMemberDay(t, beerStore, "2026-12-20", txs...)
@@ -736,7 +751,7 @@ func TestPersonalBuildViewAppliesDisplayLimitAndLabels(t *testing.T) {
 		t.Fatalf("expected 200, got %d", rec.Code)
 	}
 	summaryBody := html.UnescapeString(rec.Body.String())
-	if !strings.Contains(summaryBody, "20 december 2026") || !strings.Contains(summaryBody, "505 Pils") {
+	if !strings.Contains(summaryBody, "20 december 2026") || !strings.Contains(summaryBody, "505 × € 1,00") || !strings.Contains(summaryBody, "€ 505,00") {
 		t.Fatalf("expected uncapped daily summary, got %q", summaryBody)
 	}
 	if strings.Contains(summaryBody, "De eerste 500") || strings.Contains(summaryBody, "Besteld op") {
@@ -1063,8 +1078,8 @@ func TestMemberBeerSelectionAndHTMXPartial(t *testing.T) {
 	personalAccount := seedMemberAccount(t, beerStore, 100, uintPtr(501), "Jan", 1234, false, time.Date(2026, 12, 20, 10, 16, 0, 0, beerdomain.Amsterdam()))
 	groupAccount := seedMemberAccount(t, beerStore, 200, uintPtr(601), "Com Activiteiten", -250, true, time.Date(2026, 12, 20, 10, 17, 0, 0, beerdomain.Amsterdam()))
 	seedMemberDay(t, beerStore, "2026-12-20",
-		store.BeerTransaction{AccountID: personalAccount.ID, PosItemID: 1, ArticleName: "Persoonlijk biertje", Quantity: 1, AmountCents: 250},
-		store.BeerTransaction{AccountID: groupAccount.ID, PosItemID: 2, ArticleName: "Groepsbiertje", Quantity: 2, AmountCents: 400},
+		store.BeerTransaction{AccountID: personalAccount.ID, PosItemID: 1, ArticleName: "Persoonlijk biertje", Quantity: 1, SinglePriceCents: 250, AmountCents: 250},
+		store.BeerTransaction{AccountID: groupAccount.ID, PosItemID: 2, ArticleName: "Groepsbiertje", Quantity: 2, SinglePriceCents: 200, AmountCents: 400},
 	)
 	groups := &memberGroupStore{groups: map[uint]store.Group{
 		5: {ID: 5, Name: "Activiteitencommissie", Prefix: "Com", DebtorNumber: uintPtr(601)},
