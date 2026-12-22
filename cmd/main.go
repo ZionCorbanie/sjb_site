@@ -30,11 +30,7 @@ func main() {
 
 	mailDriver := strings.ToLower(strings.TrimSpace(cfg.MailDriver))
 	if mailDriver == "" {
-		if development {
-			mailDriver = "log"
-		} else {
-			mailDriver = "smtp"
-		}
+		mailDriver = "log"
 	}
 	mailer, err := mail.New(mail.Config{
 		Driver:       mailDriver,
