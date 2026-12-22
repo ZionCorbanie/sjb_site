@@ -3,12 +3,14 @@ package admin
 import (
 	"fmt"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
 	beerdomain "sjb_site/internal/beer"
 	"sjb_site/internal/format"
 	"sjb_site/internal/store"
+	webalmanaktemplates "sjb_site/internal/templates/webalmanak"
 )
 
 const (
@@ -17,14 +19,83 @@ const (
 )
 
 type BeerAccountRow struct {
-	Account       store.BeerAccount
-	DebtorLabel   string
-	BalanceLabel  string
-	LastSeenLabel string
+	Account      store.BeerAccount
+	DebtorLabel  string
+	BalanceLabel string
+	TypeLabel    string
+	OwnerName    string
+	OwnerHref    string
+	Mapped       bool
+}
+
+type BeerGroupPickerOption struct {
+	Group         store.Group
 	TypeLabel     string
-	OwnerName     string
-	OwnerHref     string
-	Mapped        bool
+	DebtorLabel   string
+	MatchesDebtor bool
+}
+
+type BeerGroupPickerView struct {
+	AccountID   uint
+	AccountName string
+	DebtorLabel string
+	Query       string
+	Groups      []BeerGroupPickerOption
+	Error       string
+}
+
+func (v BeerGroupPickerView) ResultCountLabel() string {
+	if len(v.Groups) == 1 {
+		return "1 groep gevonden"
+	}
+	return fmt.Sprintf("%d groepen gevonden", len(v.Groups))
+}
+
+func NewBeerGroupPickerView(account store.BeerAccount, groups []store.Group, query string) BeerGroupPickerView {
+	view := BeerGroupPickerView{
+		AccountID:   account.ID,
+		AccountName: account.Name,
+		Query:       strings.TrimSpace(query),
+	}
+	if view.AccountName == "" {
+		view.AccountName = "Onbekend account"
+	}
+	if account.DebtorNumber != nil {
+		view.DebtorLabel = fmt.Sprintf("%d", *account.DebtorNumber)
+	}
+
+	needle := strings.ToLower(view.Query)
+	for _, group := range groups {
+		if needle != "" && !strings.Contains(strings.ToLower(group.Name), needle) {
+			continue
+		}
+		option := BeerGroupPickerOption{
+			Group:     group,
+			TypeLabel: webalmanaktemplates.GroupTypeLabel(group.GroupType),
+		}
+		if !group.IsPubliclyVisible() {
+			option.TypeLabel += " · verborgen"
+		}
+		if group.DebtorNumber != nil {
+			option.DebtorLabel = fmt.Sprintf("Debiteurnummer %d", *group.DebtorNumber)
+			if account.DebtorNumber != nil && *group.DebtorNumber == *account.DebtorNumber {
+				option.DebtorLabel += " (huidige koppeling)"
+				option.MatchesDebtor = true
+			}
+		} else {
+			option.DebtorLabel = "Nog geen debiteurnummer"
+		}
+		view.Groups = append(view.Groups, option)
+	}
+	sort.SliceStable(view.Groups, func(i, j int) bool {
+		left := strings.ToLower(view.Groups[i].Group.Name)
+		right := strings.ToLower(view.Groups[j].Group.Name)
+		if left == right {
+			return view.Groups[i].Group.ID < view.Groups[j].Group.ID
+		}
+		return left < right
+	})
+	return view
 }
 
 type BeerJobRow struct {
@@ -95,9 +166,6 @@ func NewBeerAdminView(
 			DebtorLabel:  "Onbekend",
 			BalanceLabel: format.EuroCents(account.BalanceCents),
 			TypeLabel:    beerAccountTypeLabel(account),
-		}
-		if !account.LastSeenAt.IsZero() {
-			row.LastSeenLabel = account.LastSeenAt.In(beerdomain.Amsterdam()).Format("02-01-2006 15:04")
 		}
 		if account.DebtorNumber != nil {
 			row.DebtorLabel = fmt.Sprintf("%d", *account.DebtorNumber)

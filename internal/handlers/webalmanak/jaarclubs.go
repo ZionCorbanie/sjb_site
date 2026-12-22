@@ -37,6 +37,10 @@ func (h *GetJaarclubsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "Error getting jaarclubs", http.StatusInternalServerError)
 		return
 	}
+	if groups != nil {
+		visible := store.FilterPublicGroups(*groups)
+		groups = &visible
+	}
 	if groups == nil || len(*groups) == 0 {
 		w.WriteHeader(http.StatusOK)
 		return

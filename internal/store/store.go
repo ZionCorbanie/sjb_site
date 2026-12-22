@@ -50,13 +50,32 @@ type Group struct {
 	Name         string    `json:"name" gorm:"type:varchar(255);not null"`
 	Email        string    `json:"email" gorm:"type:varchar(255)"`
 	Website      string    `json:"website" gorm:"type:varchar(255)"`
-	GroupType    string    `json:"group_type" gorm:"type:enum('barploeg','bestuur','commissie','dispuut','gilde','huis','jaarclub','ondervereniging','overkoepelend','werkgroep')"`
+	GroupType    string    `json:"group_type" gorm:"type:enum('barploeg','bestuur','commissie','dispuut','extra','gilde','huis','jaarclub','ondervereniging','overkoepelend','werkgroep')"`
+	Hidden       bool      `json:"hidden" gorm:"not null;default:false"`
 	StartDate    time.Time `json:"start_date;default:current_timestamp;not null"`
 	EndDate      time.Time `json:"end_date"`
 	Description  string    `json:"description" gorm:"type:varchar(2048)"`
 	Image        string    `json:"image" gorm:"type:varchar(255);default:'/static/img/placeholder-group.png'"`
 	Prefix       string    `json:"prefix" gorm:"type:varchar(20)"`
 	DebtorNumber *uint     `gorm:"uniqueIndex" json:"debtor_number"`
+}
+
+// IsPubliclyVisible reports whether a group may appear in the public
+// Webalmanak. Extra groups are always hidden, regardless of the hidden flag.
+func (g Group) IsPubliclyVisible() bool {
+	return !g.Hidden && g.GroupType != "extra"
+}
+
+// FilterPublicGroups returns only groups that may appear in the public
+// Webalmanak.
+func FilterPublicGroups(groups []Group) []Group {
+	visible := make([]Group, 0, len(groups))
+	for _, group := range groups {
+		if group.IsPubliclyVisible() {
+			visible = append(visible, group)
+		}
+	}
+	return visible
 }
 
 // DefaultGroupPrefix returns the fallback prefix shown before a group name
@@ -71,6 +90,8 @@ func DefaultGroupPrefix(groupType string) string {
 		return "Com"
 	case "dispuut":
 		return "Dispuut"
+	case "extra":
+		return "Extra"
 	case "bestuur":
 		return "Bestuur"
 	case "ondervereniging":

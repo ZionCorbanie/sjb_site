@@ -135,7 +135,8 @@ func (s *UserStore) SearchDirectory(search string) (*[]store.DirectoryEntry, err
 		directMatches[u.ID] = true
 	}
 
-	groupQuery := s.db.Model(&store.Group{})
+	groupQuery := s.db.Model(&store.Group{}).
+		Where("hidden = ? AND group_type <> ?", false, "extra")
 	for _, token := range tokens {
 		groupQuery = groupQuery.Where("LOCATE(LOWER(?), LOWER(REPLACE(name, ' ', ''))) > 0", token)
 	}
@@ -210,7 +211,7 @@ func (s *UserStore) expandGroupIDs(groups []store.Group) ([]uint, error) {
 	queue := make([]uint, 0, len(groups))
 
 	for _, group := range groups {
-		if group.ID == 0 || seen[group.ID] {
+		if group.ID == 0 || seen[group.ID] || !group.IsPubliclyVisible() {
 			continue
 		}
 		seen[group.ID] = true
@@ -220,9 +221,11 @@ func (s *UserStore) expandGroupIDs(groups []store.Group) ([]uint, error) {
 
 	for len(queue) > 0 {
 		var childIDs []uint
-		if err := s.db.Model(&store.ParentGroup{}).
-			Where("parent_id IN ?", queue).
-			Pluck("child_id", &childIDs).Error; err != nil {
+		if err := s.db.Model(&store.Group{}).
+			Joins("JOIN parent_groups ON parent_groups.child_id = groups.id").
+			Where("parent_groups.parent_id IN ?", queue).
+			Where("groups.hidden = ? AND groups.group_type <> ?", false, "extra").
+			Pluck("groups.id", &childIDs).Error; err != nil {
 			return nil, err
 		}
 		queue = queue[:0]

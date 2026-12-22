@@ -162,6 +162,23 @@
     if (groupTypeSelect) {
       var form = closest(groupTypeSelect, "form") || document;
       setVisible(form.querySelector("[data-group-parent-field]"), groupTypeSelect.value !== "overkoepelend");
+      var hiddenCheckbox = form.querySelector("[data-group-hidden]");
+      if (hiddenCheckbox) {
+        var isExtra = groupTypeSelect.value === "extra";
+        if (isExtra) {
+          if (!hiddenCheckbox.checked) {
+            hiddenCheckbox.dataset.autoChecked = "1";
+          }
+          hiddenCheckbox.checked = true;
+          hiddenCheckbox.disabled = true;
+        } else {
+          hiddenCheckbox.disabled = false;
+          if (hiddenCheckbox.dataset.autoChecked === "1") {
+            hiddenCheckbox.checked = false;
+            delete hiddenCheckbox.dataset.autoChecked;
+          }
+        }
+      }
     }
   });
 

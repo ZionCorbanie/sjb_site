@@ -22,22 +22,23 @@ func TestAdminGroupListViewCoversAllGroupTypesAndFilters(t *testing.T) {
 		{ID: 8, Name: "Werkgroep Website", GroupType: "werkgroep", StartDate: start},
 		{ID: 9, Name: "Leukotheia", GroupType: "ondervereniging", StartDate: start},
 		{ID: 10, Name: "Dispuut der Oude Wijzen", GroupType: "dispuut", StartDate: start},
+		{ID: 11, Name: "Persoonlijke BEER", GroupType: "extra", Hidden: true, StartDate: start},
 	}
 	parents := []store.ParentGroup{{ParentID: 1, ChildID: 2}}
 
 	view := NewAdminGroupListView(&groups, &parents, "", "")
-	if view.Total != 10 || len(view.Sections) != 10 {
-		t.Fatalf("expected all 10 group types, got total=%d sections=%d", view.Total, len(view.Sections))
+	if view.Total != 11 || len(view.Sections) != 11 {
+		t.Fatalf("expected all 11 group types, got total=%d sections=%d", view.Total, len(view.Sections))
 	}
-	if len(view.TypeOptions) != 10 {
-		t.Fatalf("expected 10 type filter options, got %d", len(view.TypeOptions))
+	if len(view.TypeOptions) != 11 {
+		t.Fatalf("expected 11 type filter options, got %d", len(view.TypeOptions))
 	}
 
 	labels := make(map[string]bool)
 	for _, section := range view.Sections {
 		labels[section.Label] = true
 	}
-	for _, label := range []string{"Barploegen", "Besturen", "Commissies", "Disputen", "Gilden", "Huizen", "Jaarclubs", "Onderverenigingen", "Overkoepelende groepen", "Werkgroepen"} {
+	for _, label := range []string{"Barploegen", "Besturen", "Commissies", "Disputen", "Extra groepen", "Gilden", "Huizen", "Jaarclubs", "Onderverenigingen", "Overkoepelende groepen", "Werkgroepen"} {
 		if !labels[label] {
 			t.Fatalf("expected section label %q in %+v", label, labels)
 		}
@@ -71,9 +72,13 @@ func TestAdminGroupListViewCoversAllGroupTypesAndFilters(t *testing.T) {
 	if disputen.Total != 1 || disputen.Type != "dispuut" || len(disputen.Sections) != 1 || disputen.Sections[0].Label != "Disputen" {
 		t.Fatalf("unexpected dispute filter result %+v", disputen)
 	}
+	extra := NewAdminGroupListView(&groups, &parents, "", "extra")
+	if extra.Total != 1 || extra.Type != "extra" || len(extra.Sections) != 1 || extra.Sections[0].Label != "Extra groepen" {
+		t.Fatalf("unexpected extra filter result %+v", extra)
+	}
 
 	invalidType := NewAdminGroupListView(&groups, &parents, "", "onbekend")
-	if invalidType.Type != "" || invalidType.Total != 10 {
+	if invalidType.Type != "" || invalidType.Total != 11 {
 		t.Fatalf("expected invalid type filter to be ignored, got %+v", invalidType)
 	}
 }
@@ -112,6 +117,9 @@ func TestAdminGroupViewsRenderAllControlsAndRoles(t *testing.T) {
 		`id="group-prefix"`,
 		`value="Com"`,
 		`maxlength="20"`,
+		`name="hidden"`,
+		`id="group-hidden"`,
+		"Verborgen in webalmanak",
 		`hx-get="/admin/groepen/5"`,
 		`hx-delete="/admin/groepen/5"`,
 		`hx-put="/admin/groepen/5"`,
@@ -343,5 +351,33 @@ func TestGroupMemberSectionsRenderTintsAndBulkSave(t *testing.T) {
 	}
 	if strings.Index(publicBody, ">Leden</h2>") > strings.Index(publicBody, ">Meelopers</h2>") || strings.Index(publicBody, ">Meelopers</h2>") > strings.Index(publicBody, ">Oud-leden</h2>") {
 		t.Fatalf("expected public sections ordered Leden, Meelopers, Oud-leden")
+	}
+}
+
+func TestAdminGroupEditorHiddenToggleAndListBadge(t *testing.T) {
+	start := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	hiddenGroup := store.Group{ID: 5, Name: "Kampkookploeg", GroupType: "werkgroep", Hidden: true, StartDate: start}
+	extraGroup := store.Group{ID: 6, Name: "Persoonlijke BEER", GroupType: "extra", Hidden: true, StartDate: start}
+	groups := []store.Group{hiddenGroup, extraGroup}
+	listView := NewAdminGroupListView(&groups, nil, "", "")
+
+	hiddenBody := templatetest.Render(t, AdminGroups(listView, NewAdminGroupEditorView(&hiddenGroup, 0, nil, &groups)))
+	for _, want := range []string{"Kampkookploeg", "Verborgen", `name="hidden"`, `id="group-hidden"`, `value="1"`, "checked"} {
+		if !strings.Contains(hiddenBody, want) {
+			t.Fatalf("expected %q in admin group editor for hidden group", want)
+		}
+	}
+
+	extraBody := templatetest.Render(t, AdminGroups(listView, NewAdminGroupEditorView(&extraGroup, 0, nil, &groups)))
+	for _, want := range []string{"Extra groepen", "Persoonlijke BEER", "Verborgen", "name=\"hidden\"", "checked"} {
+		if !strings.Contains(extraBody, want) {
+			t.Fatalf("expected %q in admin group editor for extra group", want)
+		}
+	}
+
+	newEditor := NewAdminGroupEditorView(nil, 0, nil, &groups)
+	newBody := templatetest.Render(t, AdminGroups(listView, newEditor))
+	if !strings.Contains(newBody, `name="hidden"`) || strings.Contains(newBody, `id="group-hidden" checked`) {
+		t.Fatalf("expected unchecked hidden toggle for a new regular group")
 	}
 }

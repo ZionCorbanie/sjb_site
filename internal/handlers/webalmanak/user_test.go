@@ -6,7 +6,9 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"sjb_site/internal/handlers/handlertest"
 	"sjb_site/internal/middleware"
@@ -81,5 +83,38 @@ func TestUserPatchPreservesDebtorNumber(t *testing.T) {
 	}
 	if patch.DebtorNumber == nil || *patch.DebtorNumber != 501 || patch.ClearDebtorNumber {
 		t.Fatalf("expected debtor number to be preserved, got %+v", patch)
+	}
+}
+
+func TestUserShowFiltersHiddenAndExtraGroups(t *testing.T) {
+	start := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	user := store.User{ID: 7, FirstName: "Emma", LastName: "Smit", Username: "emma.smit", UserType: "lid"}
+	groupUserStore := &stubPublicGroupUserStore{userGroups: []store.GroupUser{
+		{GroupID: 1, UserID: 7, Status: "lid", Function: "voorzitter", Group: store.Group{ID: 1, Name: "Zichtbare Commissie", GroupType: "commissie", StartDate: start}},
+		{GroupID: 2, UserID: 7, Status: "lid", Function: "penningmeester", Group: store.Group{ID: 2, Name: "Geheime Groep", GroupType: "commissie", Hidden: true, StartDate: start}},
+		{GroupID: 3, UserID: 7, Status: "lid", Function: "penningmeester", Group: store.Group{ID: 3, Name: "Persoonlijke BEER", GroupType: "extra", Hidden: true, StartDate: start}},
+	}}
+	handler := NewUserHandler(UserHandlerParams{
+		UserStore:      &stubPublicUserStore{users: []store.User{user}},
+		GroupUserStore: groupUserStore,
+		ActivityStore:  &handlertest.ActivityStore{},
+	})
+	req := httptest.NewRequest(http.MethodGet, "/webalmanak/leden/7", nil)
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("userId", "7")
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+	rec := httptest.NewRecorder()
+	handler.Show(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "Zichtbare Commissie") {
+		t.Fatalf("expected visible group on member profile, got %q", body)
+	}
+	for _, forbidden := range []string{"Geheime Groep", "Persoonlijke BEER"} {
+		if strings.Contains(body, forbidden) {
+			t.Fatalf("did not expect %q on public member profile", forbidden)
+		}
 	}
 }

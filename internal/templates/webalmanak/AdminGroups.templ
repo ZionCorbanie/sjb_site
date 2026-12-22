@@ -151,6 +151,9 @@ templ adminGroupListRow(item AdminGroupListItem) {
 		</div>
 		<div class="mt-0.5 truncate text-xs text-neutral-500">
 			<span>{ GroupTypeLabel(item.Group.GroupType) }</span>
+			if !item.Group.IsPubliclyVisible() {
+				<span> · Verborgen</span>
+			}
 			if item.ParentName != "" {
 				<span> · Onder { item.ParentName }</span>
 			}
@@ -201,6 +204,7 @@ templ adminGroupForm(view AdminGroupEditorView) {
 		image := "/static/img/placeholder-group.png"
 		debtorNumber := ""
 		groupType := "commissie"
+		hidden := false
 		submitLabel := "Groep aanmaken"
 		formAttrs := templ.Attributes{
 			"hx-post": "/admin/groepen",
@@ -226,6 +230,7 @@ templ adminGroupForm(view AdminGroupEditorView) {
 			if view.Group.GroupType != "" {
 				groupType = view.Group.GroupType
 			}
+			hidden = view.Group.Hidden
 			submitLabel = "Groep opslaan"
 			formAttrs = templ.Attributes{
 				"hx-put": fmt.Sprintf("/admin/groepen/%d", view.Group.ID),
@@ -234,6 +239,9 @@ templ adminGroupForm(view AdminGroupEditorView) {
 		parentFieldStyle := ""
 		if groupType == "overkoepelend" {
 			parentFieldStyle = "display: none"
+		}
+		if groupType == "extra" {
+			hidden = true
 		}
 	}}
 	<div>
@@ -297,6 +305,10 @@ templ adminGroupForm(view AdminGroupEditorView) {
 				@components.InputField("Einddatum", "end_date", "group-end-date", endDate, "date", "", templ.Attributes{})
 			</div>
 			<p class="-mt-2 text-xs text-neutral-500">Laat de einddatum leeg zolang de groep actief is.</p>
+			<div>
+				@components.CheckboxField("Verborgen in webalmanak", "hidden", "group-hidden", hidden, templ.Attributes{"value": "1", "data-group-hidden": "true"})
+				<p class="mt-1 text-xs text-neutral-500">Verborgen groepen staan niet in de publieke webalmanak. Extra-groepen zijn altijd verborgen.</p>
+			</div>
 			<div class="grid gap-4 sm:grid-cols-2">
 				@components.InputField("E-mail", "email", "group-email", email, "email", "groep@sjb.nl", templ.Attributes{"maxlength": "255"})
 				@components.InputField("Website", "website", "group-website", website, "text", "https://...", templ.Attributes{"maxlength": "255"})

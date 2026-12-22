@@ -95,6 +95,7 @@ func (f *adminBeerFakePOS) calls() []adminBeerTurnoverCall {
 type adminBeerFixture struct {
 	handler  *BeerHandler
 	beer     *beerfake.Store
+	groups   *stubAdminGroupStore
 	pos      *adminBeerFakePOS
 	activity *stubAdminActivityStore
 	now      time.Time
@@ -114,6 +115,7 @@ func newAdminBeerFixture(t *testing.T, pos *adminBeerFakePOS) *adminBeerFixture 
 		pos = &adminBeerFakePOS{}
 	}
 	beerStore := beerfake.NewStore()
+	groupStore := &stubAdminGroupStore{}
 	now := adminBeerTestNow()
 	activity := &stubAdminActivityStore{}
 	engine := beerdomain.NewEngine(beerdomain.EngineParams{
@@ -125,27 +127,30 @@ func newAdminBeerFixture(t *testing.T, pos *adminBeerFakePOS) *adminBeerFixture 
 	})
 	handler := NewBeerHandler(BeerHandlerParams{
 		BeerStore:     beerStore,
+		GroupStore:    groupStore,
 		Engine:        engine,
 		ActivityStore: activity,
 		Now:           func() time.Time { return now },
 		Async:         func(fn func()) { fn() },
 	})
-	return &adminBeerFixture{handler: handler, beer: beerStore, pos: pos, activity: activity, now: now}
+	return &adminBeerFixture{handler: handler, beer: beerStore, groups: groupStore, pos: pos, activity: activity, now: now}
 }
 
 func newUnconfiguredAdminBeerFixture(t *testing.T) *adminBeerFixture {
 	t.Helper()
 	beerStore := beerfake.NewStore()
+	groupStore := &stubAdminGroupStore{}
 	now := adminBeerTestNow()
 	activity := &stubAdminActivityStore{}
 	handler := NewBeerHandler(BeerHandlerParams{
 		BeerStore:     beerStore,
+		GroupStore:    groupStore,
 		Engine:        nil,
 		ActivityStore: activity,
 		Now:           func() time.Time { return now },
 		Async:         func(fn func()) { fn() },
 	})
-	return &adminBeerFixture{handler: handler, beer: beerStore, pos: &adminBeerFakePOS{}, activity: activity, now: now}
+	return &adminBeerFixture{handler: handler, beer: beerStore, groups: groupStore, pos: &adminBeerFakePOS{}, activity: activity, now: now}
 }
 
 func adminBeerActor() *store.User {
@@ -1178,4 +1183,299 @@ func TestBeerAdminTriggerProcessingIgnoresLockedAndContinuesOnErrors(t *testing.
 			t.Fatalf("expected queued job to remain pending after claim error, got %+v", base.Jobs)
 		}
 	})
+}
+
+type beerPickerConflictGroupStore struct {
+	*stubAdminGroupStore
+}
+
+func (s *beerPickerConflictGroupStore) SaveGroup(*store.Group, uint) error {
+	return store.ErrDebtorNumberInUse
+}
+
+func beerPickerRequest(method, target string, accountID string) *http.Request {
+	req := adminBeerActionRequest(method, target, adminBeerActor())
+	return withChiParams(req, map[string]string{"accountId": accountID})
+}
+
+func seedBeerPickerGroups(fixture *adminBeerFixture) {
+	fixture.groups.groups = []store.Group{
+		{ID: 1, Name: "Feestcommissie", GroupType: "overkoepelend"},
+		{ID: 5, Name: "Activiteitencommissie", Prefix: "Com", GroupType: "commissie", DebtorNumber: adminBeerUintPtr(601)},
+		{ID: 6, Name: "Kampkookploeg", Prefix: "WG", GroupType: "werkgroep", Hidden: true},
+		{ID: 7, Name: "Persoonlijke BEER Jan", Prefix: "Extra", GroupType: "extra", Hidden: true},
+	}
+	fixture.groups.parents = []store.ParentGroup{{ParentID: 1, ChildID: 6}}
+}
+
+func TestBeerAdminAccountTableShowsGroupPickerLinkInsteadOfLastSeen(t *testing.T) {
+	fixture := newAdminBeerFixture(t, nil)
+	seedAdminBeerAccounts(t, fixture.beer)
+	req := adminBeerActionRequest(http.MethodGet, "/admin/pas", adminBeerActor())
+	rec := httptest.NewRecorder()
+	fixture.handler.Show(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"Groep koppelen",
+		"Koppel groep",
+		`hx-get="/admin/pas/accounts/1/groep"`,
+		`hx-get="/admin/pas/accounts/2/groep"`,
+		`hx-target="#beer-group-picker"`,
+		"Geen debiteurnummer",
+		`id="beer-group-picker"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in admin BEER account table", want)
+		}
+	}
+	if strings.Contains(body, "Laatst gezien") {
+		t.Fatalf("did not expect Laatst gezien column after replacing it with group picker action")
+	}
+	if strings.Contains(body, `hx-get="/admin/pas/accounts/3/groep"`) {
+		t.Fatalf("did not expect picker action for account without debtor number")
+	}
+}
+
+func TestBeerAdminGroupPickerPopupAndSearch(t *testing.T) {
+	fixture := newAdminBeerFixture(t, nil)
+	seedAdminBeerAccounts(t, fixture.beer)
+	seedBeerPickerGroups(fixture)
+
+	rec := httptest.NewRecorder()
+	fixture.handler.GroupPicker(rec, beerPickerRequest(http.MethodGet, "/admin/pas/accounts/1/groep", "1"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"Debiteurnummer toewijzen",
+		"Jan Jansen",
+		"501",
+		"Groep zoeken",
+		`hx-get="/admin/pas/accounts/1/groep/zoeken"`,
+		`hx-trigger="input changed delay:300ms, search"`,
+		`hx-target="#beer-group-results"`,
+		"Activiteitencommissie",
+		"Kampkookploeg",
+		"Persoonlijke BEER Jan",
+		"Commissies",
+		"Werkgroepen · verborgen",
+		"Extra groepen · verborgen",
+		"Debiteurnummer 601",
+		"Nog geen debiteurnummer",
+		`hx-post="/admin/pas/accounts/1/groep"`,
+		`hx-vals="{&#34;group_id&#34;:5}"`,
+		"4 groepen gevonden",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in group picker popup, got %s", want, body)
+		}
+	}
+
+	currentRec := httptest.NewRecorder()
+	fixture.handler.GroupPicker(currentRec, beerPickerRequest(http.MethodGet, "/admin/pas/accounts/2/groep", "2"))
+	if currentRec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", currentRec.Code)
+	}
+	if !strings.Contains(currentRec.Body.String(), "Debiteurnummer 601 (huidige koppeling)") {
+		t.Fatalf("expected current debtor mapping hint in picker, got %s", currentRec.Body.String())
+	}
+
+	searchCases := []struct {
+		name    string
+		query   string
+		want    []string
+		notWant []string
+	}{
+		{
+			name:    "search by group name",
+			query:   "kamp",
+			want:    []string{"Kampkookploeg", "1 groep gevonden", `hx-post="/admin/pas/accounts/1/groep"`},
+			notWant: []string{"Activiteitencommissie", "Persoonlijke BEER Jan"},
+		},
+		{
+			name:  "search hidden extra group",
+			query: "persoonlijke",
+			want:  []string{"Persoonlijke BEER Jan", "Extra groepen · verborgen"},
+		},
+		{
+			name:  "no results",
+			query: "bestaatniet",
+			want:  []string{"Geen groepen gevonden voor deze zoekopdracht."},
+		},
+	}
+	for _, tc := range searchCases {
+		t.Run(tc.name, func(t *testing.T) {
+			target := "/admin/pas/accounts/1/groep/zoeken?q=" + url.QueryEscape(tc.query)
+			searchRec := httptest.NewRecorder()
+			fixture.handler.SearchGroups(searchRec, beerPickerRequest(http.MethodGet, target, "1"))
+			if searchRec.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", searchRec.Code, searchRec.Body.String())
+			}
+			searchBody := searchRec.Body.String()
+			for _, want := range tc.want {
+				if !strings.Contains(searchBody, want) {
+					t.Fatalf("expected %q in search results, got %s", want, searchBody)
+				}
+			}
+			for _, notWant := range tc.notWant {
+				if strings.Contains(searchBody, notWant) {
+					t.Fatalf("did not expect %q in search results", notWant)
+				}
+			}
+		})
+	}
+}
+
+func TestBeerAdminAssignGroupDebtorNumber(t *testing.T) {
+	t.Run("success preserves group fields and parent", func(t *testing.T) {
+		fixture := newAdminBeerFixture(t, nil)
+		seedAdminBeerAccounts(t, fixture.beer)
+		seedBeerPickerGroups(fixture)
+
+		req := adminBeerFormRequest(t, http.MethodPost, "/admin/pas/accounts/1/groep", url.Values{"group_id": {"6"}}, adminBeerActor())
+		req = withChiParams(req, map[string]string{"accountId": "1"})
+		rec := httptest.NewRecorder()
+		fixture.handler.AssignGroup(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if rec.Header().Get("HX-Refresh") != "true" {
+			t.Fatalf("expected HX-Refresh header, got %q", rec.Header().Get("HX-Refresh"))
+		}
+		if trigger := rec.Header().Get("HX-Trigger"); !strings.Contains(trigger, "Debiteurnummer 501 gekoppeld") {
+			t.Fatalf("expected popup trigger, got %q", trigger)
+		}
+		if len(fixture.groups.saved) != 1 {
+			t.Fatalf("expected 1 saved group, got %+v", fixture.groups.saved)
+		}
+		saved := fixture.groups.saved[0]
+		if saved.Group.ID != 6 || saved.ParentID != 1 {
+			t.Fatalf("expected group 6 with parent 1, got %+v", saved)
+		}
+		if saved.Group.Name != "Kampkookploeg" || saved.Group.Prefix != "WG" || saved.Group.GroupType != "werkgroep" || !saved.Group.Hidden {
+			t.Fatalf("expected group fields to be preserved, got %+v", saved.Group)
+		}
+		if saved.Group.DebtorNumber == nil || *saved.Group.DebtorNumber != 501 {
+			t.Fatalf("expected debtor number 501 assigned, got %+v", saved.Group.DebtorNumber)
+		}
+		if len(fixture.activity.entries) != 1 {
+			t.Fatalf("expected 1 activity entry, got %+v", fixture.activity.entries)
+		}
+		entry := fixture.activity.entries[0]
+		if entry.EntityType != "group" || entry.Action != "debtor_linked" || entry.EntityID != 6 || !strings.Contains(entry.Summary, "Kampkookploeg") || !strings.Contains(entry.Summary, "501") {
+			t.Fatalf("unexpected activity entry: %+v", entry)
+		}
+	})
+
+	t.Run("already linked is a no-op", func(t *testing.T) {
+		fixture := newAdminBeerFixture(t, nil)
+		seedAdminBeerAccounts(t, fixture.beer)
+		seedBeerPickerGroups(fixture)
+
+		req := adminBeerFormRequest(t, http.MethodPost, "/admin/pas/accounts/2/groep", url.Values{"group_id": {"5"}}, adminBeerActor())
+		req = withChiParams(req, map[string]string{"accountId": "2"})
+		rec := httptest.NewRecorder()
+		fixture.handler.AssignGroup(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if rec.Header().Get("HX-Refresh") != "true" {
+			t.Fatalf("expected HX-Refresh header")
+		}
+		if trigger := rec.Header().Get("HX-Trigger"); !strings.Contains(trigger, "Geen wijzigingen") {
+			t.Fatalf("expected no-change popup, got %q", trigger)
+		}
+		if len(fixture.groups.saved) != 0 || len(fixture.activity.entries) != 0 {
+			t.Fatalf("expected no save or activity for unchanged mapping")
+		}
+	})
+
+	t.Run("debtor number conflict shows popup error", func(t *testing.T) {
+		fixture := newAdminBeerFixture(t, nil)
+		seedAdminBeerAccounts(t, fixture.beer)
+		seedBeerPickerGroups(fixture)
+		fixture.handler.groupStore = &beerPickerConflictGroupStore{stubAdminGroupStore: fixture.groups}
+
+		req := adminBeerFormRequest(t, http.MethodPost, "/admin/pas/accounts/1/groep", url.Values{"group_id": {"6"}}, adminBeerActor())
+		req = withChiParams(req, map[string]string{"accountId": "1"})
+		rec := httptest.NewRecorder()
+		fixture.handler.AssignGroup(rec, req)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+		}
+		body := rec.Body.String()
+		for _, want := range []string{"Debiteurnummer toewijzen", "Dit debiteurnummer is al in gebruik bij een ander lid of een andere groep.", `id="beer-group-picker-search"`} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("expected %q in conflict popup, got %s", want, body)
+			}
+		}
+		if rec.Header().Get("HX-Refresh") != "" || strings.Contains(rec.Header().Get("HX-Trigger"), "gekoppeld") {
+			t.Fatalf("did not expect refresh or success popup on conflict")
+		}
+		if len(fixture.activity.entries) != 0 {
+			t.Fatalf("did not expect activity on conflict")
+		}
+	})
+
+	t.Run("validation and missing records", func(t *testing.T) {
+		fixture := newAdminBeerFixture(t, nil)
+		seedAdminBeerAccounts(t, fixture.beer)
+		seedBeerPickerGroups(fixture)
+
+		nilDebtorRec := httptest.NewRecorder()
+		fixture.handler.GroupPicker(nilDebtorRec, beerPickerRequest(http.MethodGet, "/admin/pas/accounts/3/groep", "3"))
+		if nilDebtorRec.Code != http.StatusBadRequest || !strings.Contains(nilDebtorRec.Body.String(), "Dit kassa-account heeft geen debiteurnummer.") {
+			t.Fatalf("expected 400 for account without debtor number, got %d: %s", nilDebtorRec.Code, nilDebtorRec.Body.String())
+		}
+
+		missingAccountRec := httptest.NewRecorder()
+		fixture.handler.GroupPicker(missingAccountRec, beerPickerRequest(http.MethodGet, "/admin/pas/accounts/999/groep", "999"))
+		if missingAccountRec.Code != http.StatusNotFound || !strings.Contains(missingAccountRec.Body.String(), "Kassa-account niet gevonden") {
+			t.Fatalf("expected 404 for missing account, got %d: %s", missingAccountRec.Code, missingAccountRec.Body.String())
+		}
+
+		badIDReq := adminBeerFormRequest(t, http.MethodPost, "/admin/pas/accounts/1/groep", url.Values{"group_id": {"abc"}}, adminBeerActor())
+		badIDReq = withChiParams(badIDReq, map[string]string{"accountId": "1"})
+		badIDRec := httptest.NewRecorder()
+		fixture.handler.AssignGroup(badIDRec, badIDReq)
+		if badIDRec.Code != http.StatusBadRequest || !strings.Contains(badIDRec.Body.String(), "Kies een geldige groep.") {
+			t.Fatalf("expected invalid group error, got %d: %s", badIDRec.Code, badIDRec.Body.String())
+		}
+
+		missingGroupReq := adminBeerFormRequest(t, http.MethodPost, "/admin/pas/accounts/1/groep", url.Values{"group_id": {"999"}}, adminBeerActor())
+		missingGroupReq = withChiParams(missingGroupReq, map[string]string{"accountId": "1"})
+		missingGroupRec := httptest.NewRecorder()
+		fixture.handler.AssignGroup(missingGroupRec, missingGroupReq)
+		if missingGroupRec.Code != http.StatusNotFound || !strings.Contains(missingGroupRec.Body.String(), "Groep niet gevonden.") {
+			t.Fatalf("expected missing group error, got %d: %s", missingGroupRec.Code, missingGroupRec.Body.String())
+		}
+		if len(fixture.groups.saved) != 0 || len(fixture.activity.entries) != 0 {
+			t.Fatalf("did not expect saves or activity for invalid assignments")
+		}
+	})
+
+	t.Run("group store error returns 500", func(t *testing.T) {
+		fixture := newAdminBeerFixture(t, nil)
+		seedAdminBeerAccounts(t, fixture.beer)
+		fixture.groups.groups = []store.Group{{ID: 5, Name: "Groep", GroupType: "commissie"}}
+		base := fixture.groups
+		fixture.handler.groupStore = &beerPickerAllGroupsErrorStore{stubAdminGroupStore: base}
+		rec := httptest.NewRecorder()
+		fixture.handler.GroupPicker(rec, beerPickerRequest(http.MethodGet, "/admin/pas/accounts/1/groep", "1"))
+		if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "Error getting groups") {
+			t.Fatalf("expected 500 for group load error, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+}
+
+type beerPickerAllGroupsErrorStore struct {
+	*stubAdminGroupStore
+}
+
+func (s *beerPickerAllGroupsErrorStore) GetAllGroups() (*[]store.Group, error) {
+	return nil, errors.New("groepen stuk")
 }

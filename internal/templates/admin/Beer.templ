@@ -2,12 +2,13 @@ package admin
 
 import (
 	"fmt"
+	"strings"
 
 	"sjb_site/internal/templates/components"
 )
 
 templ BeerAdmin(view BeerAdminView) {
-	<div id="beer-admin" class="space-y-8">
+	<div id="beer-admin" class="space-y-8" hx-ext="response-targets">
 		<div class="flex flex-wrap items-start justify-between gap-3">
 			@components.AdminPageHeader("Pas en BEER", "Beheer de kassa-koppeling, debiteurnummers en synchronisatie.")
 			<a href="/admin" class="text-sm link">Terug naar beheer</a>
@@ -131,7 +132,7 @@ templ BeerAdmin(view BeerAdminView) {
 		<section class="space-y-3">
 			<div>
 				@components.AdminSectionTitle("Kassa-accounts")
-				<p class="mt-2 text-sm text-neutral-500">Koppel een account door hetzelfde debiteurnummer in te vullen bij een lid of groep. Persoonlijke accounts horen bij een lid; gedeelde BEER-accounts bij een groep.</p>
+				<p class="mt-2 text-sm text-neutral-500">Koppel een account door hetzelfde debiteurnummer in te vullen bij een lid of groep, of kies direct een groep via “Koppel groep”. Persoonlijke accounts horen bij een lid; gedeelde BEER-accounts bij een groep.</p>
 			</div>
 			<form
 				id="beer-account-filters"
@@ -180,6 +181,7 @@ templ BeerAdmin(view BeerAdminView) {
 				@BeerAccountsResults(view)
 			</div>
 		</section>
+		<div id="beer-group-picker"></div>
 	</div>
 }
 
@@ -237,6 +239,71 @@ templ BeerJobsResults(view BeerAdminView) {
 	</div>
 }
 
+templ BeerGroupPickerPopup(view BeerGroupPickerView) {
+	@components.Popup("Debiteurnummer toewijzen", beerGroupPickerContent(view))
+}
+
+templ beerGroupPickerContent(view BeerGroupPickerView) {
+	<div class="space-y-4">
+		if view.Error != "" {
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">{ view.Error }</div>
+		}
+		<p class="text-sm text-neutral-600">
+			Kies een groep voor <strong class="text-neutral-900">{ view.AccountName }</strong> met debiteurnummer <strong class="text-neutral-900">{ view.DebtorLabel }</strong>.
+		</p>
+		<div>
+			<label for="beer-group-picker-search" class="block text-sm/6 font-medium text-gray-900">Groep zoeken</label>
+			<input
+				id="beer-group-picker-search"
+				type="search"
+				name="q"
+				value={ view.Query }
+				placeholder="Zoek op groepsnaam"
+				autocomplete="off"
+				class={ components.AdminFieldInputClass }
+				hx-get={ fmt.Sprintf("/admin/pas/accounts/%d/groep/zoeken", view.AccountID) }
+				hx-trigger="input changed delay:300ms, search"
+				hx-target="#beer-group-results"
+				hx-swap="innerHTML"
+			/>
+		</div>
+		<div id="beer-group-results" class="max-h-80 overflow-y-auto">
+			@BeerGroupPickerResults(view)
+		</div>
+	</div>
+}
+
+templ BeerGroupPickerResults(view BeerGroupPickerView) {
+	if len(view.Groups) == 0 {
+		if strings.TrimSpace(view.Query) == "" {
+			<p class="px-1 py-2 text-sm text-neutral-500">Nog geen groepen aangemaakt.</p>
+		} else {
+			<p class="px-1 py-2 text-sm text-neutral-500">Geen groepen gevonden voor deze zoekopdracht.</p>
+		}
+	} else {
+		<p class="mb-1 text-xs text-neutral-500">{ view.ResultCountLabel() }</p>
+		<div class="divide-y divide-stone-100 border-y border-stone-100">
+			for _, option := range view.Groups {
+				<div class="flex items-center justify-between gap-3 py-2">
+					<div class="min-w-0">
+						<div class="truncate text-sm font-medium text-neutral-900">{ option.Group.Name }</div>
+						<div class="truncate text-xs text-neutral-500">{ option.TypeLabel } · { option.DebtorLabel }</div>
+					</div>
+					<button
+						type="button"
+						class="shrink-0 cursor-pointer text-xs font-medium text-red-600 hover:text-red-700 hover:underline"
+						hx-post={ fmt.Sprintf("/admin/pas/accounts/%d/groep", view.AccountID) }
+						hx-vals={ fmt.Sprintf(`{"group_id":%d}`, option.Group.ID) }
+						hx-target="#beer-group-picker"
+						hx-target-error="#beer-group-picker"
+						hx-swap="innerHTML"
+					>Koppel</button>
+				</div>
+			}
+		</div>
+	}
+}
+
 templ BeerAccountsResults(view BeerAdminView) {
 	<div>
 		if view.AccountCount == 0 {
@@ -255,7 +322,7 @@ templ BeerAccountsResults(view BeerAdminView) {
 							<th class="px-4 py-3 text-right">Saldo</th>
 							<th class="px-4 py-3">Actief</th>
 							<th class="px-4 py-3">Gekoppeld aan</th>
-							<th class="px-4 py-3">Laatst gezien</th>
+							<th class="px-4 py-3">Groep koppelen</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y divide-stone-100 bg-white">
@@ -279,7 +346,19 @@ templ BeerAccountsResults(view BeerAdminView) {
 										<span class="text-amber-800">Niet gekoppeld</span>
 									}
 								</td>
-								<td class="whitespace-nowrap px-4 py-3 text-neutral-600">{ row.LastSeenLabel }</td>
+								<td class="whitespace-nowrap px-4 py-3">
+									if row.Account.DebtorNumber != nil {
+										<button
+											type="button"
+											class="cursor-pointer text-sm font-medium text-red-600 hover:text-red-700 hover:underline"
+											hx-get={ fmt.Sprintf("/admin/pas/accounts/%d/groep", row.Account.ID) }
+											hx-target="#beer-group-picker"
+											hx-swap="innerHTML"
+										>Koppel groep</button>
+									} else {
+										<span class="text-xs text-neutral-400">Geen debiteurnummer</span>
+									}
+								</td>
 							</tr>
 						}
 					</tbody>

@@ -28,5 +28,9 @@ func (h *GetCommissiesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "Error getting commissies", http.StatusInternalServerError)
 		return
 	}
+	if groups != nil {
+		visible := store.FilterPublicGroups(*groups)
+		groups = &visible
+	}
 	handlers.RenderCardPage(w, r, "Commissies", webalmanaktemplates.Groups(groups))
 }

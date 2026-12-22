@@ -21,10 +21,15 @@ import (
 )
 
 type stubPublicGroupStore struct {
-	group       *store.Group
-	parent      *store.Group
-	saved       []store.Group
-	savedParent []uint
+	group        *store.Group
+	parent       *store.Group
+	saved        []store.Group
+	savedParent  []uint
+	byType       map[string][]store.Group
+	jaarclubs    []store.Group
+	commissies   []store.Group
+	similar      []store.Group
+	similarTitle string
 }
 
 func (s *stubPublicGroupStore) CreateGroup(group *store.Group) error {
@@ -32,7 +37,11 @@ func (s *stubPublicGroupStore) CreateGroup(group *store.Group) error {
 }
 
 func (s *stubPublicGroupStore) GetGroupsByType(groupType string) (*[]store.Group, error) {
-	return &[]store.Group{}, nil
+	if s.byType == nil {
+		return &[]store.Group{}, nil
+	}
+	result := append([]store.Group(nil), s.byType[groupType]...)
+	return &result, nil
 }
 
 func (s *stubPublicGroupStore) GetGroup(groupId string) (*store.Group, error) {
@@ -44,15 +53,18 @@ func (s *stubPublicGroupStore) GetGroup(groupId string) (*store.Group, error) {
 }
 
 func (s *stubPublicGroupStore) GetJaarclubs(jaarlaag int) (*[]store.Group, error) {
-	return &[]store.Group{}, nil
+	result := append([]store.Group(nil), s.jaarclubs...)
+	return &result, nil
 }
 
 func (s *stubPublicGroupStore) GetCommissies() (*[]store.Group, error) {
-	return &[]store.Group{}, nil
+	result := append([]store.Group(nil), s.commissies...)
+	return &result, nil
 }
 
 func (s *stubPublicGroupStore) GetSimilarGroups(group *store.Group) (*[]store.Group, string, error) {
-	return &[]store.Group{}, "", nil
+	result := append([]store.Group(nil), s.similar...)
+	return &result, s.similarTitle, nil
 }
 
 func (s *stubPublicGroupStore) GetAllGroups() (*[]store.Group, error) {
@@ -90,10 +102,11 @@ func (s *stubPublicGroupStore) DeleteGroup(groupId string) error {
 }
 
 type stubPublicGroupUserStore struct {
-	members []store.GroupUser
-	created []store.GroupUser
-	updated []store.GroupUser
-	deleted []string
+	members    []store.GroupUser
+	userGroups []store.GroupUser
+	created    []store.GroupUser
+	updated    []store.GroupUser
+	deleted    []string
 }
 
 func (s *stubPublicGroupUserStore) AddUserToGroup(userId uint, groupId uint) error {
@@ -109,7 +122,8 @@ func (s *stubPublicGroupUserStore) GetGroupsByUser(userId string) (*[]store.Grou
 }
 
 func (s *stubPublicGroupUserStore) GetGroupUserByUser(userId string) (*[]store.GroupUser, error) {
-	return &[]store.GroupUser{}, nil
+	result := append([]store.GroupUser(nil), s.userGroups...)
+	return &result, nil
 }
 
 func (s *stubPublicGroupUserStore) GetGroupUserByGroup(groupId string) (*[]store.GroupUser, error) {
@@ -770,5 +784,138 @@ func TestParseGroupDetailsValidation(t *testing.T) {
 	longPrefixReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if _, err := ParseGroupDetails(longPrefixReq); err == nil || err.Error() != "De prefix mag maximaal 20 tekens bevatten." {
 		t.Fatalf("expected prefix length validation error, got %v", err)
+	}
+}
+
+func publicGroupListRequest(groupType string) *http.Request {
+	req := httptest.NewRequest(http.MethodGet, "/webalmanak/"+groupType, nil)
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("groupType", groupType)
+	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+}
+
+func publicJaarclubsRequest(jaarlaag string) *http.Request {
+	req := httptest.NewRequest(http.MethodGet, "/webalmanak/jaarclubs/"+jaarlaag, nil)
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("jaarlaag", jaarlaag)
+	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+}
+
+func TestPublicGroupRoutesFilterHiddenAndExtraGroups(t *testing.T) {
+	start := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	visible := store.Group{ID: 5, Name: "Zichtbare Commissie", GroupType: "commissie", StartDate: start}
+	hidden := store.Group{ID: 6, Name: "Geheime Commissie", GroupType: "commissie", Hidden: true, StartDate: start}
+	extra := store.Group{ID: 7, Name: "Persoonlijke BEER", GroupType: "extra", Hidden: true, StartDate: start}
+
+	t.Run("list filters hidden and extra", func(t *testing.T) {
+		groupStore := &stubPublicGroupStore{byType: map[string][]store.Group{
+			"commissie": {visible, hidden, extra},
+		}}
+		handler := NewGroupHandler(GroupHandlerParams{GroupStore: groupStore, GroupUserStore: &stubPublicGroupUserStore{}})
+		rec := httptest.NewRecorder()
+		handler.List(rec, publicGroupListRequest("commissie"))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, "Zichtbare Commissie") {
+			t.Fatalf("expected visible group in list, got %q", body)
+		}
+		for _, forbidden := range []string{"Geheime Commissie", "Persoonlijke BEER"} {
+			if strings.Contains(body, forbidden) {
+				t.Fatalf("did not expect %q in public group list", forbidden)
+			}
+		}
+	})
+
+	for _, tc := range []struct {
+		name  string
+		group store.Group
+	}{
+		{"hidden group", hidden},
+		{"extra group", extra},
+	} {
+		t.Run(tc.name+" show and edit are not found", func(t *testing.T) {
+			group := tc.group
+			groupStore := &stubPublicGroupStore{group: &group}
+			handler := NewGroupHandler(GroupHandlerParams{GroupStore: groupStore, GroupUserStore: &stubPublicGroupUserStore{}})
+			admin := &store.User{ID: 1, FirstName: "Beheerder", LastName: "Sint Jansbrug", UserType: "admin"}
+
+			showRec := httptest.NewRecorder()
+			handler.Show(showRec, publicGroupRequest(http.MethodGet, group.ID, admin))
+			if showRec.Code != http.StatusNotFound {
+				t.Fatalf("expected 404 showing %s, got %d", tc.name, showRec.Code)
+			}
+
+			editRec := httptest.NewRecorder()
+			handler.Edit(editRec, publicGroupRequest(http.MethodGet, group.ID, admin))
+			if editRec.Code != http.StatusNotFound {
+				t.Fatalf("expected 404 editing %s, got %d", tc.name, editRec.Code)
+			}
+		})
+	}
+
+	t.Run("similar groups filter hidden and extra", func(t *testing.T) {
+		groupStore := &stubPublicGroupStore{
+			group:        &visible,
+			similar:      []store.Group{hidden, extra, {ID: 8, Name: "Zustercommissie", GroupType: "commissie", StartDate: start}},
+			similarTitle: "Commissies",
+		}
+		handler := NewGroupHandler(GroupHandlerParams{GroupStore: groupStore, GroupUserStore: &stubPublicGroupUserStore{}})
+		rec := httptest.NewRecorder()
+		handler.Show(rec, publicGroupRequest(http.MethodGet, visible.ID, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, "Zustercommissie") {
+			t.Fatalf("expected visible similar group, got %q", body)
+		}
+		for _, forbidden := range []string{"Geheime Commissie", "Persoonlijke BEER"} {
+			if strings.Contains(body, forbidden) {
+				t.Fatalf("did not expect %q in similar groups sidebar", forbidden)
+			}
+		}
+	})
+}
+
+func TestPublicJaarclubsAndCommissiesFilterHiddenAndExtra(t *testing.T) {
+	start := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	visible := store.Group{ID: 5, Name: "Zichtbare Jaarclub", GroupType: "jaarclub", StartDate: start}
+	hidden := store.Group{ID: 6, Name: "Geheime Jaarclub", GroupType: "jaarclub", Hidden: true, StartDate: start}
+	extra := store.Group{ID: 7, Name: "Persoonlijke BEER", GroupType: "extra", StartDate: start}
+	groupStore := &stubPublicGroupStore{
+		jaarclubs:  []store.Group{visible, hidden, extra},
+		commissies: []store.Group{visible, hidden, extra},
+	}
+
+	commissiesRec := httptest.NewRecorder()
+	NewCommissiesHandler(GetCommissiesHandlerParams{GroupStore: groupStore}).ServeHTTP(commissiesRec, httptest.NewRequest(http.MethodGet, "/webalmanak/commissies", nil))
+	if commissiesRec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", commissiesRec.Code, commissiesRec.Body.String())
+	}
+	commissiesBody := commissiesRec.Body.String()
+	if !strings.Contains(commissiesBody, "Zichtbare Jaarclub") {
+		t.Fatalf("expected visible group in commissies page, got %q", commissiesBody)
+	}
+	for _, forbidden := range []string{"Geheime Jaarclub", "Persoonlijke BEER"} {
+		if strings.Contains(commissiesBody, forbidden) {
+			t.Fatalf("did not expect %q in commissies page", forbidden)
+		}
+	}
+
+	jaarclubsRec := httptest.NewRecorder()
+	NewJaarclubsHandler(GetJaarclubsHandlerParams{GroupStore: groupStore}).ServeHTTP(jaarclubsRec, publicJaarclubsRequest("0"))
+	if jaarclubsRec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", jaarclubsRec.Code, jaarclubsRec.Body.String())
+	}
+	jaarclubsBody := jaarclubsRec.Body.String()
+	if !strings.Contains(jaarclubsBody, "Zichtbare Jaarclub") {
+		t.Fatalf("expected visible group in jaarclubs page, got %q", jaarclubsBody)
+	}
+	for _, forbidden := range []string{"Geheime Jaarclub", "Persoonlijke BEER"} {
+		if strings.Contains(jaarclubsBody, forbidden) {
+			t.Fatalf("did not expect %q in jaarclubs page", forbidden)
+		}
 	}
 }

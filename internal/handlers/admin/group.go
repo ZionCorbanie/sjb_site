@@ -47,6 +47,15 @@ func parseIDParam(r *http.Request, name string) (uint, error) {
 	return uint(value), nil
 }
 
+func parseHiddenCheckbox(r *http.Request) bool {
+	switch strings.ToLower(strings.TrimSpace(r.FormValue("hidden"))) {
+	case "1", "on", "true", "yes":
+		return true
+	default:
+		return false
+	}
+}
+
 func (h *GroupHandler) List(w http.ResponseWriter, r *http.Request) {
 	groups, err := h.groupStore.GetAllGroups()
 	if err != nil {
@@ -224,6 +233,10 @@ func (h *GroupHandler) saveGroup(w http.ResponseWriter, r *http.Request, groupID
 		renderFormError(w, r, "group-form-error", "Kies een geldig groepstype.")
 		return
 	}
+	hidden := parseHiddenCheckbox(r)
+	if groupType == "extra" {
+		hidden = true
+	}
 
 	prefix := details.Prefix
 	if prefix == "" {
@@ -255,6 +268,7 @@ func (h *GroupHandler) saveGroup(w http.ResponseWriter, r *http.Request, groupID
 		Email:        details.Email,
 		Website:      details.Website,
 		GroupType:    groupType,
+		Hidden:       hidden,
 		StartDate:    details.StartDate,
 		EndDate:      details.EndDate,
 		Description:  details.Description,

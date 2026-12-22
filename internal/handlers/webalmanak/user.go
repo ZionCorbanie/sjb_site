@@ -104,6 +104,15 @@ func (h *UserHandler) Show(w http.ResponseWriter, r *http.Request) {
 		handlers.RenderStatusCardPage(w, r, http.StatusNotFound, "Not Found", templates.NotFound())
 		return
 	}
+	if groups != nil {
+		visible := make([]store.GroupUser, 0, len(*groups))
+		for _, membership := range *groups {
+			if membership.Group.IsPubliclyVisible() {
+				visible = append(visible, membership)
+			}
+		}
+		groups = &visible
+	}
 
 	handlers.RenderPage(w, r, "Sint Jansbrug", components.Sidebar(
 		components.Card(webalmanaktemplates.User(user, groups)),

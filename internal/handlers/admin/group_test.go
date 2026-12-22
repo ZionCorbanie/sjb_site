@@ -464,6 +464,7 @@ func TestAdminGroupCreatePrefixDefaultsAndExplicitPrefix(t *testing.T) {
 		"gilde":           "Gilde",
 		"commissie":       "Com",
 		"dispuut":         "Dispuut",
+		"extra":           "Extra",
 		"bestuur":         "Bestuur",
 		"ondervereniging": "Ondervereniging",
 		"huis":            "Huize",
@@ -515,6 +516,104 @@ func TestAdminGroupCreatePrefixDefaultsAndExplicitPrefix(t *testing.T) {
 	if len(groupStore.saved) != 1 || groupStore.saved[0].Group.Prefix != "H.J.C." {
 		t.Fatalf("expected trimmed explicit prefix H.J.C., got %+v", groupStore.saved)
 	}
+}
+
+func TestAdminGroupHiddenFlagAndExtraType(t *testing.T) {
+	t.Run("create hidden regular group", func(t *testing.T) {
+		groupStore := &stubAdminGroupStore{}
+		handler := newAdminGroupTestHandler(groupStore, &stubAdminGroupUserStore{}, &stubAdminUserStore{}, &stubAdminActivityStore{})
+		req := promoFormRequest(t, http.MethodPost, "/admin/groepen", map[string]string{
+			"name":       "Kampkookploeg",
+			"group_type": "werkgroep",
+			"start_date": "2026-09-01",
+			"hidden":     "1",
+		})
+		req = withAdminGroupUser(req, &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"})
+		rec := httptest.NewRecorder()
+		handler.Create(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if len(groupStore.saved) != 1 || !groupStore.saved[0].Group.Hidden {
+			t.Fatalf("expected hidden group, got %+v", groupStore.saved)
+		}
+		if !strings.Contains(rec.Body.String(), "Verborgen") || !strings.Contains(rec.Body.String(), `id="group-hidden"`) {
+			t.Fatalf("expected hidden indicator and checkbox in response, got %s", rec.Body.String())
+		}
+	})
+
+	t.Run("extra group is always hidden", func(t *testing.T) {
+		for name, fields := range map[string]map[string]string{
+			"hidden omitted": {},
+			"hidden checked": {"hidden": "1"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				groupStore := &stubAdminGroupStore{}
+				handler := newAdminGroupTestHandler(groupStore, &stubAdminGroupUserStore{}, &stubAdminUserStore{}, &stubAdminActivityStore{})
+				form := map[string]string{
+					"name":       "Persoonlijke BEER",
+					"group_type": "extra",
+					"start_date": "2026-09-01",
+				}
+				for key, value := range fields {
+					form[key] = value
+				}
+				req := promoFormRequest(t, http.MethodPost, "/admin/groepen", form)
+				req = withAdminGroupUser(req, &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"})
+				rec := httptest.NewRecorder()
+				handler.Create(rec, req)
+				if rec.Code != http.StatusOK {
+					t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+				}
+				if len(groupStore.saved) != 1 || !groupStore.saved[0].Group.Hidden {
+					t.Fatalf("expected extra group to be saved hidden, got %+v", groupStore.saved)
+				}
+				if groupStore.saved[0].Group.Prefix != "Extra" {
+					t.Fatalf("expected extra default prefix, got %q", groupStore.saved[0].Group.Prefix)
+				}
+			})
+		}
+	})
+
+	t.Run("update toggles hidden flag", func(t *testing.T) {
+		groupStore := &stubAdminGroupStore{groups: []store.Group{
+			{ID: 5, Name: "Kampkookploeg", GroupType: "werkgroep", Hidden: true},
+		}}
+		handler := newAdminGroupTestHandler(groupStore, &stubAdminGroupUserStore{}, &stubAdminUserStore{}, &stubAdminActivityStore{})
+		base := map[string]string{
+			"name":       "Kampkookploeg",
+			"group_type": "werkgroep",
+			"start_date": "2026-09-01",
+		}
+		req := promoFormRequest(t, http.MethodPut, "/admin/groepen/5", base)
+		req = withChiParams(req, map[string]string{"groupId": "5"})
+		req = withAdminGroupUser(req, &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"})
+		rec := httptest.NewRecorder()
+		handler.Update(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if len(groupStore.saved) != 1 || groupStore.saved[0].Group.Hidden {
+			t.Fatalf("expected unchecked hidden flag to make group visible, got %+v", groupStore.saved)
+		}
+
+		showAgain := map[string]string{}
+		for key, value := range base {
+			showAgain[key] = value
+		}
+		showAgain["hidden"] = "1"
+		req = promoFormRequest(t, http.MethodPut, "/admin/groepen/5", showAgain)
+		req = withChiParams(req, map[string]string{"groupId": "5"})
+		req = withAdminGroupUser(req, &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"})
+		rec = httptest.NewRecorder()
+		handler.Update(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if len(groupStore.saved) != 2 || !groupStore.saved[1].Group.Hidden {
+			t.Fatalf("expected hidden flag to be saved, got %+v", groupStore.saved)
+		}
+	})
 }
 
 func TestAdminGroupUpdateReplacesHierarchyAndLogs(t *testing.T) {

@@ -90,6 +90,7 @@ type BeerDebtorOwner struct {
 type BeerStore interface {
 	UpsertBeerAccounts(accounts []BeerAccount) error
 	EnsureBeerPlaceholderAccount(posClientID int64) (*BeerAccount, error)
+	GetBeerAccountByID(id uint) (*BeerAccount, error)
 	GetBeerAccountByDebtorNumber(debtorNumber uint) (*BeerAccount, error)
 	GetAllBeerAccounts() ([]BeerAccount, error)
 	GetBeerDebtorOwners() ([]BeerDebtorOwner, error)

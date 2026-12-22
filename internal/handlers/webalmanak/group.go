@@ -139,7 +139,7 @@ func ParseGroupDetails(r *http.Request) (GroupDetails, error) {
 func (h *GroupHandler) Show(w http.ResponseWriter, r *http.Request) {
 	groupID := chi.URLParam(r, "groupId")
 	group, err := h.GroupStore.GetGroup(groupID)
-	if err != nil {
+	if err != nil || !group.IsPubliclyVisible() {
 		handlers.RenderStatusCardPage(w, r, http.StatusNotFound, "Not Found", templates.NotFound())
 		return
 	}
@@ -160,6 +160,10 @@ func (h *GroupHandler) Show(w http.ResponseWriter, r *http.Request) {
 	}
 
 	groups, title, err := h.GroupStore.GetSimilarGroups(group)
+	if err == nil && groups != nil {
+		visible := store.FilterPublicGroups(*groups)
+		groups = &visible
+	}
 	var s templ.Component
 	if err != nil || groups == nil || len(*groups) == 0 {
 		s = hometemplates.DefaultSidebar()
@@ -184,6 +188,10 @@ func (h *GroupHandler) List(w http.ResponseWriter, r *http.Request) {
 		handlers.RenderStatusCardPage(w, r, http.StatusNotFound, "Not Found", templates.NotFound())
 		return
 	}
+	if groups != nil {
+		visible := store.FilterPublicGroups(*groups)
+		groups = &visible
+	}
 
 	handlers.RenderCardPage(w, r, "Sint Jansbrug", webalmanaktemplates.Groups(groups))
 }
@@ -207,7 +215,7 @@ func (h *GroupHandler) loadEditableGroup(w http.ResponseWriter, r *http.Request)
 	}
 
 	group, err := h.GroupStore.GetGroup(strconv.FormatUint(groupID, 10))
-	if err != nil {
+	if err != nil || !group.IsPubliclyVisible() {
 		handlers.RenderStatusCardPage(w, r, http.StatusNotFound, "Not Found", templates.NotFound())
 		return nil, false
 	}
@@ -306,6 +314,7 @@ func (h *GroupHandler) Update(w http.ResponseWriter, r *http.Request) {
 		Email:        details.Email,
 		Website:      details.Website,
 		GroupType:    group.GroupType,
+		Hidden:       group.Hidden,
 		StartDate:    group.StartDate,
 		EndDate:      group.EndDate,
 		Description:  details.Description,

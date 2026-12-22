@@ -313,12 +313,16 @@ func registerAdminSystemRoutes(r chi.Router, d routerDeps) {
 	r.Route("/pas", func(r chi.Router) {
 		handler := admin.NewBeerHandler(admin.BeerHandlerParams{
 			BeerStore:     s.beer,
+			GroupStore:    s.groups,
 			Engine:        d.beerEngine,
 			ActivityStore: s.activity,
 		})
 		r.Get("/", handler.Show)
 		r.Post("/sync", handler.Sync)
 		r.Post("/sync-day", handler.SyncDay)
+		r.Get("/accounts/{accountId}/groep", handler.GroupPicker)
+		r.Get("/accounts/{accountId}/groep/zoeken", handler.SearchGroups)
+		r.Post("/accounts/{accountId}/groep", handler.AssignGroup)
 	})
 }
 

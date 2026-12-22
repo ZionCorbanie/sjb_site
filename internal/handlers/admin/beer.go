@@ -3,9 +3,11 @@ package admin
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,6 +24,7 @@ const (
 
 type BeerHandler struct {
 	beerStore     store.BeerStore
+	groupStore    store.GroupStore
 	engine        *beerdomain.Engine
 	activityStore store.ActivityStore
 	now           func() time.Time
@@ -30,6 +33,7 @@ type BeerHandler struct {
 
 type BeerHandlerParams struct {
 	BeerStore     store.BeerStore
+	GroupStore    store.GroupStore
 	Engine        *beerdomain.Engine
 	ActivityStore store.ActivityStore
 	Now           func() time.Time
@@ -47,6 +51,7 @@ func NewBeerHandler(params BeerHandlerParams) *BeerHandler {
 	}
 	return &BeerHandler{
 		beerStore:     params.BeerStore,
+		groupStore:    params.GroupStore,
 		engine:        params.Engine,
 		activityStore: params.ActivityStore,
 		now:           now,
@@ -225,6 +230,133 @@ func (h *BeerHandler) render(w http.ResponseWriter, r *http.Request, status int,
 		}
 	}
 	handlers.RenderStatusCardPage(w, r, status, "Sint Jansbrug - Pas en BEER", admintemplates.BeerAdmin(view))
+}
+
+func (h *BeerHandler) GroupPicker(w http.ResponseWriter, r *http.Request) {
+	account, ok := h.loadPickerAccount(w, r)
+	if !ok {
+		return
+	}
+	view, err := h.groupPickerView(account, r.URL.Query().Get("q"))
+	if err != nil {
+		http.Error(w, "Error getting groups", http.StatusInternalServerError)
+		return
+	}
+	handlers.RenderTemplate(w, r, admintemplates.BeerGroupPickerPopup(view))
+}
+
+func (h *BeerHandler) SearchGroups(w http.ResponseWriter, r *http.Request) {
+	account, ok := h.loadPickerAccount(w, r)
+	if !ok {
+		return
+	}
+	view, err := h.groupPickerView(account, r.URL.Query().Get("q"))
+	if err != nil {
+		http.Error(w, "Error getting groups", http.StatusInternalServerError)
+		return
+	}
+	handlers.RenderTemplate(w, r, admintemplates.BeerGroupPickerResults(view))
+}
+
+func (h *BeerHandler) AssignGroup(w http.ResponseWriter, r *http.Request) {
+	account, ok := h.loadPickerAccount(w, r)
+	if !ok {
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		h.renderGroupPickerError(w, r, account, "Het formulier kon niet worden gelezen.", http.StatusBadRequest)
+		return
+	}
+	groupID, err := strconv.ParseUint(strings.TrimSpace(r.FormValue("group_id")), 10, 64)
+	if err != nil || groupID == 0 {
+		h.renderGroupPickerError(w, r, account, "Kies een geldige groep.", http.StatusBadRequest)
+		return
+	}
+	if h.groupStore == nil {
+		http.Error(w, "Error getting groups", http.StatusInternalServerError)
+		return
+	}
+	group, err := h.groupStore.GetGroup(strconv.FormatUint(groupID, 10))
+	if err != nil || group == nil {
+		h.renderGroupPickerError(w, r, account, "Groep niet gevonden.", http.StatusNotFound)
+		return
+	}
+	parent, err := h.groupStore.GetParentGroup(group.ID)
+	if err != nil {
+		http.Error(w, "Error getting parent group", http.StatusInternalServerError)
+		return
+	}
+	parentID := uint(0)
+	if parent != nil {
+		parentID = parent.ID
+	}
+
+	debtor := *account.DebtorNumber
+	changed := group.DebtorNumber == nil || *group.DebtorNumber != debtor
+	if changed {
+		group.DebtorNumber = &debtor
+		if err := h.groupStore.SaveGroup(group, parentID); err != nil {
+			if errors.Is(err, store.ErrDebtorNumberInUse) {
+				h.renderGroupPickerError(w, r, account, debtorNumberErrorMessage(err), http.StatusBadRequest)
+				return
+			}
+			http.Error(w, "Error saving group", http.StatusInternalServerError)
+			return
+		}
+		handlers.RecordActivity(h.activityStore, r, "group", "debtor_linked", group.ID, fmt.Sprintf("Debiteurnummer %d gekoppeld aan groep “%s”", debtor, group.Name))
+		handlers.SendPopup(w, fmt.Sprintf("Debiteurnummer %d gekoppeld", debtor))
+	} else {
+		handlers.SendPopup(w, "Geen wijzigingen")
+	}
+	w.Header().Set("HX-Refresh", "true")
+	w.WriteHeader(http.StatusOK)
+}
+
+func (h *BeerHandler) loadPickerAccount(w http.ResponseWriter, r *http.Request) (*store.BeerAccount, bool) {
+	accountID, err := parseIDParam(r, "accountId")
+	if err != nil {
+		http.Error(w, "Ongeldig kassa-account", http.StatusBadRequest)
+		return nil, false
+	}
+	account, err := h.beerStore.GetBeerAccountByID(accountID)
+	if err != nil {
+		http.Error(w, "Error getting BEER account", http.StatusInternalServerError)
+		return nil, false
+	}
+	if account == nil {
+		http.Error(w, "Kassa-account niet gevonden", http.StatusNotFound)
+		return nil, false
+	}
+	if account.DebtorNumber == nil || *account.DebtorNumber == 0 {
+		http.Error(w, "Dit kassa-account heeft geen debiteurnummer.", http.StatusBadRequest)
+		return nil, false
+	}
+	return account, true
+}
+
+func (h *BeerHandler) groupPickerView(account *store.BeerAccount, query string) (admintemplates.BeerGroupPickerView, error) {
+	if h.groupStore == nil {
+		return admintemplates.BeerGroupPickerView{}, errors.New("group store not configured")
+	}
+	groups, err := h.groupStore.GetAllGroups()
+	if err != nil {
+		return admintemplates.BeerGroupPickerView{}, err
+	}
+	groupList := []store.Group{}
+	if groups != nil {
+		groupList = *groups
+	}
+	return admintemplates.NewBeerGroupPickerView(*account, groupList, query), nil
+}
+
+func (h *BeerHandler) renderGroupPickerError(w http.ResponseWriter, r *http.Request, account *store.BeerAccount, message string, status int) {
+	view, err := h.groupPickerView(account, "")
+	if err != nil {
+		http.Error(w, "Error getting groups", http.StatusInternalServerError)
+		return
+	}
+	view.Error = message
+	handlers.RenderStatusTemplate(w, r, status, admintemplates.BeerGroupPickerPopup(view))
 }
 
 func (h *BeerHandler) parseJobRange(r *http.Request) (from time.Time, to time.Time, fromValue string, toValue string, active bool, rangeErr string) {
