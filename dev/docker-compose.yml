@@ -19,3 +19,6 @@ services:
       ENVIRONMENT: production
     volumes:
       - ../static/uploads:/app/static/uploads
+    networks:
+      - nginx
+      - mariadb
