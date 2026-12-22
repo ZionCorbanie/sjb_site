@@ -246,8 +246,11 @@ func TestAdminUserPatchDebtorNumberUpdatePreserveAndClear(t *testing.T) {
 		if patch.FirstName != "Daan" || patch.Email != "daan@sjb.local" || patch.PhoneNumber != "0612345678" || patch.Username != "daan.visser" {
 			t.Fatalf("unexpected profile fields in patch: %+v", patch)
 		}
-		if rec.Header().Get("HX-Redirect") != "/admin/leden/" {
-			t.Fatalf("unexpected HX-Redirect %q", rec.Header().Get("HX-Redirect"))
+		if redirect := rec.Header().Get("HX-Redirect"); redirect != "" {
+			t.Fatalf("unexpected HX-Redirect %q after updating user", redirect)
+		}
+		if reswap := rec.Header().Get("HX-Reswap"); reswap != "none" {
+			t.Fatalf("HX-Reswap = %q, want none to stay on the edit page", reswap)
 		}
 		if !strings.Contains(rec.Header().Get("HX-Trigger"), "Account van Daan aangepast") {
 			t.Fatalf("expected popup trigger, got %q", rec.Header().Get("HX-Trigger"))

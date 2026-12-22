@@ -309,7 +309,9 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 	}
 	handlers.RecordActivity(h.activityStore, r, "user", "updated", uint(userID), summary)
 	handlers.SendPopup(w, fmt.Sprintf("Account van %s aangepast", firstname))
-	w.Header().Set("HX-Redirect", "/admin/leden/")
+	// Keep the edit page open and intact after saving instead of redirecting
+	// back to the member search overview.
+	w.Header().Set("HX-Reswap", "none")
 	w.WriteHeader(http.StatusOK)
 }
 
