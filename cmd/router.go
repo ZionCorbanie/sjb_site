@@ -304,6 +304,11 @@ func registerAdminSystemRoutes(r chi.Router, d routerDeps) {
 		r.Get("/", handler.List)
 	})
 
+	r.Post("/testmail", admin.NewTestMailHandler(admin.TestMailHandlerParams{
+		Mailer:        d.mailer,
+		ActivityStore: s.activity,
+	}).Send)
+
 	r.Route("/sjaarsch", func(r chi.Router) {
 		handler := admin.NewSjaarschHandler(admin.SjaarschHandlerParams{
 			SjaarschStore: s.sjaarsch,

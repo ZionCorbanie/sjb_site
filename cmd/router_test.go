@@ -72,6 +72,7 @@ func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
 		"GET /admin/pas/",
 		"POST /admin/pas/sync",
 		"POST /admin/pas/sync-day",
+		"POST /admin/testmail",
 	}
 	for _, route := range want {
 		if !found[route] {
@@ -140,6 +141,7 @@ func TestRouterRequiresLoginForBeerRoutes(t *testing.T) {
 		{method: http.MethodGet, target: "/admin/pas", path: "/admin/pas"},
 		{method: http.MethodPost, target: "/admin/pas/sync", path: "/admin/pas/sync"},
 		{method: http.MethodPost, target: "/admin/pas/sync-day", path: "/admin/pas/sync-day"},
+		{method: http.MethodPost, target: "/admin/testmail", path: "/admin/testmail"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.method+" "+tc.target, func(t *testing.T) {
@@ -176,6 +178,7 @@ func TestRouterRedirectsNonAdminAwayFromAdminBeerActions(t *testing.T) {
 		{method: http.MethodGet, target: "/admin/pas"},
 		{method: http.MethodPost, target: "/admin/pas/sync"},
 		{method: http.MethodPost, target: "/admin/pas/sync-day"},
+		{method: http.MethodPost, target: "/admin/testmail"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.method+" "+tc.target, func(t *testing.T) {

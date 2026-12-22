@@ -40,3 +40,19 @@ func TestAdminDashboardIncludesSjaarschResetButton(t *testing.T) {
 		t.Fatalf("reset should not swap a target")
 	}
 }
+
+func TestAdminDashboardIncludesTestMailButton(t *testing.T) {
+	body := templatetest.Render(t, Admin(nil, nil, nil, store.AdminStats{}))
+
+	for _, want := range []string{
+		"Testmail versturen",
+		"Testmail sturen",
+		"itb@sintjansbrug.nl",
+		`hx-post="/admin/testmail"`,
+		`hx-swap="none"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in rendered admin dashboard", want)
+		}
+	}
+}

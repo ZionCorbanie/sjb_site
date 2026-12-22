@@ -77,6 +77,8 @@ E-mailinstellingen komen uitsluitend uit omgevingsvariabelen. Zet nooit wachtwoo
 
 In development (`ENVIRONMENT=development`) logt de `log`-mailer de volledige e-mail inclusief herstellink naar de applicatie-output, bijvoorbeeld met `make docker-dev` in de containerlogs. In productie gebruikt de applicatie standaard echte SMTP-mail en stopt bij een ongeldige SMTP-configuratie. De ontwikkelmock verstuurt geen echte e-mail. De toegangslogger redigeert tokens in `/wachtwoord-reset/...`, zodat ze niet in productielogs terechtkomen.
 
+Op het beheerdashboard staat onder **Systeem** de knop **Testmail sturen**. Die verstuurt via de ingestelde mailer een testmail naar `itb@sintjansbrug.nl` en legt de actie vast in het activiteitenlog. In development verschijnt de testmail in de applicatie-output; in productie gaat hij via SMTP.
+
 ## Veiligheid
 
 Met gorm en templ zijn we volledig beschermd tegen sql injection en xss attacks.

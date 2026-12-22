@@ -68,6 +68,18 @@ templ Admin(posts *[]store.Post, comments *[]store.RecentComment, activities *[]
 				<div class="divide-y divide-stone-100">
 					@adminLink("/admin/rollen", "Rollen beheren", "Koppel rechten aan rollen en wijs rollen toe aan leden of groepen.")
 					@adminLink("/admin/log", "Activiteitenlog", "Bekijk en doorzoek wijzigingen in het beheer.")
+					<div class="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+						<div>
+							<div class="font-medium text-neutral-900">Testmail versturen</div>
+							<p class="mt-0.5 text-sm text-neutral-500">Stuur een testmailtje naar itb@sintjansbrug.nl om de mailconfiguratie te controleren.</p>
+						</div>
+						<button
+							type="button"
+							class="shrink-0 cursor-pointer text-left text-sm font-medium text-red-600 hover:text-red-700 hover:underline"
+							hx-post="/admin/testmail"
+							hx-swap="none"
+						>Testmail sturen</button>
+					</div>
 				</div>
 			</section>
 		</div>
