@@ -1,0 +1,775 @@
+package media
+
+import (
+	"context"
+	"errors"
+	"html"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	mediafiles "sjb_site/internal/media"
+	"sjb_site/internal/middleware"
+	"sjb_site/internal/store"
+
+	"github.com/go-chi/chi/v5"
+)
+
+type fakeMediaAlbumStore struct {
+	albums      map[uint]store.MediaAlbum
+	nextID      uint
+	listErr     error
+	getErr      error
+	byDirErr    error
+	createErr   error
+	updateErr   error
+	deleteErr   error
+	created     []store.MediaAlbum
+	updated     []store.MediaAlbum
+	deleted     []uint
+	createCalls int
+	updateCalls int
+	deleteCalls int
+}
+
+func newFakeMediaAlbumStore(albums ...store.MediaAlbum) *fakeMediaAlbumStore {
+	s := &fakeMediaAlbumStore{albums: map[uint]store.MediaAlbum{}, nextID: 1}
+	for _, album := range albums {
+		if album.ID == 0 {
+			album.ID = s.nextID
+		}
+		s.albums[album.ID] = album
+		if album.ID >= s.nextID {
+			s.nextID = album.ID + 1
+		}
+	}
+	return s
+}
+
+func (s *fakeMediaAlbumStore) ListAlbums() (*[]store.MediaAlbum, error) {
+	if s.listErr != nil {
+		return nil, s.listErr
+	}
+	albums := make([]store.MediaAlbum, 0, len(s.albums))
+	for _, album := range s.albums {
+		albums = append(albums, album)
+	}
+	return &albums, nil
+}
+
+func (s *fakeMediaAlbumStore) GetAlbum(id uint) (*store.MediaAlbum, error) {
+	if s.getErr != nil {
+		return nil, s.getErr
+	}
+	album, ok := s.albums[id]
+	if !ok {
+		return nil, nil
+	}
+	return &album, nil
+}
+
+func (s *fakeMediaAlbumStore) GetAlbumByDirectory(directory string) (*store.MediaAlbum, error) {
+	if s.byDirErr != nil {
+		return nil, s.byDirErr
+	}
+	for _, album := range s.albums {
+		if album.Directory == directory {
+			copied := album
+			return &copied, nil
+		}
+	}
+	return nil, nil
+}
+
+func (s *fakeMediaAlbumStore) CreateAlbum(album *store.MediaAlbum) error {
+	s.createCalls++
+	if s.createErr != nil {
+		return s.createErr
+	}
+	if album.ID == 0 {
+		album.ID = s.nextID
+		s.nextID++
+	}
+	s.albums[album.ID] = *album
+	s.created = append(s.created, *album)
+	return nil
+}
+
+func (s *fakeMediaAlbumStore) UpdateAlbum(album *store.MediaAlbum) error {
+	s.updateCalls++
+	if s.updateErr != nil {
+		return s.updateErr
+	}
+	if _, ok := s.albums[album.ID]; !ok {
+		return errors.New("not found")
+	}
+	s.albums[album.ID] = *album
+	s.updated = append(s.updated, *album)
+	return nil
+}
+
+func (s *fakeMediaAlbumStore) DeleteAlbum(id uint) error {
+	s.deleteCalls++
+	if s.deleteErr != nil {
+		return s.deleteErr
+	}
+	delete(s.albums, id)
+	s.deleted = append(s.deleted, id)
+	return nil
+}
+
+type recordingMediaActivityStore struct {
+	entries []store.ActivityLog
+}
+
+func (s *recordingMediaActivityStore) LogActivity(entry *store.ActivityLog) error {
+	s.entries = append(s.entries, *entry)
+	return nil
+}
+
+func (s *recordingMediaActivityStore) GetActivities(store.ActivityFilter) (*[]store.ActivityLog, int64, error) {
+	return &[]store.ActivityLog{}, 0, nil
+}
+
+func (s *recordingMediaActivityStore) GetRecentActivities(int) (*[]store.ActivityLog, error) {
+	return &[]store.ActivityLog{}, nil
+}
+
+type mediaTestFixture struct {
+	root     string
+	service  *mediafiles.Service
+	albums   *fakeMediaAlbumStore
+	activity *recordingMediaActivityStore
+	handler  *Handler
+	manage   *ManageHandler
+}
+
+func newMediaTestFixture(t *testing.T, albums ...store.MediaAlbum) *mediaTestFixture {
+	t.Helper()
+	root := t.TempDir()
+	service, err := mediafiles.NewService(root)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	albumStore := newFakeMediaAlbumStore(albums...)
+	activity := &recordingMediaActivityStore{}
+	return &mediaTestFixture{
+		root:     root,
+		service:  service,
+		albums:   albumStore,
+		activity: activity,
+		handler:  NewHandler(HandlerParams{AlbumStore: albumStore, Files: service}),
+		manage: NewManageHandler(ManageHandlerParams{
+			AlbumStore:    albumStore,
+			Files:         service,
+			ActivityStore: activity,
+		}),
+	}
+}
+
+func writeMediaFile(t *testing.T, path string, content string, modTime time.Time) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", path, err)
+	}
+	if !modTime.IsZero() {
+		if err := os.Chtimes(path, modTime, modTime); err != nil {
+			t.Fatalf("chtimes %s: %v", path, err)
+		}
+	}
+}
+
+func mediaRequest(method string, target string, values url.Values, params map[string]string, user *store.User, permissions []string) *http.Request {
+	var body *strings.Reader
+	if values != nil {
+		body = strings.NewReader(values.Encode())
+	} else {
+		body = strings.NewReader("")
+	}
+	req := httptest.NewRequest(method, target, body)
+	if values != nil {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	ctx := context.Background()
+	if user != nil {
+		ctx = context.WithValue(ctx, middleware.UserKey, user)
+	}
+	if len(permissions) > 0 {
+		ctx = context.WithValue(ctx, middleware.PermissionsKey, permissions)
+	}
+	req = req.WithContext(ctx)
+	if len(params) > 0 {
+		rctx := chi.NewRouteContext()
+		for key, value := range params {
+			rctx.URLParams.Add(key, value)
+		}
+		req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+	}
+	return req
+}
+
+func TestPhotosListsAlbumsNewestFirstAndHidesUnavailableDirectories(t *testing.T) {
+	f := newMediaTestFixture(t,
+		store.MediaAlbum{ID: 1, Name: "Oud Album", Directory: "oud", Thumbnail: "oud.jpg", Date: time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)},
+		store.MediaAlbum{ID: 2, Name: "Nieuw Album", Directory: "nieuw", Thumbnail: "", Date: time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)},
+		store.MediaAlbum{ID: 3, Name: "Ontbrekend Album", Directory: "bestaat-niet", Thumbnail: "", Date: time.Now()},
+	)
+	writeMediaFile(t, filepath.Join(f.root, "oud", "oud.jpg"), "oud", time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC))
+	writeMediaFile(t, filepath.Join(f.root, "nieuw", "nieuw.png"), "nieuw", time.Date(2025, 3, 15, 12, 0, 0, 0, time.UTC))
+	writeMediaFile(t, filepath.Join(f.root, "nieuw", "clip.mp4"), "video", time.Date(2025, 2, 1, 12, 0, 0, 0, time.UTC))
+
+	rec := httptest.NewRecorder()
+	f.handler.Photos(rec, mediaRequest(http.MethodGet, "/media/fotos", nil, nil, &store.User{ID: 7, UserType: "lid"}, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	newIndex := strings.Index(body, "Nieuw Album")
+	oldIndex := strings.Index(body, "Oud Album")
+	if newIndex < 0 || oldIndex < 0 || newIndex > oldIndex {
+		t.Fatalf("albums should render newest first: new=%d old=%d", newIndex, oldIndex)
+	}
+	if strings.Contains(body, "Ontbrekend Album") {
+		t.Fatalf("album with unavailable directory should be hidden")
+	}
+	for _, want := range []string{
+		`href="/media/fotos/2"`,
+		`href="/media/fotos/1"`,
+		`src="/media/bestand/2/nieuw.png"`,
+		`src="/media/bestand/1/oud.jpg"`,
+		"flex flex-wrap gap-6",
+		"15-03-2025",
+		"1 foto, 1 video",
+		"Albums beheren",
+	} {
+		// The manage link is only shown on a second request with permission.
+		if want == "Albums beheren" {
+			continue
+		}
+		if !strings.Contains(body, want) {
+			t.Fatalf("photos page does not contain %q", want)
+		}
+	}
+	if strings.Contains(body, "/media/beheer") {
+		t.Fatalf("regular member should not see album management link")
+	}
+
+	manageReq := mediaRequest(http.MethodGet, "/media/fotos", nil, nil,
+		&store.User{ID: 7, UserType: "lid"}, []string{store.PermissionMediaAlbumsManage})
+	manageRec := httptest.NewRecorder()
+	f.handler.Photos(manageRec, manageReq)
+	if !strings.Contains(manageRec.Body.String(), "Albums beheren") || !strings.Contains(manageRec.Body.String(), `href="/media/beheer"`) {
+		t.Fatalf("permitted member should see album management link")
+	}
+}
+
+func TestPhotosUsesPlaceholderForAlbumWithoutPhotos(t *testing.T) {
+	f := newMediaTestFixture(t, store.MediaAlbum{ID: 4, Name: "Videoalbum", Directory: "video"})
+	writeMediaFile(t, filepath.Join(f.root, "video", "clip.mp4"), "video", time.Now())
+	rec := httptest.NewRecorder()
+	f.handler.Photos(rec, mediaRequest(http.MethodGet, "/media/fotos", nil, nil, &store.User{ID: 7}, nil))
+	body := rec.Body.String()
+	if !strings.Contains(body, `src="/static/img/placeholder-group.png"`) || !strings.Contains(body, "Videoalbum") || !strings.Contains(body, "1 video") {
+		t.Fatalf("expected video-only album with placeholder thumbnail, got body without expected content")
+	}
+}
+
+func TestAlbumPageShowsPhotosAndVideosWithInternalFileURLs(t *testing.T) {
+	f := newMediaTestFixture(t, store.MediaAlbum{
+		ID:        7,
+		Name:      "Gala 2025",
+		Directory: "gala",
+		Thumbnail: "foto.jpg",
+		Date:      time.Date(2025, 6, 1, 0, 0, 0, 0, time.UTC),
+	})
+	writeMediaFile(t, filepath.Join(f.root, "gala", "foto.jpg"), "foto", time.Date(2025, 6, 1, 12, 0, 0, 0, time.UTC))
+	writeMediaFile(t, filepath.Join(f.root, "gala", "clip.mp4"), "video", time.Date(2025, 6, 2, 12, 0, 0, 0, time.UTC))
+
+	req := mediaRequest(http.MethodGet, "/media/fotos/7", nil, map[string]string{"albumId": "7"}, &store.User{ID: 7}, nil)
+	rec := httptest.NewRecorder()
+	f.handler.Album(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"Gala 2025",
+		"1 foto, 1 video",
+		`src="/media/bestand/7/foto.jpg"`,
+		`href="/media/bestand/7/foto.jpg"`,
+		`<source src="/media/bestand/7/clip.mp4">`,
+		`href="/media/fotos"`,
+		"02-06-2025",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("album page does not contain %q", want)
+		}
+	}
+
+	missingRec := httptest.NewRecorder()
+	f.handler.Album(missingRec, mediaRequest(http.MethodGet, "/media/fotos/99", nil, map[string]string{"albumId": "99"}, &store.User{ID: 7}, nil))
+	if missingRec.Code != http.StatusNotFound {
+		t.Fatalf("missing album status = %d, want 404", missingRec.Code)
+	}
+
+	badDirRec := httptest.NewRecorder()
+	f.handler.Album(badDirRec, mediaRequest(http.MethodGet, "/media/fotos/1", nil, map[string]string{"albumId": "1"}, &store.User{ID: 7}, nil))
+	if badDirRec.Code != http.StatusNotFound {
+		t.Fatalf("unavailable album directory status = %d, want 404", badDirRec.Code)
+	}
+
+	emptyFixture := newMediaTestFixture(t, store.MediaAlbum{ID: 8, Name: "Leeg", Directory: "leeg"})
+	if err := os.MkdirAll(filepath.Join(emptyFixture.root, "leeg"), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	emptyRec := httptest.NewRecorder()
+	emptyFixture.handler.Album(emptyRec, mediaRequest(http.MethodGet, "/media/fotos/8", nil, map[string]string{"albumId": "8"}, &store.User{ID: 7}, nil))
+	if emptyRec.Code != http.StatusOK || !strings.Contains(emptyRec.Body.String(), "Nog geen mediabestanden") {
+		t.Fatalf("empty album status=%d body=%q", emptyRec.Code, emptyRec.Body.String())
+	}
+}
+
+func TestMediaFileServesOnlySupportedFilesInsideAlbum(t *testing.T) {
+	f := newMediaTestFixture(t, store.MediaAlbum{ID: 5, Name: "Feest", Directory: "feest"})
+	writeMediaFile(t, filepath.Join(f.root, "feest", "foto.jpg"), "jpeg-inhoud", time.Now())
+	writeMediaFile(t, filepath.Join(f.root, "feest", "notitie.txt"), "geheim", time.Now())
+	outside := filepath.Join(t.TempDir(), "buiten.jpg")
+	writeMediaFile(t, outside, "buiten", time.Now())
+	if err := os.Symlink(outside, filepath.Join(f.root, "feest", "link.jpg")); err != nil {
+		t.Fatalf("symlink: %v", err)
+	}
+
+	req := mediaRequest(http.MethodGet, "/media/bestand/5/foto.jpg", nil, map[string]string{"albumId": "5", "filename": "foto.jpg"}, &store.User{ID: 7}, nil)
+	rec := httptest.NewRecorder()
+	f.handler.File(rec, req)
+	if rec.Code != http.StatusOK || rec.Body.String() != "jpeg-inhoud" {
+		t.Fatalf("file response status=%d body=%q", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("Cache-Control"); !strings.Contains(got, "private") {
+		t.Fatalf("Cache-Control = %q, want private", got)
+	}
+	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("X-Content-Type-Options = %q", got)
+	}
+
+	for _, tc := range []struct {
+		name   string
+		album  string
+		file   string
+		status int
+	}{
+		{name: "missing album", album: "99", file: "foto.jpg", status: http.StatusNotFound},
+		{name: "invalid album id", album: "abc", file: "foto.jpg", status: http.StatusNotFound},
+		{name: "unsupported file", album: "5", file: "notitie.txt", status: http.StatusNotFound},
+		{name: "missing file", album: "5", file: "bestaat-niet.jpg", status: http.StatusNotFound},
+		{name: "path traversal", album: "5", file: "../secret.jpg", status: http.StatusNotFound},
+		{name: "symlink file", album: "5", file: "link.jpg", status: http.StatusNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			f.handler.File(rec, mediaRequest(http.MethodGet, "/media/bestand/x", nil, map[string]string{"albumId": tc.album, "filename": tc.file}, &store.User{ID: 7}, nil))
+			if rec.Code != tc.status {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.status)
+			}
+		})
+	}
+	if got := mediaFileURL(5, "feest foto.jpg"); got != "/media/bestand/5/feest%20foto.jpg" {
+		t.Fatalf("mediaFileURL escaped = %q", got)
+	}
+}
+
+func TestMediaFileRouteDecodesEscapedFilenames(t *testing.T) {
+	f := newMediaTestFixture(t, store.MediaAlbum{ID: 5, Name: "Feest", Directory: "feest"})
+	writeMediaFile(t, filepath.Join(f.root, "feest", "feest foto.jpg"), "jpeg-inhoud", time.Now())
+
+	router := chi.NewRouter()
+	router.Get("/media/bestand/{albumId}/{filename}", f.handler.File)
+	req := httptest.NewRequest(http.MethodGet, "/media/bestand/5/feest%20foto.jpg", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || rec.Body.String() != "jpeg-inhoud" {
+		t.Fatalf("encoded filename route status=%d body=%q", rec.Code, rec.Body.String())
+	}
+
+	albumRec := httptest.NewRecorder()
+	f.handler.Album(albumRec, mediaRequest(http.MethodGet, "/media/fotos/5", nil, map[string]string{"albumId": "5"}, &store.User{ID: 7}, nil))
+	body := albumRec.Body.String()
+	if !strings.Contains(body, `src="/media/bestand/5/feest%20foto.jpg"`) {
+		t.Fatalf("album page should escape the media filename in URLs")
+	}
+}
+
+func TestMediaIndexAndMusicPages(t *testing.T) {
+	f := newMediaTestFixture(t)
+	for _, tc := range []struct {
+		name    string
+		handler http.HandlerFunc
+		target  string
+		wants   []string
+	}{
+		{
+			name:    "index",
+			handler: f.handler.Index,
+			target:  "/media",
+			wants:   []string{"Media", "Foto's (en video's)", "Muziek", `href="/media/fotos"`, `href="/media/muziek"`, "XpoCie"},
+		},
+		{
+			name:    "music",
+			handler: f.handler.Music,
+			target:  "/media/muziek",
+			wants:   []string{"Muziek", "XpoCie", "alleen toegankelijk voor leden"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			tc.handler(rec, httptest.NewRequest(http.MethodGet, tc.target, nil))
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200", rec.Code)
+			}
+			body := html.UnescapeString(rec.Body.String())
+			for _, want := range tc.wants {
+				if !strings.Contains(body, want) {
+					t.Fatalf("response does not contain %q", want)
+				}
+			}
+		})
+	}
+}
+
+func TestManageNewSelectsDirectoryAndShowsThumbnailOptions(t *testing.T) {
+	f := newMediaTestFixture(t)
+	writeMediaFile(t, filepath.Join(f.root, "feest", "a.jpg"), "a", time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC))
+	writeMediaFile(t, filepath.Join(f.root, "feest", "b.png"), "b", time.Date(2025, 2, 1, 0, 0, 0, 0, time.UTC))
+	writeMediaFile(t, filepath.Join(f.root, "feest", "clip.mp4"), "video", time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC))
+	writeMediaFile(t, filepath.Join(f.root, "gala", "g.jpg"), "g", time.Date(2025, 4, 1, 0, 0, 0, 0, time.UTC))
+
+	req := mediaRequest(http.MethodGet, "/media/beheer/nieuw", nil, nil, &store.User{ID: 1, UserType: "admin"}, nil)
+	rec := httptest.NewRecorder()
+	f.manage.New(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"Nieuw media-album",
+		`name="directory"`,
+		`value="feest" selected`,
+		`value="gala"`,
+		`name="name"`,
+		`name="thumbnail"`,
+		`value="a.jpg"`,
+		`value="b.png"`,
+		"Automatisch (willekeurige foto)",
+		"Album aanmaken",
+		"Leeg laten gebruikt de mapnaam",
+	} {
+		if want == "Album aanmaken" {
+			if !strings.Contains(body, want) {
+				t.Fatalf("new album form does not contain %q", want)
+			}
+			continue
+		}
+		if !strings.Contains(body, want) {
+			t.Fatalf("new album form does not contain %q", want)
+		}
+	}
+	if strings.Contains(body, "clip.mp4") {
+		t.Fatalf("video should not be offered as thumbnail")
+	}
+
+	galaReq := mediaRequest(http.MethodGet, "/media/beheer/nieuw?directory=gala", nil, nil, &store.User{ID: 1, UserType: "admin"}, nil)
+	galaRec := httptest.NewRecorder()
+	f.manage.New(galaRec, galaReq)
+	if !strings.Contains(galaRec.Body.String(), `value="gala" selected`) || !strings.Contains(galaRec.Body.String(), `value="g.jpg"`) {
+		t.Fatalf("directory query should select gala and its photos")
+	}
+}
+
+func TestManageCreateDefaultsToDirectoryNameAndRandomPhoto(t *testing.T) {
+	f := newMediaTestFixture(t)
+	latest := time.Date(2025, 2, 20, 12, 0, 0, 0, time.UTC)
+	writeMediaFile(t, filepath.Join(f.root, "feest", "a.jpg"), "a", time.Date(2025, 1, 1, 12, 0, 0, 0, time.UTC))
+	writeMediaFile(t, filepath.Join(f.root, "feest", "b.png"), "b", time.Date(2025, 2, 10, 14, 0, 0, 0, time.UTC))
+	writeMediaFile(t, filepath.Join(f.root, "feest", "clip.mp4"), "video", latest)
+	writeMediaFile(t, filepath.Join(f.root, "gala", "g.jpg"), "g", time.Date(2025, 4, 1, 12, 0, 0, 0, time.UTC))
+
+	req := mediaRequest(http.MethodPost, "/media/beheer", url.Values{"directory": {"feest"}, "name": {""}, "thumbnail": {""}},
+		nil, &store.User{ID: 1, FirstName: "Beheerder", UserType: "admin"}, nil)
+	rec := httptest.NewRecorder()
+	f.manage.Create(rec, req)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/media/beheer?saved=1" {
+		t.Fatalf("create response status=%d location=%q body=%q", rec.Code, rec.Header().Get("Location"), rec.Body.String())
+	}
+	if len(f.albums.created) != 1 {
+		t.Fatalf("created %d albums, want 1", len(f.albums.created))
+	}
+	album := f.albums.created[0]
+	if album.ID == 0 || album.Name != "feest" || album.Directory != "feest" {
+		t.Fatalf("unexpected album: %+v", album)
+	}
+	if album.Thumbnail != "a.jpg" && album.Thumbnail != "b.png" {
+		t.Fatalf("expected random image thumbnail, got %q", album.Thumbnail)
+	}
+	if !album.Date.Equal(latest) {
+		t.Fatalf("album date = %v, want newest media date %v", album.Date, latest)
+	}
+	if len(f.activity.entries) != 1 || f.activity.entries[0].EntityType != "media" || f.activity.entries[0].Action != "created" || !strings.Contains(f.activity.entries[0].Summary, "feest") {
+		t.Fatalf("unexpected activity: %+v", f.activity.entries)
+	}
+
+	providedReq := mediaRequest(http.MethodPost, "/media/beheer", url.Values{"directory": {"gala"}, "name": {"Galafeest"}, "thumbnail": {"g.jpg"}},
+		nil, &store.User{ID: 1, UserType: "admin"}, nil)
+	providedRec := httptest.NewRecorder()
+	f.manage.Create(providedRec, providedReq)
+	if providedRec.Code != http.StatusSeeOther {
+		t.Fatalf("provided create status = %d: %s", providedRec.Code, providedRec.Body.String())
+	}
+	last := f.albums.created[len(f.albums.created)-1]
+	if last.Name != "Galafeest" || last.Directory != "gala" || last.Thumbnail != "g.jpg" {
+		t.Fatalf("unexpected provided album: %+v", last)
+	}
+
+	// Absolute path inside the media root is accepted and normalized.
+	writeMediaFile(t, filepath.Join(f.root, "dispuut", "d.jpg"), "d", time.Date(2025, 5, 1, 12, 0, 0, 0, time.UTC))
+	absReq := mediaRequest(http.MethodPost, "/media/beheer", url.Values{"directory": {filepath.Join(f.root, "dispuut")}, "name": {"Dispuut"}, "thumbnail": {""}},
+		nil, &store.User{ID: 1, UserType: "admin"}, nil)
+	absRec := httptest.NewRecorder()
+	f.manage.Create(absRec, absReq)
+	if absRec.Code != http.StatusSeeOther {
+		t.Fatalf("absolute directory create status = %d: %s", absRec.Code, absRec.Body.String())
+	}
+	if f.albums.created[len(f.albums.created)-1].Directory != "dispuut" {
+		t.Fatalf("absolute directory should be stored relative to root")
+	}
+}
+
+func TestManageCreateValidation(t *testing.T) {
+	f := newMediaTestFixture(t, store.MediaAlbum{ID: 1, Name: "Bestaand", Directory: "feest"})
+	writeMediaFile(t, filepath.Join(f.root, "feest", "a.jpg"), "a", time.Now())
+	writeMediaFile(t, filepath.Join(f.root, "feest", "clip.mp4"), "video", time.Now())
+	writeMediaFile(t, filepath.Join(f.root, "gala", "g.jpg"), "g", time.Now())
+	writeMediaFile(t, filepath.Join(f.root, "video", "clip.mp4"), "video", time.Now())
+	longName := strings.Repeat("x", 256)
+
+	cases := []struct {
+		name    string
+		fields  url.Values
+		wantMsg string
+	}{
+		{name: "empty directory", fields: url.Values{"directory": {""}}, wantMsg: "geldige map"},
+		{name: "traversal directory", fields: url.Values{"directory": {"../buiten"}}, wantMsg: "geldige map"},
+		{name: "missing directory", fields: url.Values{"directory": {"bestaat-niet"}}, wantMsg: "bestaat niet of is niet leesbaar"},
+		{name: "duplicate directory", fields: url.Values{"directory": {"feest"}, "name": {"Dubbel"}}, wantMsg: "bestaat al een media-album"},
+		{name: "invalid thumbnail traversal", fields: url.Values{"directory": {"gala"}, "thumbnail": {"../g.jpg"}}, wantMsg: "geldige foto"},
+		{name: "invalid thumbnail video", fields: url.Values{"directory": {"video"}, "thumbnail": {"clip.mp4"}}, wantMsg: "geldige foto"},
+		{name: "invalid thumbnail other album", fields: url.Values{"directory": {"gala"}, "thumbnail": {"a.jpg"}}, wantMsg: "geldige foto"},
+		{name: "too long name", fields: url.Values{"directory": {"gala"}, "name": {longName}}, wantMsg: "maximaal 255"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := mediaRequest(http.MethodPost, "/media/beheer", tc.fields, nil, &store.User{ID: 1, UserType: "admin"}, nil)
+			rec := httptest.NewRecorder()
+			f.manage.Create(rec, req)
+			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tc.wantMsg) {
+				t.Fatalf("status=%d body=%q, want 400 with %q", rec.Code, rec.Body.String(), tc.wantMsg)
+			}
+		})
+	}
+	if len(f.albums.created) != 0 || len(f.activity.entries) != 0 {
+		t.Fatalf("validation failures must not create album or activity")
+	}
+
+	// New page also reports a missing media root and shows no directory form.
+	missingService, err := mediafiles.NewService(filepath.Join(t.TempDir(), "bestaat-niet"))
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	missingManage := NewManageHandler(ManageHandlerParams{AlbumStore: f.albums, Files: missingService, ActivityStore: f.activity})
+	rec := httptest.NewRecorder()
+	missingManage.New(rec, mediaRequest(http.MethodGet, "/media/beheer/nieuw", nil, nil, &store.User{ID: 1, UserType: "admin"}, nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "mediacatalogus is niet gevonden") || !strings.Contains(rec.Body.String(), "geen mappen met foto") {
+		t.Fatalf("missing root new page status=%d body=%q", rec.Code, rec.Body.String())
+	}
+}
+
+func TestManageListEditUpdateDeleteAndActivity(t *testing.T) {
+	f := newMediaTestFixture(t,
+		store.MediaAlbum{ID: 1, Name: "Feest", Directory: "feest", Thumbnail: "a.jpg", Date: time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)},
+		store.MediaAlbum{ID: 2, Name: "Kapot", Directory: "bestaat-niet", Thumbnail: "weg.jpg", Date: time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)},
+	)
+	writeMediaFile(t, filepath.Join(f.root, "feest", "a.jpg"), "a", time.Date(2025, 1, 1, 12, 0, 0, 0, time.UTC))
+	writeMediaFile(t, filepath.Join(f.root, "feest", "b.png"), "b", time.Date(2025, 2, 1, 12, 0, 0, 0, time.UTC))
+	writeMediaFile(t, filepath.Join(f.root, "feest", "clip.mp4"), "video", time.Date(2025, 3, 1, 12, 0, 0, 0, time.UTC))
+
+	listRec := httptest.NewRecorder()
+	f.manage.List(listRec, mediaRequest(http.MethodGet, "/media/beheer?saved=1", nil, nil, &store.User{ID: 1, UserType: "admin"}, nil))
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("list status = %d: %s", listRec.Code, listRec.Body.String())
+	}
+	listBody := html.UnescapeString(listRec.Body.String())
+	for _, want := range []string{
+		"Media-albums beheren",
+		"Album opgeslagen.",
+		"Feest",
+		"Kapot",
+		`Map: <code>feest</code>`,
+		`src="/media/bestand/1/a.jpg"`,
+		"2 foto's, 1 video",
+		"Map niet beschikbaar",
+		`href="/media/beheer/1"`,
+		`action="/media/beheer/1/delete"`,
+		`href="/admin"`,
+	} {
+		if !strings.Contains(listBody, want) {
+			t.Fatalf("manage list does not contain %q", want)
+		}
+	}
+
+	editReq := mediaRequest(http.MethodGet, "/media/beheer/1", nil, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil)
+	editRec := httptest.NewRecorder()
+	f.manage.Edit(editRec, editReq)
+	if editRec.Code != http.StatusOK {
+		t.Fatalf("edit status = %d: %s", editRec.Code, editRec.Body.String())
+	}
+	editBody := editRec.Body.String()
+	for _, want := range []string{
+		"Media-album bewerken",
+		`value="Feest"`,
+		`<code class="mt-1 block break-all text-sm text-neutral-700">feest</code>`,
+		`value="a.jpg" selected`,
+		`value="b.png"`,
+		"Album opslaan",
+		`src="/media/bestand/1/a.jpg"`,
+	} {
+		if !strings.Contains(editBody, want) {
+			t.Fatalf("edit page does not contain %q", want)
+		}
+	}
+
+	missingEditRec := httptest.NewRecorder()
+	f.manage.Edit(missingEditRec, mediaRequest(http.MethodGet, "/media/beheer/99", nil, map[string]string{"albumId": "99"}, &store.User{ID: 1, UserType: "admin"}, nil))
+	if missingEditRec.Code != http.StatusNotFound {
+		t.Fatalf("missing edit status = %d, want 404", missingEditRec.Code)
+	}
+
+	updateReq := mediaRequest(http.MethodPost, "/media/beheer/1", url.Values{"name": {"Nieuwe naam"}, "thumbnail": {"b.png"}},
+		map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil)
+	updateRec := httptest.NewRecorder()
+	f.manage.Update(updateRec, updateReq)
+	if updateRec.Code != http.StatusSeeOther || updateRec.Header().Get("Location") != "/media/beheer/1?saved=1" {
+		t.Fatalf("update status=%d location=%q body=%q", updateRec.Code, updateRec.Header().Get("Location"), updateRec.Body.String())
+	}
+	updated := f.albums.albums[1]
+	if updated.Name != "Nieuwe naam" || updated.Thumbnail != "b.png" || !updated.Date.Equal(time.Date(2025, 3, 1, 12, 0, 0, 0, time.UTC)) {
+		t.Fatalf("unexpected updated album: %+v", updated)
+	}
+
+	// Empty name/thumbnail use the folder name and a random photo.
+	defaultReq := mediaRequest(http.MethodPost, "/media/beheer/1", url.Values{"name": {""}, "thumbnail": {""}},
+		map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil)
+	defaultRec := httptest.NewRecorder()
+	f.manage.Update(defaultRec, defaultReq)
+	if defaultRec.Code != http.StatusSeeOther {
+		t.Fatalf("default update status = %d: %s", defaultRec.Code, defaultRec.Body.String())
+	}
+	updated = f.albums.albums[1]
+	if updated.Name != "feest" || (updated.Thumbnail != "a.jpg" && updated.Thumbnail != "b.png") {
+		t.Fatalf("default update should use folder name and random image, got %+v", updated)
+	}
+
+	invalidUpdateRec := httptest.NewRecorder()
+	f.manage.Update(invalidUpdateRec, mediaRequest(http.MethodPost, "/media/beheer/1", url.Values{"name": {"Fout"}, "thumbnail": {"clip.mp4"}},
+		map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil))
+	if invalidUpdateRec.Code != http.StatusBadRequest || !strings.Contains(invalidUpdateRec.Body.String(), "geldige foto") {
+		t.Fatalf("invalid update status=%d body=%q", invalidUpdateRec.Code, invalidUpdateRec.Body.String())
+	}
+	if f.albums.albums[1].Name == "Fout" {
+		t.Fatalf("invalid update must not save")
+	}
+
+	missingDirUpdateRec := httptest.NewRecorder()
+	f.manage.Update(missingDirUpdateRec, mediaRequest(http.MethodPost, "/media/beheer/2", url.Values{"name": {"Nieuw"}},
+		map[string]string{"albumId": "2"}, &store.User{ID: 1, UserType: "admin"}, nil))
+	if missingDirUpdateRec.Code != http.StatusBadRequest || !strings.Contains(missingDirUpdateRec.Body.String(), "niet beschikbaar") {
+		t.Fatalf("missing dir update status=%d body=%q", missingDirUpdateRec.Code, missingDirUpdateRec.Body.String())
+	}
+
+	// Deleting only removes the album record, never the NAS files.
+	if _, err := os.Stat(filepath.Join(f.root, "feest", "a.jpg")); err != nil {
+		t.Fatalf("precondition: media file missing: %v", err)
+	}
+	deleteRec := httptest.NewRecorder()
+	f.manage.Delete(deleteRec, mediaRequest(http.MethodPost, "/media/beheer/1/delete", nil, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil))
+	if deleteRec.Code != http.StatusSeeOther || deleteRec.Header().Get("Location") != "/media/beheer?deleted=1" {
+		t.Fatalf("delete status=%d location=%q", deleteRec.Code, deleteRec.Header().Get("Location"))
+	}
+	if _, exists := f.albums.albums[1]; exists || len(f.albums.deleted) != 1 || f.albums.deleted[0] != 1 {
+		t.Fatalf("album should be deleted from store")
+	}
+	if _, err := os.Stat(filepath.Join(f.root, "feest", "a.jpg")); err != nil {
+		t.Fatalf("deleting album must keep NAS file: %v", err)
+	}
+
+	missingDeleteRec := httptest.NewRecorder()
+	f.manage.Delete(missingDeleteRec, mediaRequest(http.MethodPost, "/media/beheer/99/delete", nil, map[string]string{"albumId": "99"}, &store.User{ID: 1, UserType: "admin"}, nil))
+	if missingDeleteRec.Code != http.StatusNotFound {
+		t.Fatalf("missing delete status = %d, want 404", missingDeleteRec.Code)
+	}
+
+	if len(f.activity.entries) != 3 {
+		t.Fatalf("expected update, default update and delete activity entries, got %+v", f.activity.entries)
+	}
+	if f.activity.entries[0].EntityType != "media" || f.activity.entries[0].Action != "updated" || f.activity.entries[0].EntityID != 1 || !strings.Contains(f.activity.entries[0].Summary, "Nieuwe naam") {
+		t.Fatalf("unexpected update activity: %+v", f.activity.entries[0])
+	}
+	if f.activity.entries[1].Action != "updated" || !strings.Contains(f.activity.entries[1].Summary, "feest") {
+		t.Fatalf("unexpected default update activity: %+v", f.activity.entries[1])
+	}
+	if f.activity.entries[2].EntityType != "media" || f.activity.entries[2].Action != "deleted" || f.activity.entries[2].EntityID != 1 {
+		t.Fatalf("unexpected delete activity: %+v", f.activity.entries[2])
+	}
+}
+
+func TestManageHandlesStoreErrors(t *testing.T) {
+	f := newMediaTestFixture(t)
+	writeMediaFile(t, filepath.Join(f.root, "feest", "a.jpg"), "a", time.Now())
+	f.albums.createErr = errors.New("db kapot")
+
+	rec := httptest.NewRecorder()
+	f.manage.Create(rec, mediaRequest(http.MethodPost, "/media/beheer", url.Values{"directory": {"feest"}}, nil, &store.User{ID: 1, UserType: "admin"}, nil))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "kon niet worden opgeslagen") {
+		t.Fatalf("create store error status=%d body=%q", rec.Code, rec.Body.String())
+	}
+
+	f.albums.updateErr = errors.New("db kapot")
+	f.albums.albums[1] = store.MediaAlbum{ID: 1, Name: "Feest", Directory: "feest"}
+	updateRec := httptest.NewRecorder()
+	f.manage.Update(updateRec, mediaRequest(http.MethodPost, "/media/beheer/1", url.Values{"name": {"Nieuw"}}, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil))
+	if updateRec.Code != http.StatusInternalServerError {
+		t.Fatalf("update store error status = %d, want 500", updateRec.Code)
+	}
+
+	f.albums.deleteErr = errors.New("db kapot")
+	deleteRec := httptest.NewRecorder()
+	f.manage.Delete(deleteRec, mediaRequest(http.MethodPost, "/media/beheer/1/delete", nil, map[string]string{"albumId": "1"}, &store.User{ID: 1}, nil))
+	if deleteRec.Code != http.StatusInternalServerError {
+		t.Fatalf("delete store error status = %d, want 500", deleteRec.Code)
+	}
+}
+
+func TestManageListAndRouteStatusHelpers(t *testing.T) {
+	f := newMediaTestFixture(t, store.MediaAlbum{ID: 5, Name: "Album", Directory: "feest"})
+	rec := httptest.NewRecorder()
+	f.manage.List(rec, mediaRequest(http.MethodGet, "/media/beheer?deleted=1", nil, nil, &store.User{ID: 7, UserType: "lid"}, []string{store.PermissionMediaAlbumsManage}))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Album verwijderd.") || !strings.Contains(rec.Body.String(), `href="/leden"`) {
+		t.Fatalf("non-admin permitted member list status=%d body=%q", rec.Code, rec.Body.String())
+	}
+}

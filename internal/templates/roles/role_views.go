@@ -28,6 +28,11 @@ func AdminPermissionOptions() []AdminPermissionOption {
 			Label:       "Formulieren beheren",
 			Description: "Formulieren aanmaken, aanpassen, reacties bekijken en CSV-bestanden exporteren.",
 		},
+		{
+			Value:       store.PermissionMediaAlbumsManage,
+			Label:       "Media-albums beheren",
+			Description: "Media-albums aanmaken, aanpassen en verwijderen.",
+		},
 	}
 }
 

@@ -13,6 +13,7 @@ dev/database
 dev/docker-compose*.yml
 dev/prometheus.yml
 static/uploads
+media
 
 # Generated files: always recreate them inside Docker
 **/*_templ.go

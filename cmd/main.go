@@ -10,6 +10,7 @@ import (
 	"sjb_site/internal/config"
 	"sjb_site/internal/hash/passwordhash"
 	"sjb_site/internal/mail"
+	mediafiles "sjb_site/internal/media"
 	m "sjb_site/internal/middleware"
 	database "sjb_site/internal/store/db"
 )
@@ -50,6 +51,11 @@ func main() {
 
 	db := database.MustOpen(cfg.DatabaseName)
 	passwordHash := passwordhash.NewHPasswordHash()
+	mediaService, err := mediafiles.NewService(cfg.MediaRoot)
+	if err != nil {
+		logger.Error("Mediacatalogus-configuratie is ongeldig", slog.Any("err", err))
+		os.Exit(1)
+	}
 
 	if development {
 		if err := database.SeedDev(db, passwordHash); err != nil {
@@ -99,6 +105,7 @@ func main() {
 		mailer:            mailer,
 		appBaseURL:        cfg.AppBaseURL,
 		passwordResetTTL:  cfg.PasswordResetTTL,
+		mediaFiles:        mediaService,
 	})
 
 	runServer(logger, cfg.Port, router)

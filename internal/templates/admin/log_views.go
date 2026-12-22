@@ -45,6 +45,7 @@ func AdminLogEntityOptions() []AdminLogFilterOption {
 		{Value: "sjaarsch", Label: "Sjaarsch van de dag"},
 		{Value: "form", Label: "Formulieren"},
 		{Value: "role", Label: "Rollen"},
+		{Value: "media", Label: "Media"},
 	}
 }
 

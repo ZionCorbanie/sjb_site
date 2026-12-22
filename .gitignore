@@ -17,3 +17,4 @@ internal/templates/**/*_templ.go
 internal/templates/*.txt
 node_modules/
 .direnv/
+/media/

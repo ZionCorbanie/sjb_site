@@ -11,10 +11,12 @@ import (
 	beerhandler "sjb_site/internal/handlers/beer"
 	"sjb_site/internal/handlers/content"
 	"sjb_site/internal/handlers/forms"
+	mediahandler "sjb_site/internal/handlers/media"
 	"sjb_site/internal/handlers/pages"
 	"sjb_site/internal/handlers/webalmanak"
 	"sjb_site/internal/hash"
 	"sjb_site/internal/mail"
+	mediafiles "sjb_site/internal/media"
 	m "sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 	pagetemplates "sjb_site/internal/templates/pages"
@@ -33,6 +35,7 @@ type routerDeps struct {
 	mailer            mail.Mailer
 	appBaseURL        string
 	passwordResetTTL  time.Duration
+	mediaFiles        *mediafiles.Service
 }
 
 // newRouter builds the full route tree. Routes are grouped by access level:
@@ -205,6 +208,39 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 		})
 
 		registerWebalmanakRoutes(r, d)
+		registerMediaRoutes(r, d)
+	})
+}
+
+// registerMediaRoutes holds the internal media library and album management.
+// All routes inherit the LoggedIn middleware of registerMemberRoutes.
+func registerMediaRoutes(r chi.Router, d routerDeps) {
+	handler := mediahandler.NewHandler(mediahandler.HandlerParams{
+		AlbumStore: d.stores.mediaAlbums,
+		Files:      d.mediaFiles,
+	})
+	manageHandler := mediahandler.NewManageHandler(mediahandler.ManageHandlerParams{
+		AlbumStore:    d.stores.mediaAlbums,
+		Files:         d.mediaFiles,
+		ActivityStore: d.stores.activity,
+	})
+
+	r.Route("/media", func(r chi.Router) {
+		r.Get("/", handler.Index)
+		r.Get("/fotos", handler.Photos)
+		r.Get("/fotos/{albumId}", handler.Album)
+		r.Get("/muziek", handler.Music)
+		r.Get("/bestand/{albumId}/{filename}", handler.File)
+
+		r.Route("/beheer", func(r chi.Router) {
+			r.Use(m.RequirePermission(store.PermissionMediaAlbumsManage))
+			r.Get("/", manageHandler.List)
+			r.Get("/nieuw", manageHandler.New)
+			r.Post("/", manageHandler.Create)
+			r.Get("/{albumId}", manageHandler.Edit)
+			r.Post("/{albumId}", manageHandler.Update)
+			r.Post("/{albumId}/delete", manageHandler.Delete)
+		})
 	})
 }
 

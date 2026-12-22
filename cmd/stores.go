@@ -27,6 +27,7 @@ type appStores struct {
 	forms         *dbstore.FormStore
 	roles         *dbstore.RoleStore
 	beer          *dbstore.BeerStore
+	mediaAlbums   *dbstore.MediaAlbumStore
 }
 
 func newAppStores(db *gorm.DB, passwordHash hash.PasswordHash) appStores {
@@ -48,5 +49,6 @@ func newAppStores(db *gorm.DB, passwordHash hash.PasswordHash) appStores {
 		forms:         dbstore.NewFormStore(dbstore.FormStoreParams{DB: db}),
 		roles:         dbstore.NewRoleStore(dbstore.RoleStoreParams{DB: db}),
 		beer:          dbstore.NewBeerStore(dbstore.BeerStoreParams{DB: db}),
+		mediaAlbums:   dbstore.NewMediaAlbumStore(dbstore.MediaAlbumStoreParams{DB: db}),
 	}
 }

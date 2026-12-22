@@ -79,6 +79,22 @@ In development (`ENVIRONMENT=development`) logt de `log`-mailer de volledige e-m
 
 Op het beheerdashboard staat onder **Systeem** de knop **Testmail sturen**. Die verstuurt via de ingestelde mailer een testmail naar `itb@sintjansbrug.nl` en legt de actie vast in het activiteitenlog. In development verschijnt de testmail in de applicatie-output; in productie gaat hij via SMTP.
 
+## Media en XpoCie
+
+De mediaomgeving is **alleen voor ingelogde leden** en staat niet openbaar. In de navigatie staat voor leden het kopje **Media** met de subkoppen **Foto's (en video's)** en **Muziek**:
+
+* `/media` - overzicht van de mediaomgeving.
+* `/media/fotos` - albums in een flex-grid, gesorteerd van nieuw naar oud. Elk album heeft een thumbnail en naam.
+* `/media/fotos/{id}` - alle foto's en video's in het album. Video's worden direct afgespeeld.
+* `/media/muziek` - muziekpagina.
+* `/media/bestand/{albumId}/{bestandsnaam}` - beveiligde bestandsweergave voor ingelogde leden.
+
+Media staan op de NAS en worden niet geüpload of gekopieerd. Zet `MEDIA_ROOT` op het pad van de mount (standaard `./media`). Elke albummap staat direct onder deze root; ondersteunde bestanden in de map worden automatisch herkend en getoond. Ondersteunde fotoformaten zijn `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` en `.avif`; videoformaten zijn `.mp4`, `.webm`, `.mov`, `.m4v` en `.ogv`.
+
+In de productie-compose (`dev/docker-compose.yml`) wordt `${MEDIA_HOST_PATH:-../media}` read-only gemount op `/media` en is `MEDIA_ROOT=/media` ingesteld. Zet op de server `MEDIA_HOST_PATH` in de omgeving of `dev/.env` op het pad van de NAS-mount. De applicatie verwijdert nooit bestanden van de NAS.
+
+Albumbeheer staat op `/media/beheer` en is gekoppeld aan het recht **Media-albums beheren** (`media.albums.manage`). Maak hiervoor bijvoorbeeld in `/admin/rollen` een rol **XpoCie** met dit recht aan en wijs die toe aan de commissie of haar leden. Beheerders hebben altijd toegang. Bij het aanmaken van een album kies je een map; laat je de naam leeg, dan gebruikt het systeem de mapnaam. Laat je de thumbnail leeg, dan kiest het systeem een willekeurige foto uit de map. Albums verwijderen verwijdert alleen de koppeling in de database, niet de mediabestanden.
+
 ## Veiligheid
 
 Met gorm en templ zijn we volledig beschermd tegen sql injection en xss attacks.

@@ -1,6 +1,7 @@
 package store
 
 const (
-	PermissionAdminAccess = "admin.access"
-	PermissionFormsManage = "forms.manage"
+	PermissionAdminAccess       = "admin.access"
+	PermissionFormsManage       = "forms.manage"
+	PermissionMediaAlbumsManage = "media.albums.manage"
 )

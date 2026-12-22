@@ -1,0 +1,103 @@
+package media
+
+import (
+	"fmt"
+
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ IndexPage() {
+	@templates.ContentLayout("Media", "De XpoCie legt het verenigingsleven van Sint Jansbrug vast in foto's, video's en muziek. Deze mediaomgeving is alleen toegankelijk voor leden.", "/static/img/soosieteit.jpg") {
+		<div class="grid gap-4 md:grid-cols-2">
+			@components.LinkCard("icon-[material-symbols-light--photo-library-outline]", "Foto's (en video's)", "Bekijk albums van feesten, borrels en andere activiteiten van de vereniging.", "/media/fotos", "Bekijk foto's en video's")
+			@components.LinkCard("icon-[material-symbols-light--library-music-outline]", "Muziek", "Muziek van de XpoCie en bij verenigingsactiviteiten.", "/media/muziek", "Naar muziek")
+		</div>
+
+		@components.Callout("Gemaakt door de XpoCie", "icon-[material-symbols-light--photo-camera-outline]") {
+			<p>
+				De XpoCie is verantwoordelijk voor alle media binnen de vereniging. Zij maken foto's en video's op feesten en evenementen en beheren het beeldmateriaal op de NAS.
+			</p>
+		}
+	}
+}
+
+templ PhotosPage(view PhotosView) {
+	@templates.ContentLayout("Foto's en video's", "Albums van de XpoCie, gesorteerd van nieuw naar oud. Open een album om alle foto's en video's te bekijken.", "/static/img/DSC04328.JPG") {
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<p class="text-sm text-neutral-600">Alle mediabestanden zijn alleen zichtbaar voor ingelogde leden.</p>
+			if view.CanManage {
+				<a href="/media/beheer" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Albums beheren</a>
+			}
+		</div>
+
+		if len(view.Albums) == 0 {
+			@components.Callout("Nog geen albums", "icon-[material-symbols-light--photo-library-outline]") {
+				<p>Er zijn nog geen media-albums toegevoegd. De XpoCie vult deze pagina zodra er foto's of video's klaarstaan.</p>
+			}
+		} else {
+			<div class="flex flex-wrap gap-6">
+				for _, album := range view.Albums {
+					<a href={ templ.URL(fmt.Sprintf("/media/fotos/%d", album.ID)) } class="group flex w-full flex-col overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm transition-all hover:border-red-300 hover:shadow-md sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1rem)]">
+						<div class="aspect-video w-full overflow-hidden bg-stone-100">
+							<img src={ album.ThumbnailURL } alt={ fmt.Sprintf("Thumbnail van %s", album.Name) } class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy"/>
+						</div>
+						<div class="flex flex-1 flex-col gap-1 p-4">
+							<h2 class="text-lg font-semibold text-neutral-900 group-hover:text-red-700">{ album.Name }</h2>
+							<div class="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500">
+								if album.DateLabel != "" {
+									<span>{ album.DateLabel }</span>
+									<span>·</span>
+								}
+								<span>{ album.MediaCount }</span>
+							</div>
+						</div>
+					</a>
+				}
+			</div>
+		}
+	}
+}
+
+templ AlbumPage(view AlbumView) {
+	@templates.ContentLayout(view.Name, view.Subtitle, view.Banner) {
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<a href="/media/fotos" class="text-sm link">Terug naar foto's en video's</a>
+		</div>
+
+		if len(view.Items) == 0 {
+			@components.Callout("Nog geen mediabestanden", "icon-[material-symbols-light--photo-library-outline]") {
+				<p>In de map van dit album staan nog geen ondersteunde foto's of video's.</p>
+			}
+		} else {
+			<div class="flex flex-wrap gap-4">
+				for _, item := range view.Items {
+					<div class="w-full overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)]">
+						if item.IsVideo {
+							<video controls preload="metadata" class="aspect-video w-full bg-black object-contain">
+								<source src={ item.URL }/>
+								Je browser ondersteunt geen video.
+							</video>
+							<p class="truncate px-3 py-2 text-xs text-neutral-500">{ item.Name }</p>
+						} else {
+							<a href={ templ.URL(item.URL) } target="_blank" rel="noopener" class="group block bg-stone-100">
+								<img src={ item.URL } alt={ item.Name } class="aspect-video w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy"/>
+							</a>
+							<p class="truncate px-3 py-2 text-xs text-neutral-500">{ item.Name }</p>
+						}
+					</div>
+				}
+			</div>
+		}
+	}
+}
+
+templ MusicPage() {
+	@templates.ContentLayout("Muziek", "Muziek binnen Sint Jansbrug, verzameld door de XpoCie. Deze pagina is alleen toegankelijk voor leden.", "/static/img/soosieteit.jpg") {
+		@components.Callout("Muziek in de maak", "icon-[material-symbols-light--library-music-outline]") {
+			<p>
+				De XpoCie werkt aan een overzicht van muziek van de vereniging. Kom later terug om hier muziek te beluisteren.
+			</p>
+		}
+	}
+}

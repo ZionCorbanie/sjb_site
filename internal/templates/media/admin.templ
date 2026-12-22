@@ -1,0 +1,172 @@
+package media
+
+import (
+	"fmt"
+
+	"sjb_site/internal/templates/components"
+)
+
+templ AdminAlbums(view AdminAlbumsView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			@components.AdminPageHeader("Media-albums beheren", "Beheer albums die verwijzen naar mappen op de NAS. Bestanden in die mappen verschijnen automatisch op de site.")
+			<div class="flex flex-wrap items-center gap-4 text-sm">
+				<a href="/media/fotos" class="link">Bekijk media</a>
+				if view.IsAdmin {
+					<a href="/admin" class="link">Terug naar beheer</a>
+				} else {
+					<a href="/leden" class="link">Terug naar ledenportaal</a>
+				}
+			</div>
+		</div>
+
+		if view.Saved {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Album opgeslagen.</div>
+		}
+		if view.Deleted {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Album verwijderd.</div>
+		}
+		if view.RootError != "" {
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.RootError }</div>
+		}
+
+		<div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-stone-200 pb-2">
+			<h2 class="text-lg font-medium text-neutral-900">Albums</h2>
+			<a href="/media/beheer/nieuw" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Nieuw album</a>
+		</div>
+
+		if len(view.Albums) == 0 {
+			@components.AdminEmptyState("Nog geen media-albums aangemaakt.")
+		} else {
+			<div class="space-y-4">
+				for _, item := range view.Albums {
+					<div class="flex flex-col gap-4 rounded-md border border-stone-200 p-4 sm:flex-row">
+						<div class="h-28 w-full shrink-0 overflow-hidden rounded-md bg-stone-100 sm:w-44">
+							<img src={ ThumbnailOrDefault(item.ThumbnailURL) } alt={ fmt.Sprintf("Thumbnail van %s", item.Album.Name) } class="h-full w-full object-cover"/>
+						</div>
+						<div class="min-w-0 flex-1">
+							<h3 class="font-medium text-neutral-900">{ item.Album.Name }</h3>
+							<p class="mt-0.5 break-all text-xs text-neutral-500">Map: <code>{ item.Album.Directory }</code></p>
+							<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500">
+								if item.DateLabel != "" {
+									<span>{ item.DateLabel }</span>
+									<span>·</span>
+								}
+								<span>{ item.MediaCount }</span>
+								if !item.DirectoryAvailable {
+									<span>·</span>
+									<span class="font-medium text-red-600">Map niet beschikbaar</span>
+								}
+							</div>
+						</div>
+						<div class="flex shrink-0 flex-wrap items-start gap-4 text-sm">
+							<a href={ templ.URL(fmt.Sprintf("/media/beheer/%d", item.Album.ID)) } class="text-neutral-600 hover:text-red-700 hover:underline">Bewerken</a>
+							<form method="post" action={ fmt.Sprintf("/media/beheer/%d/delete", item.Album.ID) } onsubmit="return confirm('Weet je zeker dat je dit album wilt verwijderen? De bestanden op de NAS blijven behouden.')">
+								<button type="submit" class="cursor-pointer text-red-600 hover:text-red-700 hover:underline">Verwijderen</button>
+							</form>
+						</div>
+					</div>
+				}
+			</div>
+		}
+	</div>
+}
+
+templ AdminAlbumForm(view AdminAlbumFormView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			if view.IsNew {
+				@components.AdminPageHeader("Nieuw media-album", "Kies een map op de NAS en geef het album optioneel een naam en thumbnail.")
+			} else {
+				@components.AdminPageHeader("Media-album bewerken", "Pas de naam of thumbnail aan. Bestanden in de gekoppelde map worden automatisch getoond.")
+			}
+			<div class="flex flex-wrap items-center gap-4 text-sm">
+				<a href="/media/beheer" class="link">Terug naar albums</a>
+				<a href="/media/fotos" class="link">Bekijk media</a>
+			</div>
+		</div>
+
+		if view.Saved {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Album opgeslagen.</div>
+		}
+		if view.ErrorMessage != "" {
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.ErrorMessage }</div>
+		}
+		if view.RootError != "" {
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.RootError }</div>
+		}
+
+		if view.IsNew && len(view.AvailableDirectories) == 0 && view.Directory == "" {
+			@components.AdminEmptyState("Er zijn nog geen mappen met foto's of video's gevonden in de mediacatalogus.")
+		} else {
+			<form method="post" action={ albumFormAction(view) } class="space-y-6">
+				<section class="space-y-4 rounded-md border border-stone-200 p-4">
+					<h2 class="text-lg font-medium text-neutral-900">Albumgegevens</h2>
+					if view.IsNew {
+						<div>
+							<label for="album-directory" class="block text-sm/6 font-medium text-gray-900">Map in mediacatalogus</label>
+							<select
+								id="album-directory"
+								name="directory"
+								required
+								class={ components.AdminFieldSelectClass }
+								onchange="window.location='/media/beheer/nieuw?directory=' + encodeURIComponent(this.value)">
+								for _, directory := range view.AvailableDirectories {
+									<option value={ directory } selected?={ directory == view.Directory }>{ directory }</option>
+								}
+							</select>
+							<p class="mt-1 text-xs text-neutral-500">Kies een map relatief ten opzichte van de ingestelde MEDIA_ROOT. De bestanden in deze map worden automatisch op de site geplaatst.</p>
+						</div>
+					} else {
+						<div>
+							<span class="block text-sm/6 font-medium text-gray-900">Map in mediacatalogus</span>
+							<code class="mt-1 block break-all text-sm text-neutral-700">{ view.Album.Directory }</code>
+							<p class="mt-1 text-xs text-neutral-500">Deze map staat vast. Bestanden in de map worden automatisch op de site geplaatst.</p>
+						</div>
+					}
+					<div>
+						<label for="album-name" class="block text-sm/6 font-medium text-gray-900">Naam</label>
+						<input id="album-name" name="name" type="text" maxlength="255" value={ view.Album.Name } placeholder="Leeg laten gebruikt de mapnaam" class={ components.AdminFieldInputClass }/>
+						<p class="mt-1 text-xs text-neutral-500">Laat leeg om de naam van de map te gebruiken.</p>
+					</div>
+					<div>
+						<label for="album-thumbnail" class="block text-sm/6 font-medium text-gray-900">Thumbnail</label>
+						<select id="album-thumbnail" name="thumbnail" class={ components.AdminFieldSelectClass }>
+							<option value="" selected?={ view.Thumbnail == "" }>Automatisch (willekeurige foto)</option>
+							for _, filename := range view.ThumbnailOptions {
+								<option value={ filename } selected?={ filename == view.Thumbnail }>{ filename }</option>
+							}
+						</select>
+						if len(view.ThumbnailOptions) == 0 {
+							<p class="mt-1 text-xs text-neutral-500">Er staan nog geen foto's in deze map. Laat leeg om later automatisch een foto te kiezen.</p>
+						} else {
+							<p class="mt-1 text-xs text-neutral-500">Laat leeg om automatisch een willekeurige foto uit de map te kiezen.</p>
+						}
+						if view.ThumbnailURL != "" {
+							<img src={ view.ThumbnailURL } alt="Huidige thumbnail" class="mt-3 aspect-video w-48 rounded-md border border-stone-200 object-cover"/>
+						}
+					</div>
+				</section>
+
+				<div class="flex flex-wrap items-center gap-4">
+					@components.SubmitButton(albumFormSubmitLabel(view.IsNew), templ.Attributes{})
+					<a href="/media/beheer" class="text-sm link">Annuleren</a>
+				</div>
+			</form>
+		}
+	</div>
+}
+
+func albumFormAction(view AdminAlbumFormView) string {
+	if view.IsNew {
+		return "/media/beheer"
+	}
+	return fmt.Sprintf("/media/beheer/%d", view.Album.ID)
+}
+
+func albumFormSubmitLabel(isNew bool) string {
+	if isNew {
+		return "Album aanmaken"
+	}
+	return "Album opslaan"
+}

@@ -32,9 +32,13 @@ templ MemberHubPage() {
 				@components.LinkCard("icon-[material-symbols-light--calendar-month-outline]", "Agenda", "Bekijk alle aankomende activiteiten, borrels, feesten en vergaderingen van de vereniging.", "/agenda", "Bekijk de agenda")
 				@components.LinkCard("icon-[material-symbols-light--restaurant-outline]", "Eettafel", "Bekijk het weekmenu en de openingstijden van de eettafel.", "/eettafel", "Naar de eettafel")
 				@components.LinkCard("icon-[material-symbols-light--help-outline]", "Help en FAQ", "Antwoorden op veelgestelde vragen over je account, de site, declaraties en het verenigingsleven.", "/leden/help", "Ga naar help")
+				@components.LinkCard("icon-[material-symbols-light--photo-library-outline]", "Media", "Foto's, video's en muziek van de XpoCie, alleen toegankelijk voor leden.", "/media/fotos", "Bekijk media")
 				@components.LinkCard("icon-[material-symbols-light--star-outline]", "Tradities", "Van de kip op de brug tot de Bromtol en Festival Aangeschoten Wild: waar Sint Jansbrug om draait.", "/leden/tradities", "Lees over tradities")
 				if middleware.IsAdmin(ctx) || middleware.HasPermission(ctx, "forms.manage") {
 					@components.LinkCard("icon-[material-symbols-light--edit-document-outline]", "Formulieren beheren", "Maak formulieren, beheer voorwaarden en bekijk of exporteer reacties.", "/formulieren/beheer", "Open formulierbeheer")
+				}
+				if middleware.IsAdmin(ctx) || middleware.HasPermission(ctx, "media.albums.manage") {
+					@components.LinkCard("icon-[material-symbols-light--photo-album-outline]", "Media-albums beheren", "Beheer foto- en videoalbums die naar mappen op de NAS verwijzen.", "/media/beheer", "Open albumbeheer")
 				}
 			</div>
 		}

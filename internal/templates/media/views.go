@@ -1,0 +1,110 @@
+package media
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"sjb_site/internal/store"
+)
+
+type AlbumCardView struct {
+	ID           uint
+	Name         string
+	ThumbnailURL string
+	Date         time.Time
+	DateLabel    string
+	MediaCount   string
+}
+
+type PhotosView struct {
+	Albums    []AlbumCardView
+	CanManage bool
+}
+
+type AlbumItemView struct {
+	Name    string
+	URL     string
+	IsVideo bool
+}
+
+type AlbumView struct {
+	ID           uint
+	Name         string
+	Subtitle     string
+	Banner       string
+	ThumbnailURL string
+	Items        []AlbumItemView
+}
+
+type AdminAlbumItemView struct {
+	Album              store.MediaAlbum
+	ThumbnailURL       string
+	DirectoryAvailable bool
+	DateLabel          string
+	MediaCount         string
+}
+
+type AdminAlbumsView struct {
+	Albums    []AdminAlbumItemView
+	Saved     bool
+	Deleted   bool
+	RootError string
+	IsAdmin   bool
+}
+
+type AdminAlbumFormView struct {
+	IsNew                bool
+	Album                store.MediaAlbum
+	Directory            string
+	AvailableDirectories []string
+	ThumbnailOptions     []string
+	Thumbnail            string
+	ThumbnailURL         string
+	ErrorMessage         string
+	Saved                bool
+	RootError            string
+	IsAdmin              bool
+}
+
+func DateLabel(date time.Time) string {
+	if date.IsZero() {
+		return ""
+	}
+	return date.Format("02-01-2006")
+}
+
+func photoCountLabel(count int) string {
+	if count == 1 {
+		return "1 foto"
+	}
+	return fmt.Sprintf("%d foto's", count)
+}
+
+func videoCountLabel(count int) string {
+	if count == 1 {
+		return "1 video"
+	}
+	return fmt.Sprintf("%d video's", count)
+}
+
+func MediaCountLabel(photos int, videos int) string {
+	parts := make([]string, 0, 2)
+	if photos > 0 {
+		parts = append(parts, photoCountLabel(photos))
+	}
+	if videos > 0 {
+		parts = append(parts, videoCountLabel(videos))
+	}
+	if len(parts) == 0 {
+		return "Nog geen media"
+	}
+	return strings.Join(parts, ", ")
+}
+
+func ThumbnailOrDefault(url string) string {
+	if strings.TrimSpace(url) == "" {
+		return "/static/img/placeholder-group.png"
+	}
+	return url
+}

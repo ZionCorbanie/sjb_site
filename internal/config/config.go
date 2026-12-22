@@ -36,6 +36,9 @@ type Config struct {
 	SMTPTimeout      time.Duration `envconfig:"SMTP_TIMEOUT" default:"10s"`
 	AppBaseURL       string        `envconfig:"APP_BASE_URL"`
 	PasswordResetTTL time.Duration `envconfig:"PASSWORD_RESET_TTL" default:"1h"`
+
+	// MediaRoot is the mounted NAS directory containing album directories.
+	MediaRoot string `envconfig:"MEDIA_ROOT" default:"./media"`
 }
 
 func loadConfig() (*Config, error) {

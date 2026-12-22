@@ -73,6 +73,17 @@ func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
 		"POST /admin/pas/sync",
 		"POST /admin/pas/sync-day",
 		"POST /admin/testmail",
+		"GET /media/",
+		"GET /media/fotos",
+		"GET /media/fotos/{albumId}",
+		"GET /media/muziek",
+		"GET /media/bestand/{albumId}/{filename}",
+		"GET /media/beheer/",
+		"GET /media/beheer/nieuw",
+		"POST /media/beheer/",
+		"GET /media/beheer/{albumId}",
+		"POST /media/beheer/{albumId}",
+		"POST /media/beheer/{albumId}/delete",
 	}
 	for _, route := range want {
 		if !found[route] {
@@ -142,6 +153,12 @@ func TestRouterRequiresLoginForBeerRoutes(t *testing.T) {
 		{method: http.MethodPost, target: "/admin/pas/sync", path: "/admin/pas/sync"},
 		{method: http.MethodPost, target: "/admin/pas/sync-day", path: "/admin/pas/sync-day"},
 		{method: http.MethodPost, target: "/admin/testmail", path: "/admin/testmail"},
+		{method: http.MethodGet, target: "/media", path: "/media"},
+		{method: http.MethodGet, target: "/media/fotos", path: "/media/fotos"},
+		{method: http.MethodGet, target: "/media/fotos/7", path: "/media/fotos/7"},
+		{method: http.MethodGet, target: "/media/muziek", path: "/media/muziek"},
+		{method: http.MethodGet, target: "/media/bestand/7/foto.jpg", path: "/media/bestand/7/foto.jpg"},
+		{method: http.MethodGet, target: "/media/beheer", path: "/media/beheer"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.method+" "+tc.target, func(t *testing.T) {
@@ -156,6 +173,28 @@ func TestRouterRequiresLoginForBeerRoutes(t *testing.T) {
 				t.Fatalf("Location = %q, want %q", location, wantLocation)
 			}
 		})
+	}
+}
+
+func TestRouterForbidsMediaManagementWithoutPermission(t *testing.T) {
+	silenceRouterLogs(t)
+	auth := m.NewAuthMiddleware(&routerSessionStore{
+		users: map[string]*store.User{
+			"sess-1:7": {ID: 7, UserType: "lid"},
+		},
+	}, "session")
+	router := newRouter(routerDeps{
+		auth:              auth,
+		sessionCookieName: "session",
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/media/beheer", nil)
+	req.AddCookie(routerSessionCookie("sess-1", 7))
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403 for member without media permission", rec.Code)
 	}
 }
 

@@ -1,6 +1,15 @@
 package templates
 
-import "testing"
+import (
+	"bytes"
+	"context"
+	"html"
+	"strings"
+	"testing"
+
+	"sjb_site/internal/middleware"
+	"sjb_site/internal/store"
+)
 
 func TestWebalmanakNavIncludesBarploegenAndOnderverenigingen(t *testing.T) {
 	expected := map[string]string{
@@ -18,5 +27,38 @@ func TestWebalmanakNavIncludesBarploegenAndOnderverenigingen(t *testing.T) {
 	}
 	if len(expected) != 0 {
 		t.Fatalf("expected Webalmanak navigation to include %+v", expected)
+	}
+}
+
+func renderNav(t *testing.T, user *store.User) string {
+	t.Helper()
+	ctx := context.Background()
+	if user != nil {
+		ctx = context.WithValue(ctx, middleware.UserKey, user)
+	}
+	var output bytes.Buffer
+	if err := nav().Render(ctx, &output); err != nil {
+		t.Fatalf("render nav: %v", err)
+	}
+	return output.String()
+}
+
+func TestMediaNavIsInternalOnlyAndHasBothSubsections(t *testing.T) {
+	public := renderNav(t, nil)
+	if strings.Contains(public, `href="/media`) {
+		t.Fatalf("public navigation must not expose media routes: %s", public)
+	}
+
+	internal := html.UnescapeString(renderNav(t, &store.User{ID: 1, UserType: "lid"}))
+	for _, want := range []string{
+		`href="/media"`,
+		"Foto's (en video's)",
+		`href="/media/fotos"`,
+		"Muziek",
+		`href="/media/muziek"`,
+	} {
+		if !strings.Contains(internal, want) {
+			t.Fatalf("internal navigation does not contain %q", want)
+		}
 	}
 }

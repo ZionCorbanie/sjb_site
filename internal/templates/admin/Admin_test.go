@@ -56,3 +56,17 @@ func TestAdminDashboardIncludesTestMailButton(t *testing.T) {
 		}
 	}
 }
+
+func TestAdminDashboardIncludesMediaAlbumLink(t *testing.T) {
+	body := templatetest.Render(t, Admin(nil, nil, nil, store.AdminStats{}))
+
+	for _, want := range []string{
+		`href="/media/beheer"`,
+		"Media-albums beheren",
+		"NAS",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in rendered admin dashboard", want)
+		}
+	}
+}
