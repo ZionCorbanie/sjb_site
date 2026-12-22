@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"sjb_site/internal/store"
@@ -70,6 +71,27 @@ func (s *stubPasswordHash) ComparePasswordAndHash(password, encodedHash string) 
 }
 
 func (s *stubPasswordHash) GenerateFromPassword(string) (string, error) { return "", nil }
+
+func TestLoginPageUsesFixedWidthFormContainer(t *testing.T) {
+	handler := NewLoginHandler(LoginHandlerParams{})
+	req := httptest.NewRequest(http.MethodGet, "/login", nil)
+	rec := httptest.NewRecorder()
+	handler.Show(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `class="flex min-h-full w-full flex-col justify-center px-6 py-12 lg:px-8"`) {
+		t.Fatalf("login page container should span the available width")
+	}
+	if !strings.Contains(body, `class="mt-10 mx-auto w-full max-w-sm"`) {
+		t.Fatalf("login form container should have a fixed max width at all breakpoints")
+	}
+	if strings.Contains(body, `class="mt-10 sm:mx-auto sm:w-full sm:max-w-sm"`) {
+		t.Fatalf("login form container still uses breakpoint-dependent width classes")
+	}
+}
 
 func TestLogin(t *testing.T) {
 	user := &store.User{ID: 1, Email: "test@example.com", Password: "password"}

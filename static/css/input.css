@@ -18,6 +18,12 @@
   .link {
     @apply text-secondary-600 hover:text-secondary-700 hover:underline;
   }
+  .htmx-indicator {
+    display: none;
+  }
+  .htmx-indicator.htmx-request {
+    display: inline-block;
+  }
 }
 
 /*

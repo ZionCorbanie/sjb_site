@@ -7,12 +7,12 @@ import (
 )
 
 templ Login(target string) {
-	<div class="flex min-h-full flex-col justify-center px-6 py-12 lg:px-8">
-		<div class="sm:mx-auto sm:w-full sm:max-w-sm">
+	<div class="flex min-h-full w-full flex-col justify-center px-6 py-12 lg:px-8">
+		<div class="mx-auto w-full max-w-sm">
 			<h2 class="mt-10 text-center text-2xl/9 font-bold tracking-tight text-gray-900">Inloggen</h2>
 		</div>
 
-		<div class="mt-10 sm:mx-auto sm:w-full sm:max-w-sm" hx-ext="response-targets">
+		<div class="mt-10 mx-auto w-full max-w-sm" hx-ext="response-targets">
 			<form class="space-y-6"
 				hx-post={ fmt.Sprintf("/login?redirect=%s", target) }
 				hx-trigger="submit"

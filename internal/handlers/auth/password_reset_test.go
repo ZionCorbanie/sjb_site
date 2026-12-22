@@ -307,6 +307,16 @@ func TestShowForgotPasswordPage(t *testing.T) {
 	if got := rec.Header().Get("Referrer-Policy"); got != "no-referrer" {
 		t.Fatalf("Referrer-Policy = %q, want no-referrer", got)
 	}
+	buttonStart := strings.Index(body, `id="forgot-password-submit"`)
+	if buttonStart < 0 {
+		t.Fatalf("submit button not found in page")
+	}
+	buttonBody := body[buttonStart:]
+	textIndex := strings.Index(buttonBody, "Herstellink aanvragen")
+	spinnerIndex := strings.Index(buttonBody, `id="forgot-password-spinner"`)
+	if textIndex < 0 || spinnerIndex < 0 || spinnerIndex < textIndex {
+		t.Fatalf("spinner should be placed after the button text")
+	}
 }
 
 func TestPasswordResetRequestStoresHashSendsLinkAndResetsOnce(t *testing.T) {
