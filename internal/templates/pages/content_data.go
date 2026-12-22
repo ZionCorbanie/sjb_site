@@ -90,7 +90,7 @@ var faqLidWorden = []components.FAQEntry{
 var faqHelp = []components.FAQEntry{
 	{
 		Question: "Hoe log ik in?",
-		Answer:   "Gebruik je gebruikersnaam en wachtwoord op de inlogpagina. Je account is gekoppeld aan je lidmaatschap. Wachtwoord vergeten? Vraag via de pagina Wachtwoord vergeten een nieuw wachtwoord aan bij het bestuur.",
+		Answer:   "Gebruik je gebruikersnaam en wachtwoord op de inlogpagina. Je account is gekoppeld aan je lidmaatschap. Wachtwoord vergeten? Vraag via de pagina Wachtwoord vergeten een herstellink aan; je ontvangt een e-mail met een eenmalige link om een nieuw wachtwoord te kiezen.",
 	},
 	{
 		Question: "Hoe pas ik mijn profielgegevens en profielfoto aan?",

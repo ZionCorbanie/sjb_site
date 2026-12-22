@@ -4,10 +4,12 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"strings"
 
 	beerdomain "sjb_site/internal/beer"
 	"sjb_site/internal/config"
 	"sjb_site/internal/hash/passwordhash"
+	"sjb_site/internal/mail"
 	m "sjb_site/internal/middleware"
 	database "sjb_site/internal/store/db"
 )
@@ -24,11 +26,35 @@ func init() {
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	cfg := config.MustLoadConfig()
+	development := os.Getenv("ENVIRONMENT") == "development"
+
+	mailDriver := strings.ToLower(strings.TrimSpace(cfg.MailDriver))
+	if mailDriver == "" {
+		if development {
+			mailDriver = "log"
+		} else {
+			mailDriver = "smtp"
+		}
+	}
+	mailer, err := mail.New(mail.Config{
+		Driver:       mailDriver,
+		SMTPHost:     cfg.SMTPHost,
+		SMTPPort:     cfg.SMTPPort,
+		SMTPUsername: cfg.SMTPUsername,
+		SMTPPassword: cfg.SMTPPassword,
+		SMTPFrom:     cfg.SMTPFrom,
+		SMTPTLSMode:  cfg.SMTPTLSMode,
+		SMTPTimeout:  cfg.SMTPTimeout,
+	}, logger)
+	if err != nil {
+		logger.Error("E-mailconfiguratie is ongeldig", slog.String("driver", mailDriver), slog.Any("err", err))
+		os.Exit(1)
+	}
+	logger.Info("E-maildriver geconfigureerd", slog.String("driver", mailDriver))
 
 	db := database.MustOpen(cfg.DatabaseName)
 	passwordHash := passwordhash.NewHPasswordHash()
 
-	development := os.Getenv("ENVIRONMENT") == "development"
 	if development {
 		if err := database.SeedDev(db, passwordHash); err != nil {
 			logger.Error("Failed to seed development database", slog.Any("err", err))
@@ -74,6 +100,9 @@ func main() {
 		sessionCookieName: cfg.SessionCookieName,
 		development:       development,
 		beerEngine:        beerEngine,
+		mailer:            mailer,
+		appBaseURL:        cfg.AppBaseURL,
+		passwordResetTTL:  cfg.PasswordResetTTL,
 	})
 
 	runServer(logger, cfg.Port, router)

@@ -10,6 +10,7 @@ import (
 
 	"sjb_site/internal/format"
 	"sjb_site/internal/handlers"
+	"sjb_site/internal/hash"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 	"sjb_site/internal/templates"
@@ -25,12 +26,14 @@ type UserHandler struct {
 	userStore     store.UserStore
 	roleStore     store.RoleStore
 	activityStore store.ActivityStore
+	passwordHash  hash.PasswordHash
 }
 
 type UserHandlerParams struct {
 	UserStore     store.UserStore
 	RoleStore     store.RoleStore
 	ActivityStore store.ActivityStore
+	PasswordHash  hash.PasswordHash
 }
 
 func NewUserHandler(params UserHandlerParams) *UserHandler {
@@ -38,6 +41,7 @@ func NewUserHandler(params UserHandlerParams) *UserHandler {
 		userStore:     params.UserStore,
 		roleStore:     params.RoleStore,
 		activityStore: params.ActivityStore,
+		passwordHash:  params.PasswordHash,
 	}
 }
 
@@ -218,6 +222,36 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	password := r.FormValue("password")
+	passwordConfirm := r.FormValue("password_confirm")
+	hashedPassword := ""
+	passwordChanged := false
+	if password != "" || passwordConfirm != "" {
+		if !middleware.IsAdmin(r.Context()) {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+		if password == "" {
+			handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, components.StatusMessage(errors.New("Vul een nieuw wachtwoord in"), ""))
+			return
+		}
+		if password != passwordConfirm {
+			handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, components.StatusMessage(errors.New("De wachtwoorden komen niet overeen"), ""))
+			return
+		}
+		if h.passwordHash == nil {
+			handlers.RenderStatusTemplate(w, r, http.StatusInternalServerError, components.StatusMessage(errors.New("Wachtwoord opslaan mislukt"), ""))
+			return
+		}
+		hashed, err := h.passwordHash.GenerateFromPassword(password)
+		if err != nil {
+			handlers.RenderStatusTemplate(w, r, http.StatusInternalServerError, components.StatusMessage(errors.New("Wachtwoord opslaan mislukt"), ""))
+			return
+		}
+		hashedPassword = hashed
+		passwordChanged = true
+	}
+
 	oldUser, err := h.userStore.GetUserById(strconv.FormatUint(userID, 10))
 	if err != nil {
 		handlers.RenderStatusTemplate(w, r, http.StatusNotFound, components.StatusMessage(errors.New("Lid niet gevonden"), ""))
@@ -245,6 +279,7 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		FirstName:         firstname,
 		LastName:          lastname,
 		Username:          username,
+		Password:          hashedPassword,
 		DebtorNumber:      debtorNumber,
 		ClearDebtorNumber: clearDebtorNumber,
 	}
@@ -268,7 +303,11 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	name := format.PersonNameOr(firstname, lastname, username)
-	handlers.RecordActivity(h.activityStore, r, "user", "updated", uint(userID), fmt.Sprintf("Lid “%s” aangepast", name))
+	summary := fmt.Sprintf("Lid “%s” aangepast", name)
+	if passwordChanged {
+		summary += " (wachtwoord gewijzigd)"
+	}
+	handlers.RecordActivity(h.activityStore, r, "user", "updated", uint(userID), summary)
 	handlers.SendPopup(w, fmt.Sprintf("Account van %s aangepast", firstname))
 	w.Header().Set("HX-Redirect", "/admin/leden/")
 	w.WriteHeader(http.StatusOK)

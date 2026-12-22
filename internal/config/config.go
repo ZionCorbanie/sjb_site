@@ -23,6 +23,19 @@ type Config struct {
 	BeerSyncTime       string        `envconfig:"BEER_SYNC_TIME" default:"10:15"`
 	BeerCorrectionDays int           `envconfig:"BEER_CORRECTION_DAYS" default:"7"`
 	BeerWorkerInterval time.Duration `envconfig:"BEER_WORKER_INTERVAL" default:"1m"`
+
+	// Mail and password reset. MAIL_DRIVER defaults to "log" in development
+	// and "smtp" in production when left empty.
+	MailDriver       string        `envconfig:"MAIL_DRIVER"`
+	SMTPHost         string        `envconfig:"SMTP_HOST"`
+	SMTPPort         int           `envconfig:"SMTP_PORT"`
+	SMTPUsername     string        `envconfig:"SMTP_USERNAME"`
+	SMTPPassword     string        `envconfig:"SMTP_PASSWORD"`
+	SMTPFrom         string        `envconfig:"SMTP_FROM"`
+	SMTPTLSMode      string        `envconfig:"SMTP_TLS_MODE" default:"starttls"`
+	SMTPTimeout      time.Duration `envconfig:"SMTP_TIMEOUT" default:"10s"`
+	AppBaseURL       string        `envconfig:"APP_BASE_URL"`
+	PasswordResetTTL time.Duration `envconfig:"PASSWORD_RESET_TTL" default:"1h"`
 }
 
 func loadConfig() (*Config, error) {

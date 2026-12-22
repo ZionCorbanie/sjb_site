@@ -50,6 +50,14 @@ templ UserEditAdmin(user *store.User, rolesView roles.AdminUserRolesView) {
 				}}
 				@components.InputField("Debiteurnummer", "debtor_number", "debtor_number", debtorNumber, "number", "Bijv. 1234", templ.Attributes{"min": "1", "step": "1", "inputmode": "numeric"})
 				<p class="-mt-2 text-xs text-neutral-500">Vul het debiteurnummer uit de kassa in. Laat leeg om de koppeling te verwijderen.</p>
+				<div class="space-y-4 rounded-md border border-stone-200 p-4">
+					<div>
+						<h2 class="text-base font-medium text-neutral-900">Wachtwoord wijzigen</h2>
+						<p class="mt-1 text-sm text-neutral-500">Laat beide velden leeg om het huidige wachtwoord te behouden.</p>
+					</div>
+					@components.InputField("Nieuw wachtwoord", "password", "password", "", "password", "", templ.Attributes{"autocomplete": "new-password"})
+					@components.InputField("Herhaal nieuw wachtwoord", "password_confirm", "password_confirm", "", "password", "", templ.Attributes{"autocomplete": "new-password"})
+				</div>
 				<div>
 					@components.SubmitButton("Aanpassen", templ.Attributes{})
 				</div>

@@ -58,6 +58,25 @@ De REST-API van unTill Server draait standaard op `UNTILLSRV_PORT + 4`. Bij de s
 
 Synchroniseren en backfillen gebeurt via **Beheer → Pas en BEER** (`/admin/pas`). De webapplicatie start zelf de achtergrondworker; een losse CLI is niet nodig.
 
+## Wachtwoordherstel en e-mail
+
+Op `/wachtwoord-vergeten` kan een lid met gebruikersnaam (`voor.achternaam`) een herstellink aanvragen. De site stuurt een e-mail naar het gekoppelde e-mailadres met een absolute link naar `/wachtwoord-reset/<token>`. De link is standaard 1 uur geldig, kan maar één keer worden gebruikt en een nieuwe aanvraag maakt eerdere ongebruikte links ongeldig. Alleen de SHA-256-hash van het token wordt in de database opgeslagen.
+
+Beheerders kunnen op `/admin/leden/{id}` in het profielformulier optioneel een nieuw wachtwoord voor een lid instellen. Laat de wachtwoordvelden leeg om het bestaande wachtwoord te behouden.
+
+E-mailinstellingen komen uitsluitend uit omgevingsvariabelen. Zet nooit wachtwoorden of tokens in de repository:
+
+* `MAIL_DRIVER` - `log` of `smtp`. Leeg betekent `log` in development en `smtp` in productie.
+* `SMTP_HOST`, `SMTP_PORT` - SMTP-server en poort (standaard `587`, of `465` bij `implicit` als de poort leeg is).
+* `SMTP_USERNAME`, `SMTP_PASSWORD` - SMTP-inloggegevens; beide leeg laten kan alleen als de SMTP-server geen authenticatie vereist.
+* `SMTP_FROM` - afzenderadres, bijvoorbeeld `Sint Jansbrug <no-reply@sintjansbrug.nl>`.
+* `SMTP_TLS_MODE` - `starttls` (standaard), `implicit` (meestal poort 465) of `none` voor een vertrouwde lokale relay.
+* `SMTP_TIMEOUT` - timeout voor SMTP-verbindingen (standaard `10s`).
+* `APP_BASE_URL` - publieke basis-URL voor herstellinks, bijvoorbeeld `https://www.sintjansbrug.nl`. Leeg gebruikt het verzoek-hostadres; stel in productie altijd `APP_BASE_URL` in.
+* `PASSWORD_RESET_TTL` - geldigheidsduur van een herstellink (standaard `1h`).
+
+In development (`ENVIRONMENT=development`) logt de `log`-mailer de volledige e-mail inclusief herstellink naar de applicatie-output, bijvoorbeeld met `make docker-dev` in de containerlogs. In productie gebruikt de applicatie standaard echte SMTP-mail en stopt bij een ongeldige SMTP-configuratie. De ontwikkelmock verstuurt geen echte e-mail. De toegangslogger redigeert tokens in `/wachtwoord-reset/...`, zodat ze niet in productielogs terechtkomen.
+
 ## Veiligheid
 
 Met gorm en templ zijn we volledig beschermd tegen sql injection en xss attacks.

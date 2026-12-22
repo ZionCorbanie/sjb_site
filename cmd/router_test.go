@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 
 	m "sjb_site/internal/middleware"
@@ -76,6 +77,46 @@ func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
 		if !found[route] {
 			t.Errorf("expected route %q to be registered; routes=%v", route, found)
 		}
+	}
+}
+
+func TestRouterRegistersPublicPasswordResetRoutes(t *testing.T) {
+	silenceRouterLogs(t)
+	router := newRouter(routerDeps{
+		auth:              routerTestAuth(),
+		sessionCookieName: "session",
+	})
+
+	found := map[string]bool{}
+	if err := chi.Walk(router, func(method string, route string, handler http.Handler, middlewares ...func(http.Handler) http.Handler) error {
+		found[method+" "+route] = true
+		return nil
+	}); err != nil {
+		t.Fatalf("chi.Walk: %v", err)
+	}
+
+	for _, route := range []string{
+		"GET /wachtwoord-vergeten",
+		"POST /wachtwoord-vergeten",
+		"GET /wachtwoord-reset/{token}",
+		"POST /wachtwoord-reset/{token}",
+	} {
+		if !found[route] {
+			t.Errorf("expected route %q to be registered", route)
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/wachtwoord-vergeten", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /wachtwoord-vergeten status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	if location := rec.Header().Get("Location"); location != "" {
+		t.Fatalf("password reset page should be public, got redirect to %q", location)
+	}
+	if body := rec.Body.String(); !strings.Contains(body, "Wachtwoord vergeten") || !strings.Contains(body, `hx-post="/wachtwoord-vergeten"`) {
+		t.Fatalf("unexpected password reset page body")
 	}
 }
 

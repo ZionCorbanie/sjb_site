@@ -9,6 +9,10 @@ import (
 // another member or group.
 var ErrDebtorNumberInUse = errors.New("dit debiteurnummer is al in gebruik")
 
+// ErrPasswordResetTokenInvalid is returned when a password-reset token does not
+// exist, has expired, or has already been used.
+var ErrPasswordResetTokenInvalid = errors.New("deze wachtwoordherstellink is ongeldig of verlopen")
+
 type User struct {
 	ID           uint      `gorm:"primaryKey" json:"id"`
 	Email        string    `json:"email" gorm:"type:varchar(255);not null"`
@@ -33,6 +37,18 @@ type Session struct {
 	SessionID string `json:"session_id" gorm:"type:varchar(255)"`
 	UserID    uint   `json:"user_id"`
 	User      User   `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE" json:"user"`
+}
+
+// PasswordResetToken stores only the SHA-256 hash of a single-use reset token.
+// The raw token is sent in the e-mail link and is never persisted.
+type PasswordResetToken struct {
+	ID        uint       `gorm:"primaryKey" json:"id"`
+	UserID    uint       `gorm:"not null;index" json:"user_id"`
+	User      User       `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE" json:"user"`
+	TokenHash string     `gorm:"type:varchar(64);not null;uniqueIndex" json:"-"`
+	ExpiresAt time.Time  `gorm:"not null;index" json:"expires_at"`
+	UsedAt    *time.Time `json:"used_at"`
+	CreatedAt time.Time  `json:"created_at"`
 }
 
 type UserCohort struct {
@@ -272,6 +288,12 @@ type UserStore interface {
 type SessionStore interface {
 	CreateSession(session *Session) (*Session, error)
 	GetUserFromSession(sessionID string, userID string) (*User, error)
+}
+
+type PasswordResetStore interface {
+	CreatePasswordResetToken(userID uint, tokenHash string, expiresAt time.Time) error
+	ValidatePasswordResetToken(tokenHash string) error
+	ConsumePasswordResetToken(tokenHash string, newPasswordHash string) error
 }
 
 type GroupStore interface {

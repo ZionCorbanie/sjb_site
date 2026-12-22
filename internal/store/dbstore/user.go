@@ -8,6 +8,7 @@ import (
 	"sjb_site/internal/store"
 	"sort"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
 )
@@ -277,6 +278,13 @@ func (s *UserStore) PatchUser(user store.User) error {
 		}
 		if user.ClearDebtorNumber {
 			if err := tx.Model(&store.User{}).Where("id = ?", user.ID).Update("debtor_number", nil).Error; err != nil {
+				return err
+			}
+		}
+		if user.Password != "" {
+			if err := tx.Model(&store.PasswordResetToken{}).
+				Where("user_id = ? AND used_at IS NULL", user.ID).
+				Update("used_at", time.Now()).Error; err != nil {
 				return err
 			}
 		}

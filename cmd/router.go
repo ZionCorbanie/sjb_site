@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"time"
 
 	beerdomain "sjb_site/internal/beer"
 	"sjb_site/internal/handlers"
@@ -13,12 +14,12 @@ import (
 	"sjb_site/internal/handlers/pages"
 	"sjb_site/internal/handlers/webalmanak"
 	"sjb_site/internal/hash"
+	"sjb_site/internal/mail"
 	m "sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 	pagetemplates "sjb_site/internal/templates/pages"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 )
 
 // routerDeps carries everything the route registrations need.
@@ -29,6 +30,9 @@ type routerDeps struct {
 	sessionCookieName string
 	development       bool
 	beerEngine        *beerdomain.Engine
+	mailer            mail.Mailer
+	appBaseURL        string
+	passwordResetTTL  time.Duration
 }
 
 // newRouter builds the full route tree. Routes are grouped by access level:
@@ -39,7 +43,7 @@ func newRouter(d routerDeps) chi.Router {
 
 	r.Group(func(r chi.Router) {
 		r.Use(
-			middleware.Logger,
+			m.RequestLogger(),
 			m.TextHTMLMiddleware,
 			d.auth.AddUserToContext,
 			m.MetricsMiddleware,
@@ -84,7 +88,6 @@ func registerPublicRoutes(r chi.Router, d routerDeps) {
 	r.Get("/contact", handlers.StaticPage(pagetemplates.ContactPage()))
 	r.Get("/ruimteverhuur", handlers.StaticPage(pagetemplates.RuimteverhuurPage()))
 	r.Get("/privacy", handlers.StaticPage(pagetemplates.PrivacyPage()))
-	r.Get("/wachtwoord-vergeten", handlers.StaticPage(pagetemplates.WachtwoordVergetenPage()))
 
 	r.Get("/post/{postId}", content.NewPostHandler(content.PostHandlerParams{
 		PostStore: s.posts,
@@ -123,6 +126,19 @@ func registerAuthRoutes(r chi.Router, d routerDeps) {
 	r.Get("/login", loginHandler.Show)
 	r.Post("/login", loginHandler.Login)
 	r.Post("/logout", loginHandler.Logout)
+
+	passwordResetHandler := auth.NewPasswordResetHandler(auth.PasswordResetHandlerParams{
+		UserStore:     d.stores.users,
+		PasswordReset: d.stores.passwordReset,
+		PasswordHash:  d.passwordHash,
+		Mailer:        d.mailer,
+		BaseURL:       d.appBaseURL,
+		ResetTTL:      d.passwordResetTTL,
+	})
+	r.Get("/wachtwoord-vergeten", passwordResetHandler.ShowForgotPassword)
+	r.Post("/wachtwoord-vergeten", passwordResetHandler.RequestReset)
+	r.Get("/wachtwoord-reset/{token}", passwordResetHandler.ShowResetPassword)
+	r.Post("/wachtwoord-reset/{token}", passwordResetHandler.ResetPassword)
 }
 
 // registerMemberRoutes holds everything that requires a logged-in member.
@@ -399,6 +415,7 @@ func registerAdminPeopleRoutes(r chi.Router, d routerDeps) {
 			UserStore:     s.users,
 			RoleStore:     s.roles,
 			ActivityStore: s.activity,
+			PasswordHash:  d.passwordHash,
 		})
 		r.Get("/", handler.List)
 		r.Post("/", handler.Search)
