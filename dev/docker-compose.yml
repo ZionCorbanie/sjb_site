@@ -1,3 +1,9 @@
+networks:
+  nginx:
+    external: true
+  mariadb:
+    external: true
+
 services:
   test:
     build:
@@ -11,9 +17,5 @@ services:
       - .env
     environment:
       ENVIRONMENT: production
-    ports:
-      - "${APP_PORT:-4000}:4000"
-    expose:
-      - "9091"
     volumes:
       - ../static/uploads:/app/static/uploads
