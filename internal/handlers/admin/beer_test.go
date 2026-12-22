@@ -792,6 +792,67 @@ func TestBeerAdminSyncRangeUsesSelectedPeriodAndClearsError(t *testing.T) {
 	}
 }
 
+func TestBeerAdminSyncRangeQueuesWithoutWaitingForPOS(t *testing.T) {
+	fixture := newAdminBeerFixture(t, &adminBeerFakePOS{
+		clients:  []beerdomain.POSClient{{ID: 100, Number: 501, Name: "Jan", AccountBalance: 10, IsActive: true}},
+		articles: []beerdomain.POSArticle{{ID: 5, Name: "Pils"}},
+	})
+	backgroundStarted := 0
+	fixture.handler.runAsync = func(fn func()) { backgroundStarted++ }
+
+	req := adminBeerFormRequest(t, http.MethodPost, "/admin/pas/sync", url.Values{
+		"from": {"2026-12-01"},
+		"to":   {"2026-12-15"},
+	}, adminBeerActor())
+	rec := httptest.NewRecorder()
+	fixture.handler.Sync(rec, req)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if location := rec.Header().Get("Location"); location != "/admin/pas?job_from=2026-12-01&job_to=2026-12-15&status=sync_queued" {
+		t.Fatalf("unexpected redirect %q", location)
+	}
+	clients, articles, turnover := fixture.pos.counts()
+	if clients != 0 || articles != 0 || turnover != 0 {
+		t.Fatalf("sync request must not call POS before queued response, got clients=%d articles=%d turnover=%d", clients, articles, turnover)
+	}
+	if backgroundStarted != 1 {
+		t.Fatalf("expected background processing to be scheduled once, got %d", backgroundStarted)
+	}
+	jobs, err := fixture.beer.GetBeerSyncJobs(50)
+	if err != nil || len(jobs) != 15 {
+		t.Fatalf("expected 15 queued jobs, got %d, %v", len(jobs), err)
+	}
+	for _, job := range jobs {
+		if job.Status != store.BeerSyncJobPending || job.Attempts != 0 {
+			t.Fatalf("expected pending job directly after queueing, got %+v", job)
+		}
+	}
+	state, _ := fixture.beer.GetBeerSyncState()
+	if !state.CatalogRefreshPending {
+		t.Fatalf("expected catalog refresh to be pending after queueing")
+	}
+
+	// The background worker later refreshes catalogs and processes the queue.
+	if _, err := fixture.handler.engine.ProcessDue(context.Background(), fixture.now, 25); err != nil {
+		t.Fatalf("ProcessDue: %v", err)
+	}
+	clients, articles, turnover = fixture.pos.counts()
+	if clients != 1 || articles != 1 || turnover != 15 {
+		t.Fatalf("expected deferred catalog and day sync, got clients=%d articles=%d turnover=%d", clients, articles, turnover)
+	}
+	jobs, _ = fixture.beer.GetBeerSyncJobs(50)
+	for _, job := range jobs {
+		if job.Status != store.BeerSyncJobSucceeded {
+			t.Fatalf("expected job to succeed in background, got %+v", job)
+		}
+	}
+	state, _ = fixture.beer.GetBeerSyncState()
+	if state.CatalogRefreshPending {
+		t.Fatalf("expected catalog refresh pending to be cleared after processing")
+	}
+}
+
 func TestBeerAdminSyncLockedAndErrorRedirects(t *testing.T) {
 	t.Run("locked", func(t *testing.T) {
 		fixture := newAdminBeerFixture(t, &adminBeerFakePOS{
@@ -972,6 +1033,10 @@ type beerAdminEnqueueErrorStore struct {
 }
 
 func (s *beerAdminEnqueueErrorStore) EnqueueBeerSyncJob(time.Time, time.Time, bool) error {
+	return s.err
+}
+
+func (s *beerAdminEnqueueErrorStore) QueueBeerSyncDays([]time.Time, time.Time) error {
 	return s.err
 }
 

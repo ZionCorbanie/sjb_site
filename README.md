@@ -54,13 +54,7 @@ De kassakoppeling gebruikt de TPAPI-POS JSON REST API en uitsluitend omgevingsva
 
 De REST-API van unTill Server draait standaard op `UNTILLSRV_PORT + 4`. Bij de standaard `UNTILLSRV_PORT=3060` is dat poort `3064`. De OpenAPI-documentatie van de kassa is bereikbaar op `http://<kassa>:3064/api/` (specificatie op `/api/openapi.yaml`).
 
-Handmatig synchroniseren of backfillen kan met de CLI:
-
-```bash
-go run ./cmd/beersync -sync
-go run ./cmd/beersync -from 2026-01-01 -to 2026-06-30 -process -limit 25
-go run ./cmd/beersync -day 2026-12-20 -process
-```
+Synchroniseren en backfillen gebeurt via **Beheer → Pas en BEER** (`/admin/pas`). De webapplicatie start zelf de achtergrondworker; een losse CLI is niet nodig.
 
 ## Veiligheid
 

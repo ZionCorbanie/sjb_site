@@ -239,14 +239,14 @@ func (s *BeerStore) GetBeerTransactions(accountID uint, from time.Time, to time.
 	return transactions, summary.Count, summary.Total, nil
 }
 
-func (s *BeerStore) EnqueueBeerSyncJob(businessDate time.Time, now time.Time, force bool) error {
+func enqueueBeerSyncJob(tx *gorm.DB, businessDate time.Time, now time.Time, force bool) error {
 	day := normalizeBeerDay(businessDate)
 	dayString := beerDayString(day)
 
 	var job store.BeerSyncJob
-	err := s.db.Where("business_date = ?", dayString).First(&job).Error
+	err := tx.Where("business_date = ?", dayString).First(&job).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return s.db.Create(&store.BeerSyncJob{
+		return tx.Create(&store.BeerSyncJob{
 			BusinessDate:  day,
 			Status:        store.BeerSyncJobPending,
 			NextAttemptAt: now,
@@ -259,7 +259,7 @@ func (s *BeerStore) EnqueueBeerSyncJob(businessDate time.Time, now time.Time, fo
 		return nil
 	}
 
-	return s.db.Model(&store.BeerSyncJob{}).
+	return tx.Model(&store.BeerSyncJob{}).
 		Where("id = ?", job.ID).
 		Updates(map[string]any{
 			"status":          store.BeerSyncJobPending,
@@ -269,6 +269,34 @@ func (s *BeerStore) EnqueueBeerSyncJob(businessDate time.Time, now time.Time, fo
 			"started_at":      nil,
 			"finished_at":     nil,
 		}).Error
+}
+
+func (s *BeerStore) EnqueueBeerSyncJob(businessDate time.Time, now time.Time, force bool) error {
+	return enqueueBeerSyncJob(s.db, businessDate, now, force)
+}
+
+// QueueBeerSyncDays enqueues the selected kassadagen and marks the catalog for
+// a background refresh. It deliberately does not call the POS API, so the
+// admin request returns immediately.
+func (s *BeerStore) QueueBeerSyncDays(days []time.Time, now time.Time) error {
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		for _, day := range days {
+			if err := enqueueBeerSyncJob(tx, day, now, true); err != nil {
+				return err
+			}
+		}
+		var state store.BeerSyncState
+		err := tx.First(&state, 1).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return tx.Create(&store.BeerSyncState{ID: 1, CatalogRefreshPending: true}).Error
+		}
+		if err != nil {
+			return err
+		}
+		return tx.Model(&store.BeerSyncState{}).
+			Where("id = ?", 1).
+			Update("catalog_refresh_pending", true).Error
+	})
 }
 
 func (s *BeerStore) ClaimNextBeerSyncJob(now time.Time) (*store.BeerSyncJob, error) {

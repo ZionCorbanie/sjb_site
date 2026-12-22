@@ -295,11 +295,28 @@ func TestSyncQueueRangeSyncsCatalogsAndOnlySelectedDays(t *testing.T) {
 	if err := engine.QueueRange(context.Background(), mustDate(t, "2026-11-01"), mustDate(t, "2026-11-02"), now); err != nil {
 		t.Fatalf("QueueRange: %v", err)
 	}
+	clients, articles, turnover := pos.calls()
+	if clients != 0 || articles != 0 || len(turnover) != 0 {
+		t.Fatalf("QueueRange must not call POS synchronously, got clients=%d articles=%d turnover=%d", clients, articles, len(turnover))
+	}
+	queuedJobs, err := beerStore.GetBeerSyncJobs(20)
+	if err != nil || len(queuedJobs) != 2 {
+		t.Fatalf("expected 2 queued jobs, got %d, %v", len(queuedJobs), err)
+	}
+	for _, job := range queuedJobs {
+		if job.Status != store.BeerSyncJobPending || job.Attempts != 0 {
+			t.Fatalf("expected queued pending job, got %+v", job)
+		}
+	}
+	queuedState, _ := beerStore.GetBeerSyncState()
+	if !queuedState.CatalogRefreshPending {
+		t.Fatalf("expected CatalogRefreshPending after QueueRange, got %+v", queuedState)
+	}
 	if processed, err := engine.ProcessDue(context.Background(), now, 25); err != nil || processed != 2 {
 		t.Fatalf("ProcessDue = %d, %v; want 2, nil", processed, err)
 	}
 
-	clients, articles, turnover := pos.calls()
+	clients, articles, turnover = pos.calls()
 	if clients != 1 || articles != 1 || len(turnover) != 2 {
 		t.Fatalf("unexpected POS calls: clients=%d articles=%d turnover=%d", clients, articles, len(turnover))
 	}
@@ -316,6 +333,9 @@ func TestSyncQueueRangeSyncsCatalogsAndOnlySelectedDays(t *testing.T) {
 	if state.LastError != "" {
 		t.Fatalf("expected LastError cleared, got %q", state.LastError)
 	}
+	if state.CatalogRefreshPending {
+		t.Fatalf("expected CatalogRefreshPending to be cleared, got %+v", state)
+	}
 	if state.LastAccountsSyncAt == nil || !state.LastAccountsSyncAt.Equal(now) ||
 		state.LastArticlesSyncAt == nil || !state.LastArticlesSyncAt.Equal(now) {
 		t.Fatalf("expected catalog timestamps updated, got %+v", state)
@@ -328,6 +348,48 @@ func TestSyncQueueRangeSyncsCatalogsAndOnlySelectedDays(t *testing.T) {
 	txs, count, total, err := beerStore.GetBeerTransactions(account.ID, mustDate(t, "2026-11-01"), mustDate(t, "2026-11-01"), 0, 0)
 	if err != nil || count != 1 || total != 200 || len(txs) != 1 {
 		t.Fatalf("expected selected-day transaction, got count=%d total=%d txs=%+v err=%v", count, total, txs, err)
+	}
+}
+
+func TestQueueRangeWorksWhileSyncLockIsHeld(t *testing.T) {
+	now := mustAmsterdam(t, 2026, 12, 21, 10, 30)
+	day := mustDate(t, "2026-12-05")
+	pos := &fakePOS{
+		clients:  []POSClient{{ID: 100, Number: 501, Name: "Jan", AccountBalance: 1, IsActive: true}},
+		articles: []POSArticle{{ID: 5, Name: "Bier"}},
+		linesByDay: map[string][]POSTurnoverLine{
+			"2026-12-05": {{
+				TransactionID: 1, OrderID: 1, ItemID: 1, ClientID: 100, ArticleID: 5,
+				Quantity: 1, SinglePrice: 2, Price: 2,
+				OrderedAt: time.Date(2026, 12, 5, 12, 0, 0, 0, Amsterdam()),
+			}},
+		},
+	}
+	beerStore := beerfake.NewStore()
+	engine := newTestEngine(beerStore, pos, "10:15", 7)
+
+	err := beerStore.WithBeerSyncLock(context.Background(), func() error {
+		if err := engine.QueueRange(context.Background(), day, day, now); err != nil {
+			t.Fatalf("QueueRange while locked: %v", err)
+		}
+		if clients, articles, turnover := pos.calls(); clients != 0 || articles != 0 || len(turnover) != 0 {
+			t.Fatalf("expected no POS calls while queueing under lock")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("WithBeerSyncLock: %v", err)
+	}
+	jobs, _ := beerStore.GetBeerSyncJobs(10)
+	if len(jobs) != 1 || jobs[0].Status != store.BeerSyncJobPending {
+		t.Fatalf("expected pending job after locked queue, got %+v", jobs)
+	}
+	if _, err := engine.ProcessDue(context.Background(), now, 10); err != nil {
+		t.Fatalf("ProcessDue: %v", err)
+	}
+	clients, articles, turnover := pos.calls()
+	if clients != 1 || articles != 1 || len(turnover) != 1 {
+		t.Fatalf("expected deferred catalog and day sync, got clients=%d articles=%d turnover=%d", clients, articles, len(turnover))
 	}
 }
 

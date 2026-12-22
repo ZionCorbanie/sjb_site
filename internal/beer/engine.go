@@ -94,8 +94,8 @@ func (e *Engine) SyncNow(ctx context.Context, now time.Time) error {
 	})
 }
 
-// QueueRange refreshes accounts and articles and enqueues only the selected
-// kassadagen.
+// QueueRange enqueues the selected kassadagen and requests a background
+// catalog refresh. It never performs POS requests itself.
 func (e *Engine) QueueRange(ctx context.Context, from time.Time, to time.Time, now time.Time) error {
 	if !e.Configured() {
 		return ErrPOSNotConfigured
@@ -104,19 +104,14 @@ func (e *Engine) QueueRange(ctx context.Context, from time.Time, to time.Time, n
 	if err != nil {
 		return err
 	}
-	return e.store.WithBeerSyncLock(ctx, func() error {
-		if err := e.syncCatalogsLocked(ctx, now); err != nil {
-			e.recordError(now, err)
-			return err
-		}
-		for _, day := range days {
-			if err := e.store.EnqueueBeerSyncJob(day, now, true); err != nil {
-				e.recordError(now, err)
-				return err
-			}
-		}
-		return nil
-	})
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := e.store.QueueBeerSyncDays(days, now); err != nil {
+		e.recordError(now, err)
+		return err
+	}
+	return nil
 }
 
 func (e *Engine) RunDaily(ctx context.Context, now time.Time) error {
@@ -362,8 +357,24 @@ func (e *Engine) syncArticles(ctx context.Context, now time.Time) error {
 		return err
 	}
 	state.LastArticlesSyncAt = &now
+	state.CatalogRefreshPending = false
 	state.LastError = ""
 	return e.store.SaveBeerSyncState(state)
+}
+
+func (e *Engine) refreshRequestedCatalogLocked(ctx context.Context, now time.Time) error {
+	state, err := e.store.GetBeerSyncState()
+	if err != nil {
+		return err
+	}
+	if !state.CatalogRefreshPending {
+		return nil
+	}
+	if err := e.syncCatalogsLocked(ctx, now); err != nil {
+		e.recordError(now, err)
+		return err
+	}
+	return nil
 }
 
 func (e *Engine) recordError(now time.Time, cause error) {
@@ -394,6 +405,9 @@ func (e *Engine) processDueLocked(ctx context.Context, now time.Time, limit int)
 	var firstErr error
 	for limit == 0 || processed < limit {
 		if err := ctx.Err(); err != nil {
+			return processed, err
+		}
+		if err := e.refreshRequestedCatalogLocked(ctx, now); err != nil {
 			return processed, err
 		}
 		job, err := e.store.ClaimNextBeerSyncJob(now)

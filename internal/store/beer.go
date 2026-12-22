@@ -71,13 +71,14 @@ const (
 )
 
 type BeerSyncState struct {
-	ID                 uint       `gorm:"primaryKey" json:"id"`
-	LastAccountsSyncAt *time.Time `json:"last_accounts_sync_at"`
-	LastArticlesSyncAt *time.Time `json:"last_articles_sync_at"`
-	LastDailySyncAt    *time.Time `json:"last_daily_sync_at"`
-	LastScheduledDate  string     `gorm:"type:varchar(10)" json:"last_scheduled_date"`
-	LastError          string     `gorm:"type:text" json:"last_error"`
-	UpdatedAt          time.Time  `json:"updated_at"`
+	ID                    uint       `gorm:"primaryKey" json:"id"`
+	LastAccountsSyncAt    *time.Time `json:"last_accounts_sync_at"`
+	LastArticlesSyncAt    *time.Time `json:"last_articles_sync_at"`
+	LastDailySyncAt       *time.Time `json:"last_daily_sync_at"`
+	LastScheduledDate     string     `gorm:"type:varchar(10)" json:"last_scheduled_date"`
+	LastError             string     `gorm:"type:text" json:"last_error"`
+	CatalogRefreshPending bool       `gorm:"not null;default:false" json:"catalog_refresh_pending"`
+	UpdatedAt             time.Time  `json:"updated_at"`
 }
 
 type BeerDebtorOwner struct {
@@ -103,6 +104,7 @@ type BeerStore interface {
 	GetBeerTransactions(accountID uint, from time.Time, to time.Time, limit int, offset int) ([]BeerTransaction, int64, int64, error)
 
 	EnqueueBeerSyncJob(businessDate time.Time, now time.Time, force bool) error
+	QueueBeerSyncDays(days []time.Time, now time.Time) error
 	ClaimNextBeerSyncJob(now time.Time) (*BeerSyncJob, error)
 	CompleteBeerSyncJob(id uint, now time.Time) error
 	FailBeerSyncJob(id uint, message string, nextAttemptAt time.Time, now time.Time) error

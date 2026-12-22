@@ -314,9 +314,7 @@ func (s *Store) GetBeerTransactions(accountID uint, from time.Time, to time.Time
 	return append([]store.BeerTransaction(nil), filtered...), count, total, nil
 }
 
-func (s *Store) EnqueueBeerSyncJob(businessDate time.Time, now time.Time, force bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (s *Store) enqueueBeerSyncJobLocked(businessDate time.Time, now time.Time, force bool) error {
 	day := normalizeDay(businessDate)
 	index := -1
 	for i := range s.Jobs {
@@ -348,6 +346,28 @@ func (s *Store) EnqueueBeerSyncJob(businessDate time.Time, now time.Time, force 
 	job.StartedAt = nil
 	job.FinishedAt = nil
 	job.UpdatedAt = now
+	return nil
+}
+
+func (s *Store) EnqueueBeerSyncJob(businessDate time.Time, now time.Time, force bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.enqueueBeerSyncJobLocked(businessDate, now, force)
+}
+
+func (s *Store) QueueBeerSyncDays(days []time.Time, now time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, day := range days {
+		if err := s.enqueueBeerSyncJobLocked(day, now, true); err != nil {
+			return err
+		}
+	}
+	if !s.stateReady {
+		s.State = store.BeerSyncState{ID: 1}
+		s.stateReady = true
+	}
+	s.State.CatalogRefreshPending = true
 	return nil
 }
 
