@@ -258,11 +258,21 @@ func TestPersonalRendersAccountTransactionsTotalsAndDefaultRange(t *testing.T) {
 	}
 	body := html.UnescapeString(rec.Body.String())
 	for _, want := range []string{
+		`src="/static/img/soosieteit.jpg"`,
+		"Bekijk je saldo en consumpties.",
+		`id="beer-filter-form"`,
+		`name="beer"`,
+		`value="persoonlijk"`,
+		"Mijn eigen BEER",
+		`hx-get="/leden/beer-en-pas"`,
+		`hx-target="#beer-results"`,
+		`hx-swap="innerHTML"`,
+		`hx-push-url="true"`,
+		`hx-trigger="submit, change"`,
+		"Huidig saldo:",
 		"€ 12,34",
-		"Debiteurnummer",
-		"501",
+		"Laatst bijgewerkt:",
 		"20-12-2026 10:16",
-		"Laatste afgesloten kassadag: 20-12-2026",
 		"Pils",
 		"Cola",
 		"20-12-2026 21:00",
@@ -271,17 +281,29 @@ func TestPersonalRendersAccountTransactionsTotalsAndDefaultRange(t *testing.T) {
 		`value="2026-11-21"`,
 		`value="2026-12-20"`,
 		`/leden/beer-en-pas/export.csv?from=2026-11-21&to=2026-12-20`,
-		"Laatste 30 dagen",
-		"Deze maand",
-		"Dit jaar",
-		"Alles",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in personal BEER page", want)
 		}
 	}
-	if strings.Contains(body, "Oude consumptie") {
-		t.Fatalf("expected transaction outside default range not to be rendered")
+	for _, forbidden := range []string{
+		"Oude consumptie",
+		"Debiteurnummer",
+		"501",
+		"Laatste afgesloten kassadag",
+		"Laatste 30 dagen",
+		"Deze maand",
+		"Dit jaar",
+		"Zo werkt het overzicht",
+		"Wat is BEER?",
+		"De huispas",
+		"Verenigingshuis of ambassadeurshuis",
+		"Aanvragen of vragen",
+		"/static/img/huizen.jpg",
+	} {
+		if strings.Contains(body, forbidden) {
+			t.Fatalf("did not expect %q in personal BEER page", forbidden)
+		}
 	}
 }
 
@@ -374,17 +396,17 @@ func TestPersonalWithoutDebtorShowsEmptyState(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
-		body := rec.Body.String()
+		body := html.UnescapeString(rec.Body.String())
 		for _, want := range []string{
 			"Nog geen BEER-rekening gekoppeld",
-			"Er is nog geen debiteurnummer aan je account gekoppeld.",
+			"Zodra je BEER-rekening is ingesteld, verschijnen hier je saldo en consumpties.",
 		} {
 			if !strings.Contains(body, want) {
 				t.Fatalf("expected %q in empty state", want)
 			}
 		}
-		if strings.Contains(body, "Consumpties") {
-			t.Fatalf("expected no consumption dashboard without account")
+		if strings.Contains(body, "Debiteurnummer") {
+			t.Fatalf("did not expect debtor number in empty state")
 		}
 	}
 }
@@ -495,21 +517,21 @@ func TestPersonalGroupsFiltersActiveTreasurersAndAdminGroups(t *testing.T) {
 	}
 	body := html.UnescapeString(rec.Body.String())
 	for _, want := range []string{
-		"Mijn penningmeestergroepen",
-		"/leden/beer-en-pas/groep/5",
-		"/leden/beer-en-pas/groep/8",
+		`name="beer"`,
+		"Mijn eigen BEER",
+		`value="groep-5"`,
+		`value="groep-8"`,
 		"Com Activiteiten",
-		"Nog geen debiteurnummer gekoppeld",
+		"Com Zonder rekening",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in personal page", want)
 		}
 	}
-	if strings.Contains(body, "/leden/beer-en-pas/groep/6") || strings.Contains(body, "/leden/beer-en-pas/groep/7") {
-		t.Fatalf("expected inactive or non-treasurer groups not to be listed")
-	}
-	if strings.Contains(body, "Groepsrekeningen") {
-		t.Fatalf("expected member page not to use admin heading")
+	for _, notWant := range []string{`value="groep-6"`, `value="groep-7"`, "Mijn penningmeestergroepen", "Groepsrekeningen", "Nog geen debiteurnummer gekoppeld"} {
+		if strings.Contains(body, notWant) {
+			t.Fatalf("did not expect %q in personal page", notWant)
+		}
 	}
 
 	adminBody := httptest.NewRecorder()
@@ -517,8 +539,14 @@ func TestPersonalGroupsFiltersActiveTreasurersAndAdminGroups(t *testing.T) {
 	if adminBody.Code != http.StatusOK {
 		t.Fatalf("expected 200 for admin, got %d", adminBody.Code)
 	}
-	if !strings.Contains(adminBody.Body.String(), "Groepsrekeningen") {
-		t.Fatalf("expected admin heading Groepsrekeningen")
+	adminHTML := html.UnescapeString(adminBody.Body.String())
+	for _, want := range []string{"Mijn eigen BEER", `value="groep-5"`, `value="groep-6"`, `value="groep-7"`, `value="groep-8"`, `value="groep-9"`} {
+		if !strings.Contains(adminHTML, want) {
+			t.Fatalf("expected %q in admin beer dropdown", want)
+		}
+	}
+	if strings.Contains(adminHTML, "Groepsrekeningen") {
+		t.Fatalf("did not expect old admin heading")
 	}
 }
 
@@ -551,17 +579,14 @@ func TestPersonalBuildViewAppliesDisplayLimitAndLabels(t *testing.T) {
 	if view.TotalCount != 505 || len(view.Transactions) != 500 || view.TotalCents != 50500 {
 		t.Fatalf("unexpected totals/cap: count=%d displayed=%d total=%d", view.TotalCount, len(view.Transactions), view.TotalCents)
 	}
-	if view.DebtorLabel != "501" || view.LastSyncLabel != "Nog niet" || view.LatestClosedDay != "20-12-2026" {
-		t.Fatalf("unexpected labels: debtor=%q sync=%q latest=%q", view.DebtorLabel, view.LastSyncLabel, view.LatestClosedDay)
+	if view.LastSyncLabel != "Nog niet" {
+		t.Fatalf("unexpected sync label %q", view.LastSyncLabel)
 	}
 	if view.FromValue != "2026-11-21" || view.ToValue != "2026-12-20" {
 		t.Fatalf("unexpected date values: from=%q to=%q", view.FromValue, view.ToValue)
 	}
-	if len(view.Presets) != 4 {
-		t.Fatalf("expected 4 presets, got %+v", view.Presets)
-	}
-	if view.Presets[0].Label != "Laatste 30 dagen" || !strings.Contains(view.Presets[0].Href, "from=2026-11-21") {
-		t.Fatalf("unexpected first preset: %+v", view.Presets[0])
+	if view.ExportHref != "/leden/beer-en-pas/export.csv?from=2026-11-21&to=2026-12-20" {
+		t.Fatalf("unexpected export href %q", view.ExportHref)
 	}
 
 	// Rendering with more than 500 rows shows the cap notice.
@@ -583,8 +608,8 @@ func TestPersonalBuildViewAppliesDisplayLimitAndLabels(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildView other: %v", err)
 	}
-	if view.DebtorLabel != "Onbekend" || view.LastSyncLabel != "20-12-2026 10:16" {
-		t.Fatalf("unexpected fallback labels: debtor=%q sync=%q", view.DebtorLabel, view.LastSyncLabel)
+	if view.LastSyncLabel != "20-12-2026 10:16" {
+		t.Fatalf("unexpected fallback sync label %q", view.LastSyncLabel)
 	}
 
 	// Nil account returns early without transactions.
@@ -592,7 +617,7 @@ func TestPersonalBuildViewAppliesDisplayLimitAndLabels(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildView nil account: %v", err)
 	}
-	if view.Account != nil || view.TotalCount != 0 || view.DebtorLabel != "" {
+	if view.Account != nil || view.TotalCount != 0 {
 		t.Fatalf("expected empty view for nil account, got %+v", view)
 	}
 }
@@ -769,19 +794,28 @@ func TestGroupPageAuthorizationAndRendering(t *testing.T) {
 	}
 	body := html.UnescapeString(rec.Body.String())
 	for _, want := range []string{
-		"BEER en pas — Com Activiteitencommissie",
-		"Terug naar je eigen overzicht",
-		`href="/leden/beer-en-pas"`,
-		`action="/leden/beer-en-pas/groep/5"`,
+		`src="/static/img/soosieteit.jpg"`,
+		`action="/leden/beer-en-pas"`,
+		`name="beer"`,
+		`value="persoonlijk"`,
+		`value="groep-5"`,
+		"Com Activiteitencommissie",
 		`/leden/beer-en-pas/groep/5/export.csv?from=2026-11-21&to=2026-12-20`,
+		"Huidig saldo:",
 		"-€ 2,50",
-		"601",
+		"Laatst bijgewerkt:",
+		"20-12-2026 10:16",
 		"Groepsbiertje",
 		"3",
 		"€ 6,00",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in group BEER page", want)
+		}
+	}
+	for _, forbidden := range []string{"601", "Debiteurnummer", "Terug naar je eigen overzicht", "BEER en pas —"} {
+		if strings.Contains(body, forbidden) {
+			t.Fatalf("did not expect %q in group BEER page", forbidden)
 		}
 	}
 
@@ -849,7 +883,7 @@ func TestGroupPageAuthorizationAndRendering(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200 for group without account, got %d", rec.Code)
 	}
-	if !strings.Contains(rec.Body.String(), "Voor deze groep is nog geen debiteurnummer ingesteld.") {
+	if !strings.Contains(html.UnescapeString(rec.Body.String()), "Voor deze groep is nog geen BEER-rekening gekoppeld.") {
 		t.Fatalf("expected empty group account message")
 	}
 
@@ -864,6 +898,128 @@ func TestGroupPageAuthorizationAndRendering(t *testing.T) {
 	if !strings.Contains(body, "Kies een geldige startdatum.") || !strings.Contains(body, `value="2026-11-21"`) {
 		t.Fatalf("expected inline date error and fallback values on group page")
 	}
+}
+
+func TestMemberBeerSelectionAndHTMXPartial(t *testing.T) {
+	beerStore := beerfake.NewStore()
+	personalAccount := seedMemberAccount(t, beerStore, 100, uintPtr(501), "Jan", 1234, false, time.Date(2026, 12, 20, 10, 16, 0, 0, beerdomain.Amsterdam()))
+	groupAccount := seedMemberAccount(t, beerStore, 200, uintPtr(601), "Com Activiteiten", -250, true, time.Date(2026, 12, 20, 10, 17, 0, 0, beerdomain.Amsterdam()))
+	seedMemberDay(t, beerStore, "2026-12-20",
+		store.BeerTransaction{AccountID: personalAccount.ID, PosItemID: 1, ArticleName: "Persoonlijk biertje", Quantity: 1, AmountCents: 250},
+		store.BeerTransaction{AccountID: groupAccount.ID, PosItemID: 2, ArticleName: "Groepsbiertje", Quantity: 2, AmountCents: 400},
+	)
+	groups := &memberGroupStore{groups: map[uint]store.Group{
+		5: {ID: 5, Name: "Activiteitencommissie", Prefix: "Com", DebtorNumber: uintPtr(601)},
+		6: {ID: 6, Name: "Geheime groep", Prefix: "Com", DebtorNumber: uintPtr(602)},
+	}}
+	groupUsers := &memberGroupUserStore{memberships: []store.GroupUser{
+		{GroupID: 5, UserID: 7, Function: "penningmeester", Status: "lid"},
+	}}
+	handler := newMemberTestHandler(beerStore, groups, groupUsers)
+	user := &store.User{ID: 7, DebtorNumber: uintPtr(501), UserType: "lid"}
+
+	t.Run("dropdown selection renders group account", func(t *testing.T) {
+		req := memberRequest(http.MethodGet, "/leden/beer-en-pas?beer=groep-5&from=2026-12-20&to=2026-12-20", user)
+		rec := httptest.NewRecorder()
+		handler.Personal(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		body := html.UnescapeString(rec.Body.String())
+		for _, want := range []string{
+			`value="groep-5" selected`,
+			"Com Activiteitencommissie",
+			"Groepsbiertje",
+			"-€ 2,50",
+			`/leden/beer-en-pas/groep/5/export.csv?from=2026-12-20&to=2026-12-20`,
+			"1 regels",
+			"€ 4,00",
+		} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("expected %q in group-selected page", want)
+			}
+		}
+		if strings.Contains(body, "Persoonlijk biertje") {
+			t.Fatalf("did not expect personal transaction in group selection")
+		}
+	})
+
+	t.Run("htmx request returns only results partial", func(t *testing.T) {
+		req := memberRequest(http.MethodGet, "/leden/beer-en-pas?beer=groep-5&from=2026-12-20&to=2026-12-20", user)
+		req.Header.Set("HX-Request", "true")
+		rec := httptest.NewRecorder()
+		handler.Personal(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		body := html.UnescapeString(rec.Body.String())
+		for _, want := range []string{
+			"Huidig saldo:",
+			"-€ 2,50",
+			"Laatst bijgewerkt:",
+			"20-12-2026 10:17",
+			"Groepsbiertje",
+			`/leden/beer-en-pas/groep/5/export.csv?from=2026-12-20&to=2026-12-20`,
+		} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("expected %q in HTMX results partial", want)
+			}
+		}
+		for _, notWant := range []string{
+			"<!DOCTYPE html>",
+			`id="beer-results"`,
+			`id="beer-filter-form"`,
+			`name="beer"`,
+			`src="/static/img/soosieteit.jpg"`,
+			"Persoonlijk biertje",
+		} {
+			if strings.Contains(body, notWant) {
+				t.Fatalf("did not expect %q in HTMX results partial", notWant)
+			}
+		}
+	})
+
+	t.Run("htmx request can switch back to personal", func(t *testing.T) {
+		req := memberRequest(http.MethodGet, "/leden/beer-en-pas?beer=persoonlijk&from=2026-12-20&to=2026-12-20", user)
+		req.Header.Set("HX-Request", "true")
+		rec := httptest.NewRecorder()
+		handler.Personal(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", rec.Code)
+		}
+		body := html.UnescapeString(rec.Body.String())
+		if !strings.Contains(body, "Persoonlijk biertje") || !strings.Contains(body, "€ 12,34") || !strings.Contains(body, `/leden/beer-en-pas/export.csv?from=2026-12-20&to=2026-12-20`) {
+			t.Fatalf("expected personal results, got %q", body)
+		}
+		if strings.Contains(body, "Groepsbiertje") {
+			t.Fatalf("did not expect group transaction in personal results")
+		}
+	})
+
+	t.Run("unauthorized unknown and invalid selections", func(t *testing.T) {
+		req := memberRequest(http.MethodGet, "/leden/beer-en-pas?beer=groep-6", user)
+		rec := httptest.NewRecorder()
+		handler.Personal(rec, req)
+		if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "Forbidden") {
+			t.Fatalf("expected 403 for unauthorized group, got %d: %s", rec.Code, rec.Body.String())
+		}
+
+		req = memberRequest(http.MethodGet, "/leden/beer-en-pas?beer=groep-999", user)
+		rec = httptest.NewRecorder()
+		handler.Personal(rec, req)
+		if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "Groep niet gevonden") {
+			t.Fatalf("expected 404 for missing group, got %d: %s", rec.Code, rec.Body.String())
+		}
+
+		for _, raw := range []string{"onbekend", "groep-abc", "groep-0"} {
+			req = memberRequest(http.MethodGet, "/leden/beer-en-pas?beer="+raw, user)
+			rec = httptest.NewRecorder()
+			handler.Personal(rec, req)
+			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Ongeldige BEER-selectie") {
+				t.Fatalf("expected 400 for invalid selection %q, got %d: %s", raw, rec.Code, rec.Body.String())
+			}
+		}
+	})
 }
 
 func TestExportGroupCSVAuthorizationFilenameAndValidation(t *testing.T) {

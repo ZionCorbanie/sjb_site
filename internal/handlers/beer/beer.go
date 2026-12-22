@@ -22,8 +22,10 @@ import (
 )
 
 const (
-	defaultRangeDays = 30
-	displayLimit     = 500
+	defaultRangeDays     = 30
+	displayLimit         = 500
+	personalBeerValue    = "persoonlijk"
+	groupBeerValuePrefix = "groep-"
 )
 
 type MemberHandler struct {
@@ -60,32 +62,11 @@ func (h *MemberHandler) Personal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	account, err := h.accountForDebtor(user.DebtorNumber)
-	if err != nil {
-		http.Error(w, "Error getting BEER account", http.StatusInternalServerError)
+	selection, ok := h.selectionFromQuery(w, r)
+	if !ok {
 		return
 	}
-	groups, err := h.personalGroups(r, user)
-	if err != nil {
-		http.Error(w, "Error getting groups", http.StatusInternalServerError)
-		return
-	}
-
-	from, to, rangeErr := parseDateRange(r, h.now())
-	view, err := h.buildView(r, account, from, to, pageOptions{
-		filterAction: "/leden/beer-en-pas",
-		exportBase:   "/leden/beer-en-pas/export.csv",
-		groups:       groups,
-		isAdmin:      middleware.IsAdmin(r.Context()),
-	})
-	if err != nil {
-		http.Error(w, "Error getting BEER transactions", http.StatusInternalServerError)
-		return
-	}
-	if rangeErr != nil {
-		view.Error = rangeErr.Error()
-	}
-	handlers.RenderTemplate(w, r, pagetemplates.MemberBeerEnPasPage(view))
+	h.renderMemberBeer(w, r, user, selection)
 }
 
 func (h *MemberHandler) Group(w http.ResponseWriter, r *http.Request) {
@@ -93,30 +74,110 @@ func (h *MemberHandler) Group(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	user := middleware.GetUser(r.Context())
+	if user == nil {
+		http.Error(w, "Not authorized", http.StatusUnauthorized)
+		return
+	}
+	h.renderMemberBeer(w, r, user, beerSelection{
+		Value:   groupBeerValue(group.ID),
+		Group:   group,
+		IsGroup: true,
+	})
+}
 
-	account, err := h.accountForDebtor(group.DebtorNumber)
+type beerSelection struct {
+	Value   string
+	Group   *store.Group
+	IsGroup bool
+}
+
+func groupBeerValue(groupID uint) string {
+	return fmt.Sprintf("%s%d", groupBeerValuePrefix, groupID)
+}
+
+func (h *MemberHandler) selectionFromQuery(w http.ResponseWriter, r *http.Request) (beerSelection, bool) {
+	raw := strings.TrimSpace(r.URL.Query().Get("beer"))
+	if raw == "" || raw == personalBeerValue {
+		return beerSelection{Value: personalBeerValue}, true
+	}
+	if !strings.HasPrefix(raw, groupBeerValuePrefix) {
+		http.Error(w, "Ongeldige BEER-selectie", http.StatusBadRequest)
+		return beerSelection{}, false
+	}
+	groupID, err := strconv.ParseUint(strings.TrimPrefix(raw, groupBeerValuePrefix), 10, 64)
+	if err != nil || groupID == 0 {
+		http.Error(w, "Ongeldige BEER-selectie", http.StatusBadRequest)
+		return beerSelection{}, false
+	}
+	group, status, message := h.authorizeGroup(r, uint(groupID))
+	if status != 0 {
+		http.Error(w, message, status)
+		return beerSelection{}, false
+	}
+	return beerSelection{
+		Value:   groupBeerValue(group.ID),
+		Group:   group,
+		IsGroup: true,
+	}, true
+}
+
+func (h *MemberHandler) renderMemberBeer(w http.ResponseWriter, r *http.Request, user *store.User, selection beerSelection) {
+	groups, err := h.personalGroups(r, user)
+	if err != nil {
+		http.Error(w, "Error getting groups", http.StatusInternalServerError)
+		return
+	}
+	options := []beertemplates.BeerOption{{Value: personalBeerValue, Label: "Mijn eigen BEER"}}
+	hasSelection := selection.Value == personalBeerValue
+	for _, group := range groups {
+		options = append(options, beertemplates.BeerOption{Value: group.Value, Label: group.Name})
+		if group.Value == selection.Value {
+			hasSelection = true
+		}
+	}
+	if !hasSelection && selection.Group != nil {
+		options = append(options, beertemplates.BeerOption{Value: selection.Value, Label: format.GroupName(selection.Group)})
+	}
+	if len(options) > 1 {
+		sort.SliceStable(options[1:], func(i, j int) bool {
+			return strings.ToLower(options[i+1].Label) < strings.ToLower(options[j+1].Label)
+		})
+	}
+
+	var account *store.BeerAccount
+	exportBase := "/leden/beer-en-pas/export.csv"
+	if selection.IsGroup {
+		account, err = h.accountForDebtor(selection.Group.DebtorNumber)
+		exportBase = fmt.Sprintf("/leden/beer-en-pas/groep/%d/export.csv", selection.Group.ID)
+	} else {
+		account, err = h.accountForDebtor(user.DebtorNumber)
+	}
 	if err != nil {
 		http.Error(w, "Error getting BEER account", http.StatusInternalServerError)
 		return
 	}
 
 	from, to, rangeErr := parseDateRange(r, h.now())
-	base := fmt.Sprintf("/leden/beer-en-pas/groep/%d", group.ID)
 	view, err := h.buildView(r, account, from, to, pageOptions{
-		isGroup:      true,
-		groupName:    format.GroupName(group),
-		filterAction: base,
-		exportBase:   base + "/export.csv",
-		backHref:     "/leden/beer-en-pas",
+		isGroup:      selection.IsGroup,
+		filterAction: "/leden/beer-en-pas",
+		exportBase:   exportBase,
 	})
 	if err != nil {
 		http.Error(w, "Error getting BEER transactions", http.StatusInternalServerError)
 		return
 	}
+	view.SelectedBeer = selection.Value
+	view.BeerOptions = options
 	if rangeErr != nil {
 		view.Error = rangeErr.Error()
 	}
-	handlers.RenderTemplate(w, r, beertemplates.GroupBeerPage(view))
+	if handlers.IsHTMX(r) {
+		handlers.RenderTemplate(w, r, beertemplates.BeerResults(view))
+		return
+	}
+	handlers.RenderTemplate(w, r, pagetemplates.MemberBeerEnPasPage(view))
 }
 
 func (h *MemberHandler) ExportPersonalCSV(w http.ResponseWriter, r *http.Request) {
@@ -185,8 +246,7 @@ func (h *MemberHandler) exportCSV(w http.ResponseWriter, r *http.Request, accoun
 }
 
 func (h *MemberHandler) authorizedGroup(w http.ResponseWriter, r *http.Request) (*store.Group, bool) {
-	user := middleware.GetUser(r.Context())
-	if user == nil {
+	if middleware.GetUser(r.Context()) == nil {
 		http.Error(w, "Not authorized", http.StatusUnauthorized)
 		return nil, false
 	}
@@ -195,24 +255,34 @@ func (h *MemberHandler) authorizedGroup(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "Ongeldige groep", http.StatusBadRequest)
 		return nil, false
 	}
-	group, err := h.groupStore.GetGroup(strconv.FormatUint(groupID, 10))
-	if err != nil || group == nil {
-		http.Error(w, "Groep niet gevonden", http.StatusNotFound)
-		return nil, false
-	}
-	if middleware.IsAdmin(r.Context()) {
-		return group, true
-	}
-	allowed, err := h.groupUserStore.IsGroupTreasurer(group.ID, user.ID)
-	if err != nil {
-		http.Error(w, "Error checking group access", http.StatusInternalServerError)
-		return nil, false
-	}
-	if !allowed {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+	group, status, message := h.authorizeGroup(r, uint(groupID))
+	if status != 0 {
+		http.Error(w, message, status)
 		return nil, false
 	}
 	return group, true
+}
+
+func (h *MemberHandler) authorizeGroup(r *http.Request, groupID uint) (*store.Group, int, string) {
+	user := middleware.GetUser(r.Context())
+	if user == nil {
+		return nil, http.StatusUnauthorized, "Not authorized"
+	}
+	group, err := h.groupStore.GetGroup(strconv.FormatUint(uint64(groupID), 10))
+	if err != nil || group == nil {
+		return nil, http.StatusNotFound, "Groep niet gevonden"
+	}
+	if middleware.IsAdmin(r.Context()) {
+		return group, 0, ""
+	}
+	allowed, err := h.groupUserStore.IsGroupTreasurer(group.ID, user.ID)
+	if err != nil {
+		return nil, http.StatusInternalServerError, "Error checking group access"
+	}
+	if !allowed {
+		return nil, http.StatusForbidden, "Forbidden"
+	}
+	return group, 0, ""
 }
 
 func (h *MemberHandler) accountForDebtor(debtorNumber *uint) (*store.BeerAccount, error) {
@@ -224,33 +294,21 @@ func (h *MemberHandler) accountForDebtor(debtorNumber *uint) (*store.BeerAccount
 
 type pageOptions struct {
 	isGroup      bool
-	groupName    string
 	filterAction string
 	exportBase   string
-	backHref     string
-	groups       []beertemplates.GroupLink
-	isAdmin      bool
 }
 
 func (h *MemberHandler) buildView(r *http.Request, account *store.BeerAccount, from time.Time, to time.Time, options pageOptions) (beertemplates.PageView, error) {
-	now := h.now()
-	latestClosed := beerdomain.LatestClosedDay(now)
 	view := beertemplates.PageView{
-		IsGroup:         options.isGroup,
-		GroupName:       options.groupName,
-		FilterAction:    options.filterAction,
-		ExportHref:      hrefWithRange(options.exportBase, from, to),
-		BackHref:        options.backHref,
-		Account:         account,
-		From:            from,
-		To:              to,
-		FromValue:       beerdomain.FormatDate(from),
-		ToValue:         beerdomain.FormatDate(to),
-		LatestClosedDay: beerdomain.FormatDisplayDate(latestClosed),
-		DisplayLimit:    displayLimit,
-		Presets:         rangePresets(options.filterAction, latestClosed),
-		Groups:          options.groups,
-		IsAdmin:         options.isAdmin,
+		IsGroup:      options.isGroup,
+		FilterAction: options.filterAction,
+		ExportHref:   hrefWithRange(options.exportBase, from, to),
+		Account:      account,
+		From:         from,
+		To:           to,
+		FromValue:    beerdomain.FormatDate(from),
+		ToValue:      beerdomain.FormatDate(to),
+		DisplayLimit: displayLimit,
 	}
 	if account == nil {
 		return view, nil
@@ -263,11 +321,6 @@ func (h *MemberHandler) buildView(r *http.Request, account *store.BeerAccount, f
 	view.Transactions = transactions
 	view.TotalCount = count
 	view.TotalCents = total
-	if account.DebtorNumber != nil {
-		view.DebtorLabel = strconv.FormatUint(uint64(*account.DebtorNumber), 10)
-	} else {
-		view.DebtorLabel = "Onbekend"
-	}
 	if account.UpdatedAt.IsZero() {
 		view.LastSyncLabel = "Nog niet"
 	} else {
@@ -311,18 +364,6 @@ func hrefWithRange(base string, from time.Time, to time.Time) string {
 	return base + "?" + values.Encode()
 }
 
-func rangePresets(action string, latestClosed time.Time) []beertemplates.PresetLink {
-	monthStart := time.Date(latestClosed.Year(), latestClosed.Month(), 1, 0, 0, 0, 0, time.UTC)
-	yearStart := time.Date(latestClosed.Year(), time.January, 1, 0, 0, 0, 0, time.UTC)
-	allStart := time.Date(2000, time.January, 1, 0, 0, 0, 0, time.UTC)
-	return []beertemplates.PresetLink{
-		{Label: "Laatste 30 dagen", Href: hrefWithRange(action, latestClosed.AddDate(0, 0, -(defaultRangeDays-1)), latestClosed)},
-		{Label: "Deze maand", Href: hrefWithRange(action, monthStart, latestClosed)},
-		{Label: "Dit jaar", Href: hrefWithRange(action, yearStart, latestClosed)},
-		{Label: "Alles", Href: hrefWithRange(action, allStart, latestClosed)},
-	}
-}
-
 func (h *MemberHandler) personalGroups(r *http.Request, user *store.User) ([]beertemplates.GroupLink, error) {
 	groupUsers, err := h.groupUserStore.GetGroupUserByUser(strconv.FormatUint(uint64(user.ID), 10))
 	if err != nil {
@@ -336,6 +377,7 @@ func (h *MemberHandler) personalGroups(r *http.Request, user *store.User) ([]bee
 		}
 		seen[group.ID] = true
 		links = append(links, beertemplates.GroupLink{
+			Value:      groupBeerValue(group.ID),
 			Name:       format.GroupName(&group),
 			Href:       fmt.Sprintf("/leden/beer-en-pas/groep/%d", group.ID),
 			HasAccount: group.DebtorNumber != nil && *group.DebtorNumber != 0,

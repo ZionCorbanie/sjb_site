@@ -5,165 +5,121 @@ import (
 
 	beerdomain "sjb_site/internal/beer"
 	"sjb_site/internal/format"
-	"sjb_site/internal/templates"
 	"sjb_site/internal/templates/components"
 )
 
-templ GroupBeerPage(view PageView) {
-	@templates.ContentLayout("BEER en pas — "+view.GroupName, "Overzicht van de BEER-rekening van deze groep.", "/static/img/huizen.jpg") {
-		@AccountDashboard(view)
-	}
+templ MemberBeerDashboard(view PageView) {
+	<div class="space-y-6">
+		<form
+			id="beer-filter-form"
+			action={ view.FilterAction }
+			method="get"
+			class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-end"
+			hx-get={ view.FilterAction }
+			hx-target="#beer-results"
+			hx-swap="innerHTML"
+			hx-push-url="true"
+			hx-trigger="submit, change"
+		>
+			<div>
+				<label for="beer-select" class="block text-sm/6 font-medium text-gray-900">BEER</label>
+				<select id="beer-select" name="beer" class={ components.AdminFieldSelectClass }>
+					for _, option := range view.BeerOptions {
+						<option value={ option.Value } selected?={ option.Value == view.SelectedBeer }>{ option.Label }</option>
+					}
+				</select>
+			</div>
+			<div>
+				<label for="beer-from" class="block text-sm/6 font-medium text-gray-900">Van</label>
+				<input id="beer-from" type="date" lang="nl" name="from" value={ view.FromValue } class={ components.AdminFieldInputClass }/>
+			</div>
+			<div>
+				<label for="beer-to" class="block text-sm/6 font-medium text-gray-900">Tot en met</label>
+				<input id="beer-to" type="date" lang="nl" name="to" value={ view.ToValue } class={ components.AdminFieldInputClass }/>
+			</div>
+			<div>
+				@components.SubmitButton("Tonen", templ.Attributes{})
+			</div>
+		</form>
+
+		<div id="beer-results">
+			@BeerResults(view)
+		</div>
+	</div>
 }
 
-templ AccountDashboard(view PageView) {
-	if view.BackHref != "" {
-		<a href={ templ.URL(view.BackHref) } class="text-sm link">Terug naar je eigen overzicht</a>
-	}
-	if view.Error != "" {
-		<div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">{ view.Error }</div>
-	}
-
-	if view.Account == nil {
-		<div class="rounded-xl border border-stone-200 bg-stone-50 p-6">
-			if view.IsGroup {
-				<h2 class="text-lg font-semibold text-neutral-900">Nog geen BEER-rekening gekoppeld</h2>
-				<p class="mt-2 text-sm/6 text-neutral-600">Voor deze groep is nog geen debiteurnummer ingesteld. Neem contact op met het bestuur of een beheerder.</p>
-			} else {
-				<h2 class="text-lg font-semibold text-neutral-900">Nog geen BEER-rekening gekoppeld</h2>
-				<p class="mt-2 text-sm/6 text-neutral-600">Er is nog geen debiteurnummer aan je account gekoppeld. Zodra dat is ingesteld, verschijnen hier je saldo en consumpties.</p>
-			}
-		</div>
-	} else {
-		<div class="grid gap-4 md:grid-cols-3">
-			<div class="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
-				<p class="text-sm font-medium text-neutral-500">Huidig saldo</p>
-				<p class="mt-2 text-3xl font-bold text-red-600">{ format.EuroCents(view.Account.BalanceCents) }</p>
-				<p class="mt-1 text-xs text-neutral-500">Saldo uit de kassa</p>
-			</div>
-			<div class="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
-				<p class="text-sm font-medium text-neutral-500">Debiteurnummer</p>
-				<p class="mt-2 text-2xl font-semibold text-neutral-900">{ view.DebtorLabel }</p>
-				<p class="mt-1 text-xs text-neutral-500">Gekoppeld aan dit account</p>
-			</div>
-			<div class="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
-				<p class="text-sm font-medium text-neutral-500">Laatst bijgewerkt</p>
-				<p class="mt-2 text-2xl font-semibold text-neutral-900">{ view.LastSyncLabel }</p>
-				<p class="mt-1 text-xs text-neutral-500">Laatste afgesloten kassadag: { view.LatestClosedDay }</p>
-			</div>
-		</div>
-
-		@components.Callout("Zo werkt het overzicht", "icon-[material-symbols-light--info-outline]") {
-			<p>Het saldo komt rechtstreeks uit de kassa. De transacties hieronder zijn afgerekende consumpties per kassadag. Een kassadag loopt van 10:00 tot 10:00; de dag wordt de volgende ochtend rond 10:15 opgehaald.</p>
+templ BeerResults(view PageView) {
+	<div class="space-y-4">
+		if view.Error != "" {
+			<div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">{ view.Error }</div>
 		}
 
-		<div class="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
-			<form action={ view.FilterAction } method="get" class="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-				<div>
-					<label for="beer-from" class="block text-sm/6 font-medium text-gray-900">Van</label>
-					<input id="beer-from" type="date" lang="nl" name="from" value={ view.FromValue } class={ components.AdminFieldInputClass }/>
-				</div>
-				<div>
-					<label for="beer-to" class="block text-sm/6 font-medium text-gray-900">Tot en met</label>
-					<input id="beer-to" type="date" lang="nl" name="to" value={ view.ToValue } class={ components.AdminFieldInputClass }/>
-				</div>
-				<div>
-					@components.SubmitButton("Tonen", templ.Attributes{})
-				</div>
-			</form>
-			if len(view.Presets) > 0 {
-				<div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
-					<span class="text-neutral-500">Snel kiezen:</span>
-					for _, preset := range view.Presets {
-						<a href={ templ.URL(preset.Href) } class="rounded-full border border-stone-200 px-3 py-1 text-neutral-700 hover:border-red-300 hover:text-red-700">{ preset.Label }</a>
-					}
-				</div>
-			}
-		</div>
-
-		<div class="flex flex-wrap items-center justify-between gap-3">
-			<div>
-				<h2 class="text-xl font-semibold text-neutral-900">Consumpties</h2>
-				<p class="mt-1 text-sm text-neutral-500">
-					{ fmt.Sprintf("%d regels", view.TotalCount) } · totaal <strong class="text-neutral-900">{ format.EuroCents(view.TotalCents) }</strong>
-				</p>
-			</div>
-			<a href={ templ.URL(view.ExportHref) } class="inline-flex items-center justify-center gap-2 rounded-md bg-red-600 px-3 py-1.5 text-sm/6 font-semibold text-white shadow-xs transition-colors hover:bg-red-500">
-				Exporteer CSV
-			</a>
-		</div>
-
-		if len(view.Transactions) == 0 {
-			<div class="rounded-xl border border-stone-200 bg-stone-50 p-6 text-sm text-neutral-600">
-				Geen consumpties gevonden in de geselecteerde periode.
+		if view.Account == nil {
+			<div class="rounded-xl border border-stone-200 bg-stone-50 p-6">
+				<h2 class="text-lg font-semibold text-neutral-900">Nog geen BEER-rekening gekoppeld</h2>
+				if view.IsGroup {
+					<p class="mt-2 text-sm/6 text-neutral-600">Voor deze groep is nog geen BEER-rekening gekoppeld.</p>
+				} else {
+					<p class="mt-2 text-sm/6 text-neutral-600">Zodra je BEER-rekening is ingesteld, verschijnen hier je saldo en consumpties.</p>
+				}
 			</div>
 		} else {
-			<div class="overflow-x-auto rounded-xl border border-stone-200">
-				<table class="min-w-full divide-y divide-stone-200 text-sm">
-					<thead class="bg-stone-50 text-left text-xs font-semibold uppercase tracking-wide text-neutral-500">
-						<tr>
-							<th class="px-4 py-3">Kassadag</th>
-							<th class="px-4 py-3">Besteld op</th>
-							<th class="px-4 py-3">Artikel</th>
-							<th class="px-4 py-3 text-right">Aantal</th>
-							<th class="px-4 py-3 text-right">Prijs per stuk</th>
-							<th class="px-4 py-3 text-right">Bedrag</th>
-						</tr>
-					</thead>
-					<tbody class="divide-y divide-stone-100 bg-white">
-						for _, transaction := range view.Transactions {
-							<tr>
-								<td class="whitespace-nowrap px-4 py-3 text-neutral-700">{ transaction.BusinessDate.Format("02-01-2006") }</td>
-								<td class="whitespace-nowrap px-4 py-3 text-neutral-700">
-									if transaction.OrderedAt.IsZero() {
-										<span class="text-neutral-400">—</span>
-									} else {
-										{ transaction.OrderedAt.In(beerdomain.Amsterdam()).Format("02-01-2006 15:04") }
-									}
-								</td>
-								<td class="px-4 py-3 text-neutral-900">{ transaction.ArticleName }</td>
-								<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-neutral-700">{ fmt.Sprintf("%d", transaction.Quantity) }</td>
-								<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-neutral-700">{ format.EuroCents(transaction.SinglePriceCents) }</td>
-								<td class="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-neutral-900">{ format.EuroCents(transaction.AmountCents) }</td>
-							</tr>
-						}
-					</tbody>
-				</table>
-			</div>
-			if view.TotalCount > int64(len(view.Transactions)) {
-				<p class="text-xs text-neutral-500">
-					{ fmt.Sprintf("De eerste %d van %d regels worden getoond. Exporteer de CSV voor de volledige selectie.", len(view.Transactions), view.TotalCount) }
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<p class="text-sm text-neutral-600">
+					Huidig saldo: <strong class="font-semibold text-neutral-900">{ format.EuroCents(view.Account.BalanceCents) }</strong>
+					<span class="mx-2 text-neutral-300">·</span>
+					Laatst bijgewerkt: <strong class="font-semibold text-neutral-900">{ view.LastSyncLabel }</strong>
+					<span class="mx-2 text-neutral-300">·</span>
+					{ fmt.Sprintf("%d regels", view.TotalCount) } · totaal <strong class="font-medium text-neutral-900">{ format.EuroCents(view.TotalCents) }</strong>
 				</p>
+				<a href={ templ.URL(view.ExportHref) } class="inline-flex items-center justify-center gap-2 rounded-md bg-red-600 px-3 py-1.5 text-sm/6 font-semibold text-white shadow-xs transition-colors hover:bg-red-500">
+					Exporteer CSV
+				</a>
+			</div>
+
+			if len(view.Transactions) == 0 {
+				<div class="rounded-xl border border-stone-200 bg-stone-50 p-6 text-sm text-neutral-600">
+					Geen consumpties gevonden in de geselecteerde periode.
+				</div>
+			} else {
+				<div class="overflow-x-auto rounded-xl border border-stone-200">
+					<table class="min-w-full divide-y divide-stone-200 text-sm">
+						<thead class="bg-stone-50 text-left text-xs font-semibold uppercase tracking-wide text-neutral-500">
+							<tr>
+								<th class="px-4 py-3">Kassadag</th>
+								<th class="px-4 py-3">Besteld op</th>
+								<th class="px-4 py-3">Artikel</th>
+								<th class="px-4 py-3 text-right">Aantal</th>
+								<th class="px-4 py-3 text-right">Prijs per stuk</th>
+								<th class="px-4 py-3 text-right">Bedrag</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-stone-100 bg-white">
+							for _, transaction := range view.Transactions {
+								<tr>
+									<td class="whitespace-nowrap px-4 py-3 text-neutral-700">{ transaction.BusinessDate.Format("02-01-2006") }</td>
+									<td class="whitespace-nowrap px-4 py-3 text-neutral-700">
+										if transaction.OrderedAt.IsZero() {
+											<span class="text-neutral-400">—</span>
+										} else {
+											{ transaction.OrderedAt.In(beerdomain.Amsterdam()).Format("02-01-2006 15:04") }
+										}
+									</td>
+									<td class="px-4 py-3 text-neutral-900">{ transaction.ArticleName }</td>
+									<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-neutral-700">{ fmt.Sprintf("%d", transaction.Quantity) }</td>
+									<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-neutral-700">{ format.EuroCents(transaction.SinglePriceCents) }</td>
+									<td class="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-neutral-900">{ format.EuroCents(transaction.AmountCents) }</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+				if view.TotalCount > int64(len(view.Transactions)) {
+					<p class="text-xs text-neutral-500">
+						{ fmt.Sprintf("De eerste %d van %d regels worden getoond. Exporteer de CSV voor de volledige selectie.", len(view.Transactions), view.TotalCount) }
+					</p>
+				}
 			}
 		}
-	}
-
-	if len(view.Groups) > 0 {
-		<section class="space-y-3">
-			<h2 class="text-2xl font-semibold tracking-tight text-red-700">
-				if view.IsAdmin {
-					Groepsrekeningen
-				} else {
-					Mijn penningmeestergroepen
-				}
-			</h2>
-			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-				for _, group := range view.Groups {
-					<a href={ templ.URL(group.Href) } class="group flex h-full flex-col justify-between gap-3 rounded-xl border border-stone-200 bg-white p-5 shadow-sm transition-all hover:border-red-300 hover:shadow-md">
-						<div>
-							<h3 class="text-lg font-semibold text-neutral-900 group-hover:text-red-700">{ group.Name }</h3>
-							if group.HasAccount {
-								<p class="mt-1 text-sm text-neutral-500">Bekijk saldo en consumpties</p>
-							} else {
-								<p class="mt-1 text-sm text-neutral-500">Nog geen debiteurnummer gekoppeld</p>
-							}
-						</div>
-						<span class="inline-flex items-center gap-1 text-sm font-medium text-red-600">
-							Openen
-							@components.Icon("size-5 -rotate-45 transition-transform group-hover:rotate-0 icon-[line-md--arrow-right]")
-						</span>
-					</a>
-				}
-			</div>
-		</section>
-	}
+	</div>
 }

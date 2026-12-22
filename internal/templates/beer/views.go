@@ -6,12 +6,13 @@ import (
 	"sjb_site/internal/store"
 )
 
-type PresetLink struct {
+type BeerOption struct {
+	Value string
 	Label string
-	Href  string
 }
 
 type GroupLink struct {
+	Value      string
 	Name       string
 	Href       string
 	HasAccount bool
@@ -19,25 +20,20 @@ type GroupLink struct {
 
 // PageView is shared by the personal and group BEER pages.
 type PageView struct {
-	IsGroup         bool
-	GroupName       string
-	FilterAction    string
-	ExportHref      string
-	BackHref        string
-	Account         *store.BeerAccount
-	DebtorLabel     string
-	LastSyncLabel   string
-	LatestClosedDay string
-	From            time.Time
-	To              time.Time
-	FromValue       string
-	ToValue         string
-	Transactions    []store.BeerTransaction
-	TotalCount      int64
-	TotalCents      int64
-	DisplayLimit    int
-	Presets         []PresetLink
-	Groups          []GroupLink
-	IsAdmin         bool
-	Error           string
+	IsGroup       bool
+	SelectedBeer  string
+	BeerOptions   []BeerOption
+	FilterAction  string
+	ExportHref    string
+	Account       *store.BeerAccount
+	LastSyncLabel string
+	From          time.Time
+	To            time.Time
+	FromValue     string
+	ToValue       string
+	Transactions  []store.BeerTransaction
+	TotalCount    int64
+	TotalCents    int64
+	DisplayLimit  int
+	Error         string
 }
