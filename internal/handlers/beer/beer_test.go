@@ -278,8 +278,8 @@ func TestPersonalRendersAccountTransactionsTotalsAndDefaultRange(t *testing.T) {
 		"€ 12,34",
 		"Laatst bijgewerkt:",
 		"20-12-2026 10:16",
-		"20 december 2026",
-		"19 december 2026",
+		"Zondag 20 December 2026",
+		"Zaterdag 19 December 2026",
 		"Pils",
 		"Cola",
 		"2 × € 2,50",
@@ -429,8 +429,8 @@ func TestMemberBeerDailySummaryAndTableView(t *testing.T) {
 			`value="samenvatting" selected`,
 			`value="tabel"`,
 			"Samenvatting per kassadag",
-			"15 december 2026",
-			"16 december 2026",
+			"Dinsdag 15 December 2026",
+			"Woensdag 16 December 2026",
 			"Bier",
 			"Pul Bier",
 			"Zakje chips",
@@ -451,12 +451,12 @@ func TestMemberBeerDailySummaryAndTableView(t *testing.T) {
 				t.Fatalf("expected %q in daily summary", want)
 			}
 		}
-		for _, notWant := range []string{"Besteld op", "Prijs per stuk", "Bedrag", "Buiten selectie", "17 december 2026"} {
+		for _, notWant := range []string{"Besteld op", "Prijs per stuk", "Bedrag", "Buiten selectie", "Donderdag 17 December 2026"} {
 			if strings.Contains(body, notWant) {
 				t.Fatalf("did not expect %q in daily summary", notWant)
 			}
 		}
-		order := []string{"15 december 2026", "Bier", "15 × € 2,00", "€ 30,00", "Pul Bier", "5 × € 2,50", "€ 12,50", "Zakje chips", "3 × € 1,50", "€ 4,50", "Dagtotaal", "€ 47,00", "16 december 2026", "2 × € 2,00", "€ 4,00"}
+		order := []string{"Dinsdag 15 December 2026", "Bier", "15 × € 2,00", "€ 30,00", "Pul Bier", "5 × € 2,50", "€ 12,50", "Zakje chips", "3 × € 1,50", "€ 4,50", "Dagtotaal", "€ 47,00", "Woensdag 16 December 2026", "2 × € 2,00", "€ 4,00"}
 		last := -1
 		for _, token := range order {
 			index := strings.Index(body, token)
@@ -490,7 +490,7 @@ func TestMemberBeerDailySummaryAndTableView(t *testing.T) {
 				t.Fatalf("expected %q in table view", want)
 			}
 		}
-		if strings.Contains(body, "15 december 2026") || strings.Contains(body, "15 × € 2,00") || strings.Contains(body, "Dagtotaal") {
+		if strings.Contains(body, "Dinsdag 15 December 2026") || strings.Contains(body, "15 × € 2,00") || strings.Contains(body, "Dagtotaal") {
 			t.Fatalf("did not expect daily summary in table view")
 		}
 		if strings.Contains(body, "Buiten selectie") {
@@ -507,7 +507,7 @@ func TestMemberBeerDailySummaryAndTableView(t *testing.T) {
 			t.Fatalf("expected 200, got %d", summaryRec.Code)
 		}
 		summaryBody := html.UnescapeString(summaryRec.Body.String())
-		if !strings.Contains(summaryBody, "15 × € 2,00") || !strings.Contains(summaryBody, "15 december 2026") || !strings.Contains(summaryBody, "Dagtotaal") {
+		if !strings.Contains(summaryBody, "15 × € 2,00") || !strings.Contains(summaryBody, "Dinsdag 15 December 2026") || !strings.Contains(summaryBody, "Dagtotaal") {
 			t.Fatalf("expected daily summary partial, got %s", summaryBody)
 		}
 		if strings.Contains(summaryBody, "Besteld op") || strings.Contains(summaryBody, `name="weergave"`) {
@@ -527,7 +527,7 @@ func TestMemberBeerDailySummaryAndTableView(t *testing.T) {
 				t.Fatalf("expected %q in table HTMX partial", want)
 			}
 		}
-		if strings.Contains(tableBody, "15 december 2026") || strings.Contains(tableBody, `name="weergave"`) {
+		if strings.Contains(tableBody, "Dinsdag 15 December 2026") || strings.Contains(tableBody, `name="weergave"`) {
 			t.Fatalf("did not expect daily summary or form in table HTMX partial")
 		}
 	})
@@ -751,7 +751,7 @@ func TestPersonalBuildViewAppliesDisplayLimitAndLabels(t *testing.T) {
 		t.Fatalf("expected 200, got %d", rec.Code)
 	}
 	summaryBody := html.UnescapeString(rec.Body.String())
-	if !strings.Contains(summaryBody, "20 december 2026") || !strings.Contains(summaryBody, "505 × € 1,00") || !strings.Contains(summaryBody, "€ 505,00") {
+	if !strings.Contains(summaryBody, "Zondag 20 December 2026") || !strings.Contains(summaryBody, "505 × € 1,00") || !strings.Contains(summaryBody, "€ 505,00") {
 		t.Fatalf("expected uncapped daily summary, got %q", summaryBody)
 	}
 	if strings.Contains(summaryBody, "De eerste 500") || strings.Contains(summaryBody, "Besteld op") {

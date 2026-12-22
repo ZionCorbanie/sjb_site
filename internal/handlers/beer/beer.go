@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	beerdomain "sjb_site/internal/beer"
 	"sjb_site/internal/format"
@@ -380,12 +381,24 @@ func summarizeTransactionsByDay(transactions []store.BeerTransaction) []beertemp
 		})
 		summaries = append(summaries, beertemplates.DaySummary{
 			Date:       dayAgg.date,
-			DateLabel:  monday.Format(dayAgg.date, "2 January 2006", monday.LocaleNlNL),
+			DateLabel:  formatDaySummaryLabel(dayAgg.date),
 			Articles:   articles,
 			TotalCents: dayAgg.totalCents,
 		})
 	}
 	return summaries
+}
+
+func formatDaySummaryLabel(day time.Time) string {
+	parts := strings.Fields(monday.Format(day, "Monday 2 January 2006", monday.LocaleNlNL))
+	for i, part := range parts {
+		runes := []rune(part)
+		if len(runes) > 0 {
+			runes[0] = unicode.ToUpper(runes[0])
+			parts[i] = string(runes)
+		}
+	}
+	return strings.Join(parts, " ")
 }
 
 func (h *MemberHandler) buildView(r *http.Request, account *store.BeerAccount, from time.Time, to time.Time, options pageOptions) (beertemplates.PageView, error) {
