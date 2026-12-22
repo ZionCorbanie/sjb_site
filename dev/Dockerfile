@@ -44,6 +44,11 @@ RUN apk add --no-cache make gcc g++ curl nodejs npm ca-certificates tzdata \
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
 COPY dev/scripts/entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
