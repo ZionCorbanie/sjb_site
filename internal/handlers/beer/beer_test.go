@@ -16,6 +16,7 @@ import (
 	beerdomain "sjb_site/internal/beer"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
+	beertemplates "sjb_site/internal/templates/beer"
 	"sjb_site/internal/testutil/beerfake"
 
 	"github.com/go-chi/chi/v5"
@@ -264,6 +265,10 @@ func TestPersonalRendersAccountTransactionsTotalsAndDefaultRange(t *testing.T) {
 		`name="beer"`,
 		`value="persoonlijk"`,
 		"Persoonlijke Pas",
+		`name="weergave"`,
+		`value="samenvatting" selected`,
+		"Samenvatting per kassadag",
+		`value="tabel"`,
 		`hx-get="/leden/beer-en-pas"`,
 		`hx-target="#beer-results"`,
 		`hx-swap="innerHTML"`,
@@ -273,9 +278,10 @@ func TestPersonalRendersAccountTransactionsTotalsAndDefaultRange(t *testing.T) {
 		"€ 12,34",
 		"Laatst bijgewerkt:",
 		"20-12-2026 10:16",
-		"Pils",
-		"Cola",
-		"20-12-2026 21:00",
+		"20 december 2026",
+		"19 december 2026",
+		"2 Pils",
+		"1 Cola",
 		"2 regels",
 		"€ 7,00",
 		`value="2026-11-21"`,
@@ -288,6 +294,9 @@ func TestPersonalRendersAccountTransactionsTotalsAndDefaultRange(t *testing.T) {
 	}
 	for _, forbidden := range []string{
 		"Oude consumptie",
+		"Besteld op",
+		"Prijs per stuk",
+		"20-12-2026 21:00",
 		"Debiteurnummer",
 		"501",
 		"Laatste afgesloten kassadag",
@@ -382,6 +391,132 @@ func TestPersonalInvalidDateRangeShowsErrorAndFallsBackToDefault(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMemberBeerDailySummaryAndTableView(t *testing.T) {
+	beerStore := beerfake.NewStore()
+	account := seedMemberAccount(t, beerStore, 100, uintPtr(501), "Jan", 1234, false, time.Date(2026, 12, 20, 10, 16, 0, 0, beerdomain.Amsterdam()))
+	seedMemberDay(t, beerStore, "2026-12-15",
+		store.BeerTransaction{AccountID: account.ID, PosItemID: 1, ArticleName: "Bier", Quantity: 10, SinglePriceCents: 200, AmountCents: 2000},
+		store.BeerTransaction{AccountID: account.ID, PosItemID: 2, ArticleName: "Bier", Quantity: 5, SinglePriceCents: 200, AmountCents: 1000},
+		store.BeerTransaction{AccountID: account.ID, PosItemID: 3, ArticleName: "Pul Bier", Quantity: 5, SinglePriceCents: 250, AmountCents: 1250},
+		store.BeerTransaction{AccountID: account.ID, PosItemID: 4, ArticleName: "Zakje chips", Quantity: 3, SinglePriceCents: 150, AmountCents: 450},
+	)
+	seedMemberDay(t, beerStore, "2026-12-16",
+		store.BeerTransaction{AccountID: account.ID, PosItemID: 5, ArticleName: "Bier", Quantity: 2, SinglePriceCents: 200, AmountCents: 400},
+	)
+	seedMemberDay(t, beerStore, "2026-12-17",
+		store.BeerTransaction{AccountID: account.ID, PosItemID: 6, ArticleName: "Buiten selectie", Quantity: 4, AmountCents: 400},
+	)
+
+	handler := newMemberTestHandler(beerStore, nil, nil)
+	user := &store.User{ID: 7, DebtorNumber: uintPtr(501), UserType: "lid"}
+
+	t.Run("default is daily summary grouped by article", func(t *testing.T) {
+		req := memberRequest(http.MethodGet, "/leden/beer-en-pas?from=2026-12-15&to=2026-12-16", user)
+		rec := httptest.NewRecorder()
+		handler.Personal(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		body := html.UnescapeString(rec.Body.String())
+		for _, want := range []string{
+			`value="samenvatting" selected`,
+			`value="tabel"`,
+			"Samenvatting per kassadag",
+			"15 december 2026",
+			"16 december 2026",
+			"15 Bier",
+			"5 Pul Bier",
+			"3 Zakje chips",
+			"2 Bier",
+			"5 regels",
+			"€ 51,00",
+		} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("expected %q in daily summary", want)
+			}
+		}
+		for _, notWant := range []string{"Besteld op", "Prijs per stuk", "Bedrag", "Buiten selectie", "17 december 2026"} {
+			if strings.Contains(body, notWant) {
+				t.Fatalf("did not expect %q in daily summary", notWant)
+			}
+		}
+		order := []string{"15 december 2026", "15 Bier", "5 Pul Bier", "3 Zakje chips", "16 december 2026", "2 Bier"}
+		last := -1
+		for _, token := range order {
+			index := strings.Index(body, token)
+			if index <= last {
+				t.Fatalf("expected %q after previous summary item in %s", token, body)
+			}
+			last = index
+		}
+	})
+
+	t.Run("table view remains available", func(t *testing.T) {
+		req := memberRequest(http.MethodGet, "/leden/beer-en-pas?weergave=tabel&from=2026-12-15&to=2026-12-16", user)
+		rec := httptest.NewRecorder()
+		handler.Personal(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		body := html.UnescapeString(rec.Body.String())
+		for _, want := range []string{
+			`value="tabel" selected`,
+			"Besteld op",
+			"Prijs per stuk",
+			"Bedrag",
+			"15-12-2026",
+			"16-12-2026",
+			"Pul Bier",
+			"Zakje chips",
+			"5 regels",
+		} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("expected %q in table view", want)
+			}
+		}
+		if strings.Contains(body, "15 december 2026") || strings.Contains(body, "15 Bier") {
+			t.Fatalf("did not expect daily summary in table view")
+		}
+		if strings.Contains(body, "Buiten selectie") {
+			t.Fatalf("did not expect transaction outside selected range in table view")
+		}
+	})
+
+	t.Run("htmx responds with requested view partial", func(t *testing.T) {
+		summaryReq := memberRequest(http.MethodGet, "/leden/beer-en-pas?from=2026-12-15&to=2026-12-16", user)
+		summaryReq.Header.Set("HX-Request", "true")
+		summaryRec := httptest.NewRecorder()
+		handler.Personal(summaryRec, summaryReq)
+		if summaryRec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", summaryRec.Code)
+		}
+		summaryBody := html.UnescapeString(summaryRec.Body.String())
+		if !strings.Contains(summaryBody, "15 Bier") || !strings.Contains(summaryBody, "15 december 2026") {
+			t.Fatalf("expected daily summary partial, got %s", summaryBody)
+		}
+		if strings.Contains(summaryBody, "Besteld op") || strings.Contains(summaryBody, `name="weergave"`) {
+			t.Fatalf("did not expect table or form in summary HTMX partial")
+		}
+
+		tableReq := memberRequest(http.MethodGet, "/leden/beer-en-pas?weergave=tabel&from=2026-12-15&to=2026-12-16", user)
+		tableReq.Header.Set("HX-Request", "true")
+		tableRec := httptest.NewRecorder()
+		handler.Personal(tableRec, tableReq)
+		if tableRec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", tableRec.Code)
+		}
+		tableBody := html.UnescapeString(tableRec.Body.String())
+		for _, want := range []string{"Besteld op", "Prijs per stuk", "15-12-2026"} {
+			if !strings.Contains(tableBody, want) {
+				t.Fatalf("expected %q in table HTMX partial", want)
+			}
+		}
+		if strings.Contains(tableBody, "15 december 2026") || strings.Contains(tableBody, `name="weergave"`) {
+			t.Fatalf("did not expect daily summary or form in table HTMX partial")
+		}
+	})
 }
 
 func TestPersonalWithoutDebtorShowsEmptyState(t *testing.T) {
@@ -572,12 +707,16 @@ func TestPersonalBuildViewAppliesDisplayLimitAndLabels(t *testing.T) {
 	view, err := handler.buildView(req, &account, from, to, pageOptions{
 		filterAction: "/leden/beer-en-pas",
 		exportBase:   "/leden/beer-en-pas/export.csv",
+		viewMode:     beertemplates.ViewModeTable,
 	})
 	if err != nil {
 		t.Fatalf("buildView: %v", err)
 	}
 	if view.TotalCount != 505 || len(view.Transactions) != 500 || view.TotalCents != 50500 {
 		t.Fatalf("unexpected totals/cap: count=%d displayed=%d total=%d", view.TotalCount, len(view.Transactions), view.TotalCents)
+	}
+	if view.ViewMode != beertemplates.ViewModeTable || len(view.ViewOptions) != 2 {
+		t.Fatalf("unexpected view mode/options: %q %+v", view.ViewMode, view.ViewOptions)
 	}
 	if view.LastSyncLabel != "Nog niet" {
 		t.Fatalf("unexpected sync label %q", view.LastSyncLabel)
@@ -589,15 +728,34 @@ func TestPersonalBuildViewAppliesDisplayLimitAndLabels(t *testing.T) {
 		t.Fatalf("unexpected export href %q", view.ExportHref)
 	}
 
-	// Rendering with more than 500 rows shows the cap notice.
-	req = memberRequest(http.MethodGet, "/leden/beer-en-pas", &store.User{ID: 7, DebtorNumber: uintPtr(501), UserType: "lid"})
+	// Default summary view aggregates all rows and is not capped at 500.
+	req = memberRequest(http.MethodGet, "/leden/beer-en-pas?from=2026-11-21&to=2026-12-20", &store.User{ID: 7, DebtorNumber: uintPtr(501), UserType: "lid"})
 	rec := httptest.NewRecorder()
 	handler.Personal(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", rec.Code)
 	}
-	if !strings.Contains(rec.Body.String(), "De eerste 500 van 505 regels worden getoond") {
-		t.Fatalf("expected display cap notice in rendered page")
+	summaryBody := html.UnescapeString(rec.Body.String())
+	if !strings.Contains(summaryBody, "20 december 2026") || !strings.Contains(summaryBody, "505 Pils") {
+		t.Fatalf("expected uncapped daily summary, got %q", summaryBody)
+	}
+	if strings.Contains(summaryBody, "De eerste 500") || strings.Contains(summaryBody, "Besteld op") {
+		t.Fatalf("did not expect capped table in default summary view")
+	}
+
+	// Explicit table view keeps the cap notice.
+	req = memberRequest(http.MethodGet, "/leden/beer-en-pas?weergave=tabel&from=2026-11-21&to=2026-12-20", &store.User{ID: 7, DebtorNumber: uintPtr(501), UserType: "lid"})
+	rec = httptest.NewRecorder()
+	handler.Personal(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	tableBody := html.UnescapeString(rec.Body.String())
+	if !strings.Contains(tableBody, "De eerste 500 van 505 regels worden getoond") || !strings.Contains(tableBody, "Besteld op") {
+		t.Fatalf("expected display cap notice in table view")
+	}
+	if !strings.Contains(tableBody, `value="tabel" selected`) {
+		t.Fatalf("expected table option selected in table view")
 	}
 
 	// Account without debtor number and with update time uses fallback labels.

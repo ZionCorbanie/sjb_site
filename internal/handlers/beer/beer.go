@@ -19,6 +19,7 @@ import (
 	pagetemplates "sjb_site/internal/templates/pages"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/goodsign/monday"
 )
 
 const (
@@ -163,6 +164,7 @@ func (h *MemberHandler) renderMemberBeer(w http.ResponseWriter, r *http.Request,
 		isGroup:      selection.IsGroup,
 		filterAction: "/leden/beer-en-pas",
 		exportBase:   exportBase,
+		viewMode:     parseBeerViewMode(r.URL.Query().Get("weergave")),
 	})
 	if err != nil {
 		http.Error(w, "Error getting BEER transactions", http.StatusInternalServerError)
@@ -296,9 +298,80 @@ type pageOptions struct {
 	isGroup      bool
 	filterAction string
 	exportBase   string
+	viewMode     string
+}
+
+func parseBeerViewMode(raw string) string {
+	if strings.EqualFold(strings.TrimSpace(raw), beertemplates.ViewModeTable) {
+		return beertemplates.ViewModeTable
+	}
+	return beertemplates.ViewModeSummary
+}
+
+func beerViewOptions() []beertemplates.ViewOption {
+	return []beertemplates.ViewOption{
+		{Value: beertemplates.ViewModeSummary, Label: "Samenvatting per kassadag"},
+		{Value: beertemplates.ViewModeTable, Label: "Tabel"},
+	}
+}
+
+func summarizeTransactionsByDay(transactions []store.BeerTransaction) []beertemplates.DaySummary {
+	type dayAggregate struct {
+		date   time.Time
+		totals map[string]int
+	}
+	order := []string{}
+	days := make(map[string]*dayAggregate)
+	for _, transaction := range transactions {
+		day := beerdomain.NormalizeDate(transaction.BusinessDate)
+		key := beerdomain.FormatDate(day)
+		dayAgg, ok := days[key]
+		if !ok {
+			dayAgg = &dayAggregate{date: day, totals: map[string]int{}}
+			days[key] = dayAgg
+			order = append(order, key)
+		}
+		name := strings.TrimSpace(transaction.ArticleName)
+		if name == "" {
+			name = "Onbekend artikel"
+		}
+		dayAgg.totals[name] += transaction.Quantity
+	}
+	sort.Strings(order)
+
+	summaries := make([]beertemplates.DaySummary, 0, len(order))
+	for _, key := range order {
+		dayAgg := days[key]
+		articles := make([]beertemplates.ArticleQuantity, 0, len(dayAgg.totals))
+		for name, quantity := range dayAgg.totals {
+			if quantity == 0 {
+				continue
+			}
+			articles = append(articles, beertemplates.ArticleQuantity{Name: name, Quantity: quantity})
+		}
+		if len(articles) == 0 {
+			continue
+		}
+		sort.Slice(articles, func(i, j int) bool {
+			if articles[i].Quantity != articles[j].Quantity {
+				return articles[i].Quantity > articles[j].Quantity
+			}
+			return strings.ToLower(articles[i].Name) < strings.ToLower(articles[j].Name)
+		})
+		summaries = append(summaries, beertemplates.DaySummary{
+			Date:      dayAgg.date,
+			DateLabel: monday.Format(dayAgg.date, "2 January 2006", monday.LocaleNlNL),
+			Articles:  articles,
+		})
+	}
+	return summaries
 }
 
 func (h *MemberHandler) buildView(r *http.Request, account *store.BeerAccount, from time.Time, to time.Time, options pageOptions) (beertemplates.PageView, error) {
+	viewMode := options.viewMode
+	if viewMode != beertemplates.ViewModeTable {
+		viewMode = beertemplates.ViewModeSummary
+	}
 	view := beertemplates.PageView{
 		IsGroup:      options.isGroup,
 		FilterAction: options.filterAction,
@@ -309,18 +382,28 @@ func (h *MemberHandler) buildView(r *http.Request, account *store.BeerAccount, f
 		FromValue:    beerdomain.FormatDate(from),
 		ToValue:      beerdomain.FormatDate(to),
 		DisplayLimit: displayLimit,
+		ViewMode:     viewMode,
+		ViewOptions:  beerViewOptions(),
 	}
 	if account == nil {
 		return view, nil
 	}
 
-	transactions, count, total, err := h.beerStore.GetBeerTransactions(account.ID, from, to, displayLimit, 0)
+	limit := displayLimit
+	if viewMode == beertemplates.ViewModeSummary {
+		limit = 0
+	}
+	transactions, count, total, err := h.beerStore.GetBeerTransactions(account.ID, from, to, limit, 0)
 	if err != nil {
 		return beertemplates.PageView{}, err
 	}
-	view.Transactions = transactions
 	view.TotalCount = count
 	view.TotalCents = total
+	if viewMode == beertemplates.ViewModeTable {
+		view.Transactions = transactions
+	} else {
+		view.DaySummaries = summarizeTransactionsByDay(transactions)
+	}
 	if account.UpdatedAt.IsZero() {
 		view.LastSyncLabel = "Nog niet"
 	} else {

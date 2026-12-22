@@ -14,7 +14,7 @@ templ MemberBeerDashboard(view PageView) {
 			id="beer-filter-form"
 			action={ view.FilterAction }
 			method="get"
-			class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-end"
+			class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto_auto] lg:items-end"
 			hx-get={ view.FilterAction }
 			hx-target="#beer-results"
 			hx-swap="innerHTML"
@@ -26,6 +26,14 @@ templ MemberBeerDashboard(view PageView) {
 				<select id="beer-select" name="beer" class={ components.AdminFieldSelectClass }>
 					for _, option := range view.BeerOptions {
 						<option value={ option.Value } selected?={ option.Value == view.SelectedBeer }>{ option.Label }</option>
+					}
+				</select>
+			</div>
+			<div>
+				<label for="beer-view" class="block text-sm/6 font-medium text-gray-900">Weergave</label>
+				<select id="beer-view" name="weergave" class={ components.AdminFieldSelectClass }>
+					for _, option := range view.ViewOptions {
+						<option value={ option.Value } selected?={ option.Value == view.ViewMode }>{ option.Label }</option>
 					}
 				</select>
 			</div>
@@ -77,47 +85,68 @@ templ BeerResults(view PageView) {
 				</a>
 			</div>
 
-			if len(view.Transactions) == 0 {
-				<div class="rounded-xl border border-stone-200 bg-stone-50 p-6 text-sm text-neutral-600">
-					Geen consumpties gevonden in de geselecteerde periode.
-				</div>
-			} else {
-				<div class="overflow-x-auto rounded-xl border border-stone-200">
-					<table class="min-w-full divide-y divide-stone-200 text-sm">
-						<thead class="bg-stone-50 text-left text-xs font-semibold uppercase tracking-wide text-neutral-500">
-							<tr>
-								<th class="px-4 py-3">Kassadag</th>
-								<th class="px-4 py-3">Besteld op</th>
-								<th class="px-4 py-3">Artikel</th>
-								<th class="px-4 py-3 text-right">Aantal</th>
-								<th class="px-4 py-3 text-right">Prijs per stuk</th>
-								<th class="px-4 py-3 text-right">Bedrag</th>
-							</tr>
-						</thead>
-						<tbody class="divide-y divide-stone-100 bg-white">
-							for _, transaction := range view.Transactions {
+			if view.ViewMode == ViewModeTable {
+				if len(view.Transactions) == 0 {
+					<div class="rounded-xl border border-stone-200 bg-stone-50 p-6 text-sm text-neutral-600">
+						Geen consumpties gevonden in de geselecteerde periode.
+					</div>
+				} else {
+					<div class="overflow-x-auto rounded-xl border border-stone-200">
+						<table class="min-w-full divide-y divide-stone-200 text-sm">
+							<thead class="bg-stone-50 text-left text-xs font-semibold uppercase tracking-wide text-neutral-500">
 								<tr>
-									<td class="whitespace-nowrap px-4 py-3 text-neutral-700">{ transaction.BusinessDate.Format("02-01-2006") }</td>
-									<td class="whitespace-nowrap px-4 py-3 text-neutral-700">
-										if transaction.OrderedAt.IsZero() {
-											<span class="text-neutral-400">—</span>
-										} else {
-											{ transaction.OrderedAt.In(beerdomain.Amsterdam()).Format("02-01-2006 15:04") }
-										}
-									</td>
-									<td class="px-4 py-3 text-neutral-900">{ transaction.ArticleName }</td>
-									<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-neutral-700">{ fmt.Sprintf("%d", transaction.Quantity) }</td>
-									<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-neutral-700">{ format.EuroCents(transaction.SinglePriceCents) }</td>
-									<td class="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-neutral-900">{ format.EuroCents(transaction.AmountCents) }</td>
+									<th class="px-4 py-3">Kassadag</th>
+									<th class="px-4 py-3">Besteld op</th>
+									<th class="px-4 py-3">Artikel</th>
+									<th class="px-4 py-3 text-right">Aantal</th>
+									<th class="px-4 py-3 text-right">Prijs per stuk</th>
+									<th class="px-4 py-3 text-right">Bedrag</th>
 								</tr>
-							}
-						</tbody>
-					</table>
-				</div>
-				if view.TotalCount > int64(len(view.Transactions)) {
-					<p class="text-xs text-neutral-500">
-						{ fmt.Sprintf("De eerste %d van %d regels worden getoond. Exporteer de CSV voor de volledige selectie.", len(view.Transactions), view.TotalCount) }
-					</p>
+							</thead>
+							<tbody class="divide-y divide-stone-100 bg-white">
+								for _, transaction := range view.Transactions {
+									<tr>
+										<td class="whitespace-nowrap px-4 py-3 text-neutral-700">{ transaction.BusinessDate.Format("02-01-2006") }</td>
+										<td class="whitespace-nowrap px-4 py-3 text-neutral-700">
+											if transaction.OrderedAt.IsZero() {
+												<span class="text-neutral-400">—</span>
+											} else {
+												{ transaction.OrderedAt.In(beerdomain.Amsterdam()).Format("02-01-2006 15:04") }
+											}
+										</td>
+										<td class="px-4 py-3 text-neutral-900">{ transaction.ArticleName }</td>
+										<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-neutral-700">{ fmt.Sprintf("%d", transaction.Quantity) }</td>
+										<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-neutral-700">{ format.EuroCents(transaction.SinglePriceCents) }</td>
+										<td class="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-neutral-900">{ format.EuroCents(transaction.AmountCents) }</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+					if view.TotalCount > int64(len(view.Transactions)) {
+						<p class="text-xs text-neutral-500">
+							{ fmt.Sprintf("De eerste %d van %d regels worden getoond. Exporteer de CSV voor de volledige selectie.", len(view.Transactions), view.TotalCount) }
+						</p>
+					}
+				}
+			} else {
+				if len(view.DaySummaries) == 0 {
+					<div class="rounded-xl border border-stone-200 bg-stone-50 p-6 text-sm text-neutral-600">
+						Geen consumpties gevonden in de geselecteerde periode.
+					</div>
+				} else {
+					<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+						for _, day := range view.DaySummaries {
+							<div class="rounded-xl border border-stone-200 bg-white p-4">
+								<h3 class="text-base font-semibold text-neutral-900">{ day.DateLabel }</h3>
+								<ul class="mt-2 space-y-1 text-sm text-neutral-700">
+									for _, article := range day.Articles {
+										<li>{ fmt.Sprintf("%d %s", article.Quantity, article.Name) }</li>
+									}
+								</ul>
+							</div>
+						}
+					</div>
 				}
 			}
 		}

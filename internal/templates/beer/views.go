@@ -6,7 +6,17 @@ import (
 	"sjb_site/internal/store"
 )
 
+const (
+	ViewModeSummary = "samenvatting"
+	ViewModeTable   = "tabel"
+)
+
 type BeerOption struct {
+	Value string
+	Label string
+}
+
+type ViewOption struct {
 	Value string
 	Label string
 }
@@ -18,11 +28,24 @@ type GroupLink struct {
 	HasAccount bool
 }
 
+type ArticleQuantity struct {
+	Name     string
+	Quantity int
+}
+
+type DaySummary struct {
+	Date      time.Time
+	DateLabel string
+	Articles  []ArticleQuantity
+}
+
 // PageView is shared by the personal and group BEER pages.
 type PageView struct {
 	IsGroup       bool
 	SelectedBeer  string
 	BeerOptions   []BeerOption
+	ViewMode      string
+	ViewOptions   []ViewOption
 	FilterAction  string
 	ExportHref    string
 	Account       *store.BeerAccount
@@ -32,6 +55,7 @@ type PageView struct {
 	FromValue     string
 	ToValue       string
 	Transactions  []store.BeerTransaction
+	DaySummaries  []DaySummary
 	TotalCount    int64
 	TotalCents    int64
 	DisplayLimit  int
