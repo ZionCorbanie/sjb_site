@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"mime"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,6 +25,31 @@ import (
 )
 
 const defaultMediaBanner = "/static/img/soosieteit.jpg"
+
+var mediaContentTypes = map[string]string{
+	".jpg":  "image/jpeg",
+	".jpeg": "image/jpeg",
+	".png":  "image/png",
+	".gif":  "image/gif",
+	".webp": "image/webp",
+	".avif": "image/avif",
+	".mp4":  "video/mp4",
+	".m4v":  "video/mp4",
+	".webm": "video/webm",
+	".mov":  "video/quicktime",
+	".ogv":  "video/ogg",
+}
+
+func mediaContentType(filename string) string {
+	ext := strings.ToLower(filepath.Ext(filename))
+	if contentType, ok := mediaContentTypes[ext]; ok {
+		return contentType
+	}
+	if contentType := mime.TypeByExtension(ext); contentType != "" {
+		return contentType
+	}
+	return "application/octet-stream"
+}
 
 type Handler struct {
 	albumStore store.MediaAlbumStore
@@ -327,6 +354,7 @@ func (h *Handler) Album(w http.ResponseWriter, r *http.Request) {
 		ThumbnailURL: thumbnailURL,
 		Items:        items,
 		IsDraft:      !album.Published,
+		CanManage:    canManageAlbums(r),
 	}))
 }
 
@@ -361,9 +389,9 @@ func (h *Handler) Viewer(w http.ResponseWriter, r *http.Request) {
 	}
 	file.Close()
 
-	manifest, err := h.files.LoadManifest(album.Directory)
-	if err != nil {
-		h.enqueue(album.Directory)
+	manifest, files, indexErr := h.loadAlbumIndex(album.Directory)
+	if indexErr != nil {
+		slog.Warn("Media-album index lezen voor viewer mislukt", slog.Uint64("album_id", uint64(albumID)), slog.Any("err", indexErr))
 	}
 	kind, _ := mediafiles.FileKind(filename)
 	fullURL := mediaFileURL(album.ID, filename)
@@ -376,11 +404,31 @@ func (h *Handler) Viewer(w http.ResponseWriter, r *http.Request) {
 			thumbnailURL = mediaThumbnailURL(album.ID, item.Thumbnail)
 		}
 	}
+
+	var prevURL, nextURL, positionLabel string
+	if indexErr == nil {
+		items := albumItems(album, manifest, files)
+		for index, item := range items {
+			if item.Name != filename {
+				continue
+			}
+			positionLabel = fmt.Sprintf("%d / %d", index+1, len(items))
+			if len(items) > 1 {
+				prevURL = items[(index-1+len(items))%len(items)].ViewerURL
+				nextURL = items[(index+1)%len(items)].ViewerURL
+			}
+			break
+		}
+	}
+
 	handlers.RenderTemplate(w, r, mediatemplates.MediaViewer(mediatemplates.MediaViewerView{
-		Name:         filename,
-		FullURL:      fullURL,
-		ThumbnailURL: thumbnailURL,
-		IsVideo:      kind == mediafiles.FileKindVideo,
+		Name:          filename,
+		FullURL:       fullURL,
+		ThumbnailURL:  thumbnailURL,
+		IsVideo:       kind == mediafiles.FileKindVideo,
+		PrevURL:       prevURL,
+		NextURL:       nextURL,
+		PositionLabel: positionLabel,
 	}))
 }
 
@@ -411,6 +459,7 @@ func (h *Handler) Thumbnail(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
+	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
@@ -448,6 +497,7 @@ func (h *Handler) File(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
+	w.Header().Set("Content-Type", mediaContentType(filename))
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	http.ServeContent(w, r, info.Name(), info.ModTime(), file)

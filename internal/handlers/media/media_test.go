@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -348,8 +349,19 @@ func TestAlbumPageShowsPhotosAndVideosWithInternalFileURLs(t *testing.T) {
 	if strings.Contains(body, "<source src=") {
 		t.Fatalf("album grid should not embed full videos; opening the viewer should load them")
 	}
+	if strings.Contains(body, "Album aanpassen") || strings.Contains(body, `href="/media/beheer/`) {
+		t.Fatalf("regular member should not see album edit button")
+	}
 	if !f.enqueuer.has("gala") {
 		t.Fatalf("album without manifest should enqueue background indexing")
+	}
+
+	managerRec := httptest.NewRecorder()
+	f.handler.Album(managerRec, mediaRequest(http.MethodGet, "/media/fotos/7", nil, map[string]string{"albumId": "7"},
+		&store.User{ID: 7, UserType: "lid"}, []string{store.PermissionMediaAlbumsManage}))
+	managerBody := managerRec.Body.String()
+	if managerRec.Code != http.StatusOK || !strings.Contains(managerBody, `href="/media/beheer/7"`) || !strings.Contains(managerBody, "Album aanpassen") {
+		t.Fatalf("album manager should see edit button, status=%d", managerRec.Code)
 	}
 
 	photoViewerReq := mediaRequest(http.MethodGet, "/media/foto/x", nil, map[string]string{"albumId": "7", "*": "foto.jpg"}, &store.User{ID: 7}, nil)
@@ -405,6 +417,7 @@ func TestMediaFileServesOnlySupportedFilesInsideAlbum(t *testing.T) {
 	album := store.MediaAlbum{ID: 5, Name: "Feest", Directory: "feest", Published: true}
 	f := newMediaTestFixture(t, album)
 	writeMediaFile(t, filepath.Join(f.root, "feest", "foto.jpg"), "jpeg-inhoud", time.Now())
+	writeMediaFile(t, filepath.Join(f.root, "feest", "clip.mp4"), "video-inhoud", time.Now())
 	writeMediaFile(t, filepath.Join(f.root, "feest", "notitie.txt"), "geheim", time.Now())
 	outside := filepath.Join(t.TempDir(), "buiten.jpg")
 	writeMediaFile(t, outside, "buiten", time.Now())
@@ -421,8 +434,26 @@ func TestMediaFileServesOnlySupportedFilesInsideAlbum(t *testing.T) {
 	if got := rec.Header().Get("Cache-Control"); !strings.Contains(got, "private") {
 		t.Fatalf("Cache-Control = %q, want private", got)
 	}
+	if got := rec.Header().Get("Content-Type"); got != "image/jpeg" {
+		t.Fatalf("Content-Type = %q, want image/jpeg", got)
+	}
 	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
 		t.Fatalf("X-Content-Type-Options = %q", got)
+	}
+
+	// The global HTML middleware sets text/html before file handlers run; media
+	// responses must override it so originals open correctly in a new tab.
+	htmlWrapped := middleware.TextHTMLMiddleware(http.HandlerFunc(f.handler.File))
+	for filename, wantType := range map[string]string{"foto.jpg": "image/jpeg", "clip.mp4": "video/mp4"} {
+		wrappedRec := httptest.NewRecorder()
+		htmlWrapped.ServeHTTP(wrappedRec, mediaRequest(http.MethodGet, "/media/bestand/5/"+filename, nil,
+			map[string]string{"albumId": "5", "filename": filename}, &store.User{ID: 7}, nil))
+		if wrappedRec.Code != http.StatusOK {
+			t.Fatalf("wrapped file %q status=%d", filename, wrappedRec.Code)
+		}
+		if got := wrappedRec.Header().Get("Content-Type"); got != wantType {
+			t.Fatalf("wrapped file %q Content-Type = %q, want %q", filename, got, wantType)
+		}
 	}
 
 	for _, tc := range []struct {
@@ -1199,6 +1230,9 @@ func TestManifestAndThumbnailsDriveFastAlbumRenderingAndViewer(t *testing.T) {
 	if thumbRec.Code != http.StatusOK || thumbRec.Body.String() != "thumb:foto.jpg" {
 		t.Fatalf("thumbnail response status=%d body=%q", thumbRec.Code, thumbRec.Body.String())
 	}
+	if got := thumbRec.Header().Get("Content-Type"); got != "image/jpeg" {
+		t.Fatalf("thumbnail Content-Type = %q, want image/jpeg", got)
+	}
 	if !strings.Contains(thumbRec.Header().Get("Cache-Control"), "max-age=86400") {
 		t.Fatalf("thumbnail should be cacheable privately")
 	}
@@ -1213,6 +1247,10 @@ func TestManifestAndThumbnailsDriveFastAlbumRenderingAndViewer(t *testing.T) {
 		`opacity-0`,
 		`onload="this.classList.remove('opacity-0')"`,
 		`onerror="this.remove()"`,
+		`data-media-prev`,
+		`data-media-next`,
+		`hx-get="/media/foto/7/sub/clip.mp4"`,
+		"2 / 2",
 	} {
 		if !strings.Contains(viewerBody, want) {
 			t.Fatalf("photo viewer does not contain %q", want)
@@ -1234,6 +1272,62 @@ func TestManifestAndThumbnailsDriveFastAlbumRenderingAndViewer(t *testing.T) {
 		map[string]string{"albumId": "7", "thumbnail": "bestaat-niet.jpg"}, &store.User{ID: 7}, nil))
 	if missingThumbRec.Code != http.StatusNotFound {
 		t.Fatalf("missing thumbnail status=%d, want 404", missingThumbRec.Code)
+	}
+}
+
+func TestViewerNavigationWrapsAndShowsPosition(t *testing.T) {
+	f := newMediaTestFixture(t, store.MediaAlbum{ID: 7, Name: "Gala", Directory: "gala", Published: true})
+	writeMediaFile(t, filepath.Join(f.root, "gala", "a.jpg"), "a", time.Date(2025, 6, 1, 12, 0, 0, 0, time.UTC))
+	writeMediaFile(t, filepath.Join(f.root, "gala", "b.png"), "b", time.Date(2025, 6, 2, 12, 0, 0, 0, time.UTC))
+	writeMediaFile(t, filepath.Join(f.root, "gala", "c.mp4"), "c", time.Date(2025, 6, 3, 12, 0, 0, 0, time.UTC))
+
+	prevPattern := regexp.MustCompile(`data-media-prev[^>]*hx-get="([^"]+)"`)
+	nextPattern := regexp.MustCompile(`data-media-next[^>]*hx-get="([^"]+)"`)
+	cases := []struct {
+		filename     string
+		wantPrev     string
+		wantNext     string
+		wantPosition string
+	}{
+		{filename: "c.mp4", wantPrev: "/media/foto/7/a.jpg", wantNext: "/media/foto/7/b.png", wantPosition: "1 / 3"},
+		{filename: "b.png", wantPrev: "/media/foto/7/c.mp4", wantNext: "/media/foto/7/a.jpg", wantPosition: "2 / 3"},
+		{filename: "a.jpg", wantPrev: "/media/foto/7/b.png", wantNext: "/media/foto/7/c.mp4", wantPosition: "3 / 3"},
+	}
+	for _, tc := range cases {
+		rec := httptest.NewRecorder()
+		f.handler.Viewer(rec, mediaRequest(http.MethodGet, "/media/foto/7/x", nil,
+			map[string]string{"albumId": "7", "*": tc.filename}, &store.User{ID: 7}, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("viewer %q status=%d", tc.filename, rec.Code)
+		}
+		body := rec.Body.String()
+		prev := prevPattern.FindStringSubmatch(body)
+		if len(prev) != 2 || prev[1] != tc.wantPrev {
+			t.Fatalf("viewer %q prev = %v, want %q", tc.filename, prev, tc.wantPrev)
+		}
+		next := nextPattern.FindStringSubmatch(body)
+		if len(next) != 2 || next[1] != tc.wantNext {
+			t.Fatalf("viewer %q next = %v, want %q", tc.filename, next, tc.wantNext)
+		}
+		if !strings.Contains(body, ">"+tc.wantPosition+"</span>") {
+			t.Fatalf("viewer %q does not show position %q", tc.filename, tc.wantPosition)
+		}
+		if !strings.Contains(body, `data-media-close`) {
+			t.Fatalf("viewer %q should expose close control", tc.filename)
+		}
+	}
+
+	single := newMediaTestFixture(t, store.MediaAlbum{ID: 8, Name: "Solo", Directory: "solo", Published: true})
+	writeMediaFile(t, filepath.Join(single.root, "solo", "solo.jpg"), "solo", time.Now())
+	singleRec := httptest.NewRecorder()
+	single.handler.Viewer(singleRec, mediaRequest(http.MethodGet, "/media/foto/8/x", nil,
+		map[string]string{"albumId": "8", "*": "solo.jpg"}, &store.User{ID: 7}, nil))
+	singleBody := singleRec.Body.String()
+	if strings.Contains(singleBody, "data-media-prev") || strings.Contains(singleBody, "data-media-next") {
+		t.Fatalf("single-item album should not render previous/next controls")
+	}
+	if !strings.Contains(singleBody, ">1 / 1</span>") {
+		t.Fatalf("single-item viewer should show 1 / 1")
 	}
 }
 

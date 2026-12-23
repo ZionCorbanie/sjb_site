@@ -89,7 +89,7 @@ De mediaomgeving is **alleen voor ingelogde leden** en staat niet openbaar. In d
 * `/media/muziek` - muziekpagina.
 * `/media/bestand/{albumId}/{pad}` - beveiligde weergave van het originele mediabestand voor ingelogde leden, ook voor mediabestanden in submappen.
 * `/media/thumbnail/{albumId}/{thumbnail}` - beveiligde weergave van een gegenereerde JPEG-thumbnail.
-* `/media/foto/{albumId}/{pad}` - HTMX-fragment voor de fotoviewer.
+* `/media/foto/{albumId}/{pad}` - HTMX-fragment voor de fotoviewer. Via de pijltjesknoppen of toetsenbordpijltjes ga je naar de vorige/volgende media in het album; Escape of de sluitknop sluit de viewer.
 
 Media staan op een gemounte mediaopslag (mass storage). Zet `MEDIA_ROOT` op het pad van de mount (standaard `./media`). Elke albummap staat onder deze root; ondersteunde bestanden in de map en submappen worden automatisch herkend en getoond. Ondersteunde fotoformaten zijn `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` en `.avif`; videoformaten zijn `.mp4`, `.webm`, `.mov`, `.m4v` en `.ogv`.
 

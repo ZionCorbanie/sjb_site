@@ -20,6 +20,31 @@
     return Boolean(element) && element.style.display !== "none";
   }
 
+  function closeMediaViewer() {
+    var viewer = document.getElementById("media-viewer");
+    if (viewer) {
+      viewer.innerHTML = "";
+    }
+  }
+
+  function navigateMediaViewer(selector) {
+    var viewer = document.getElementById("media-viewer");
+    if (!viewer) {
+      return false;
+    }
+    var control = viewer.querySelector(selector);
+    if (!control || control.disabled) {
+      return false;
+    }
+    control.click();
+    return true;
+  }
+
+  function mediaViewerIsOpen() {
+    var viewer = document.getElementById("media-viewer");
+    return Boolean(viewer && viewer.querySelector("[data-media-viewer]"));
+  }
+
   function setExpanded(element, expanded) {
     if (element) {
       element.setAttribute("aria-expanded", expanded ? "true" : "false");
@@ -83,6 +108,12 @@
   }
 
   document.addEventListener("click", function (event) {
+    var mediaClose = closest(event.target, "[data-media-close]");
+    if (mediaClose) {
+      closeMediaViewer();
+      return;
+    }
+
     var navOpen = closest(event.target, "[data-nav-open]");
     if (navOpen) {
       setMobileNav(closest(navOpen, "[data-nav]"), true);
@@ -218,6 +249,23 @@
   });
 
   document.addEventListener("keydown", function (event) {
+    if (mediaViewerIsOpen()) {
+      var target = event.target;
+      var editable = Boolean(target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || "")));
+      if (!editable && event.key === "ArrowLeft" && navigateMediaViewer("[data-media-prev]")) {
+        event.preventDefault();
+        return;
+      }
+      if (!editable && event.key === "ArrowRight" && navigateMediaViewer("[data-media-next]")) {
+        event.preventDefault();
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeMediaViewer();
+        return;
+      }
+    }
     if (event.key !== "Escape") {
       return;
     }

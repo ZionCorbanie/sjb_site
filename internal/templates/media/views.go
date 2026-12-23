@@ -39,13 +39,17 @@ type AlbumView struct {
 	ThumbnailURL string
 	Items        []AlbumItemView
 	IsDraft      bool
+	CanManage    bool
 }
 
 type MediaViewerView struct {
-	Name         string
-	FullURL      string
-	ThumbnailURL string
-	IsVideo      bool
+	Name          string
+	FullURL       string
+	ThumbnailURL  string
+	IsVideo       bool
+	PrevURL       string
+	NextURL       string
+	PositionLabel string
 }
 
 type AdminAlbumItemView struct {
