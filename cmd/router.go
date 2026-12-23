@@ -36,6 +36,7 @@ type routerDeps struct {
 	appBaseURL        string
 	passwordResetTTL  time.Duration
 	mediaFiles        *mediafiles.Service
+	mediaProcessor    mediafiles.AlbumEnqueuer
 }
 
 // newRouter builds the full route tree. Routes are grouped by access level:
@@ -218,11 +219,13 @@ func registerMediaRoutes(r chi.Router, d routerDeps) {
 	handler := mediahandler.NewHandler(mediahandler.HandlerParams{
 		AlbumStore: d.stores.mediaAlbums,
 		Files:      d.mediaFiles,
+		Processor:  d.mediaProcessor,
 	})
 	manageHandler := mediahandler.NewManageHandler(mediahandler.ManageHandlerParams{
 		AlbumStore:    d.stores.mediaAlbums,
 		Files:         d.mediaFiles,
 		ActivityStore: d.stores.activity,
+		Processor:     d.mediaProcessor,
 	})
 
 	r.Route("/media", func(r chi.Router) {
@@ -231,6 +234,8 @@ func registerMediaRoutes(r chi.Router, d routerDeps) {
 		r.Get("/fotos/{albumId}", handler.Album)
 		r.Get("/muziek", handler.Music)
 		r.Get("/bestand/{albumId}/*", handler.File)
+		r.Get("/thumbnail/{albumId}/{thumbnail}", handler.Thumbnail)
+		r.Get("/foto/{albumId}/*", handler.Viewer)
 
 		r.Route("/beheer", func(r chi.Router) {
 			r.Use(m.RequirePermission(store.PermissionMediaAlbumsManage))
@@ -241,6 +246,7 @@ func registerMediaRoutes(r chi.Router, d routerDeps) {
 			r.Post("/upload", manageHandler.Upload)
 			r.Get("/{albumId}", manageHandler.Edit)
 			r.Post("/{albumId}", manageHandler.Update)
+			r.Post("/{albumId}/publication", manageHandler.TogglePublication)
 			r.Post("/{albumId}/delete", manageHandler.Delete)
 		})
 	})

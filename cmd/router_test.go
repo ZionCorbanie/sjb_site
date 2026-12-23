@@ -78,6 +78,8 @@ func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
 		"GET /media/fotos/{albumId}",
 		"GET /media/muziek",
 		"GET /media/bestand/{albumId}/*",
+		"GET /media/thumbnail/{albumId}/{thumbnail}",
+		"GET /media/foto/{albumId}/*",
 		"GET /media/beheer/",
 		"GET /media/beheer/nieuw",
 		"POST /media/beheer/",
@@ -85,6 +87,7 @@ func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
 		"POST /media/beheer/upload",
 		"GET /media/beheer/{albumId}",
 		"POST /media/beheer/{albumId}",
+		"POST /media/beheer/{albumId}/publication",
 		"POST /media/beheer/{albumId}/delete",
 	}
 	for _, route := range want {
@@ -160,9 +163,12 @@ func TestRouterRequiresLoginForBeerRoutes(t *testing.T) {
 		{method: http.MethodGet, target: "/media/fotos/7", path: "/media/fotos/7"},
 		{method: http.MethodGet, target: "/media/muziek", path: "/media/muziek"},
 		{method: http.MethodGet, target: "/media/bestand/7/foto.jpg", path: "/media/bestand/7/foto.jpg"},
+		{method: http.MethodGet, target: "/media/thumbnail/7/thumb.jpg", path: "/media/thumbnail/7/thumb.jpg"},
+		{method: http.MethodGet, target: "/media/foto/7/foto.jpg", path: "/media/foto/7/foto.jpg"},
 		{method: http.MethodGet, target: "/media/beheer", path: "/media/beheer"},
 		{method: http.MethodGet, target: "/media/beheer/upload", path: "/media/beheer/upload"},
 		{method: http.MethodPost, target: "/media/beheer/upload", path: "/media/beheer/upload"},
+		{method: http.MethodPost, target: "/media/beheer/7/publication", path: "/media/beheer/7/publication"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.method+" "+tc.target, func(t *testing.T) {

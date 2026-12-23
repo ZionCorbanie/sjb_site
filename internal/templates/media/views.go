@@ -15,6 +15,7 @@ type AlbumCardView struct {
 	Date         time.Time
 	DateLabel    string
 	MediaCount   string
+	IsDraft      bool
 }
 
 type PhotosView struct {
@@ -23,9 +24,11 @@ type PhotosView struct {
 }
 
 type AlbumItemView struct {
-	Name    string
-	URL     string
-	IsVideo bool
+	Name         string
+	URL          string
+	ThumbnailURL string
+	ViewerURL    string
+	IsVideo      bool
 }
 
 type AlbumView struct {
@@ -35,6 +38,14 @@ type AlbumView struct {
 	Banner       string
 	ThumbnailURL string
 	Items        []AlbumItemView
+	IsDraft      bool
+}
+
+type MediaViewerView struct {
+	Name         string
+	FullURL      string
+	ThumbnailURL string
+	IsVideo      bool
 }
 
 type AdminAlbumItemView struct {
@@ -70,6 +81,7 @@ type AdminAlbumFormView struct {
 type AdminAlbumUploadView struct {
 	Directory    string
 	Name         string
+	Published    bool
 	ErrorMessage string
 	RootError    string
 	IsAdmin      bool

@@ -62,6 +62,7 @@ func (s *MediaAlbumStore) UpdateAlbum(album *store.MediaAlbum) error {
 			"directory": album.Directory,
 			"thumbnail": album.Thumbnail,
 			"date":      album.Date,
+			"published": album.Published,
 		}).Error
 }
 

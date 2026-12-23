@@ -13,6 +13,7 @@ import (
 	mediafiles "sjb_site/internal/media"
 	m "sjb_site/internal/middleware"
 	database "sjb_site/internal/store/db"
+	"time"
 )
 
 /*
@@ -65,6 +66,31 @@ func main() {
 
 	stores := newAppStores(db, passwordHash)
 	auth := m.NewAuthMiddleware(stores.sessions, cfg.SessionCookieName, stores.roles)
+	mediaProcessor := mediafiles.NewProcessor(mediaService, mediafiles.NewFFmpegThumbnailer(), logger)
+	mediaProcessor.Start(context.Background())
+	if albums, err := stores.mediaAlbums.ListAlbums(); err != nil {
+		logger.Warn("Bestaande media-albums laden voor achtergrondverwerking mislukt", slog.Any("err", err))
+	} else {
+		for _, album := range *albums {
+			mediaProcessor.Enqueue(album.Directory)
+		}
+	}
+	if cfg.MediaScanInterval > 0 {
+		go func() {
+			ticker := time.NewTicker(cfg.MediaScanInterval)
+			defer ticker.Stop()
+			for range ticker.C {
+				albums, err := stores.mediaAlbums.ListAlbums()
+				if err != nil {
+					logger.Warn("Media-albums herscannen mislukt", slog.Any("err", err))
+					continue
+				}
+				for _, album := range *albums {
+					mediaProcessor.Enqueue(album.Directory)
+				}
+			}
+		}()
+	}
 
 	var posClient beerdomain.POS
 	if cfg.POSURL != "" || cfg.POSDatabase != "" || cfg.POSUsername != "" || cfg.POSPassword != "" || cfg.POSAppToken != "" {
@@ -106,6 +132,7 @@ func main() {
 		appBaseURL:        cfg.AppBaseURL,
 		passwordResetTTL:  cfg.PasswordResetTTL,
 		mediaFiles:        mediaService,
+		mediaProcessor:    mediaProcessor,
 	})
 
 	runServer(logger, cfg.Port, router)

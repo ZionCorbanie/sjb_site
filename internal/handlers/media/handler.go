@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"sjb_site/internal/handlers"
 	mediafiles "sjb_site/internal/media"
@@ -26,17 +27,26 @@ const defaultMediaBanner = "/static/img/soosieteit.jpg"
 type Handler struct {
 	albumStore store.MediaAlbumStore
 	files      *mediafiles.Service
+	processor  mediafiles.AlbumEnqueuer
 }
 
 type HandlerParams struct {
 	AlbumStore store.MediaAlbumStore
 	Files      *mediafiles.Service
+	Processor  mediafiles.AlbumEnqueuer
 }
 
 func NewHandler(params HandlerParams) *Handler {
 	return &Handler{
 		albumStore: params.AlbumStore,
 		files:      params.Files,
+		processor:  params.Processor,
+	}
+}
+
+func (h *Handler) enqueue(directory string) {
+	if h.processor != nil {
+		h.processor.Enqueue(directory)
 	}
 }
 
@@ -48,12 +58,24 @@ func parseAlbumID(r *http.Request) (uint, error) {
 	return uint(value), nil
 }
 
-func mediaFileURL(albumID uint, filename string) string {
+func escapeMediaPath(filename string) string {
 	segments := strings.Split(filename, "/")
 	for index, segment := range segments {
 		segments[index] = url.PathEscape(segment)
 	}
-	return fmt.Sprintf("/media/bestand/%d/%s", albumID, strings.Join(segments, "/"))
+	return strings.Join(segments, "/")
+}
+
+func mediaFileURL(albumID uint, filename string) string {
+	return fmt.Sprintf("/media/bestand/%d/%s", albumID, escapeMediaPath(filename))
+}
+
+func mediaThumbnailURL(albumID uint, thumbnail string) string {
+	return fmt.Sprintf("/media/thumbnail/%d/%s", albumID, url.PathEscape(thumbnail))
+}
+
+func mediaViewerURL(albumID uint, filename string) string {
+	return fmt.Sprintf("/media/foto/%d/%s", albumID, escapeMediaPath(filename))
 }
 
 func countMedia(files []mediafiles.File) (photos int, videos int) {
@@ -86,7 +108,40 @@ func firstImageFilename(files []mediafiles.File) string {
 	return ""
 }
 
-func albumThumbnailURL(album store.MediaAlbum, files []mediafiles.File) string {
+func latestFileModTime(files []mediafiles.File) time.Time {
+	var latest time.Time
+	for _, file := range files {
+		if latest.IsZero() || file.ModTime.After(latest) {
+			latest = file.ModTime
+		}
+	}
+	return latest
+}
+
+// albumThumbnailURL resolves the album cover to a generated thumbnail when the
+// manifest is available, falling back to the original source for albums that
+// have not been indexed yet.
+func albumThumbnailURL(album store.MediaAlbum, manifest *mediafiles.Manifest, files []mediafiles.File) string {
+	if manifest != nil {
+		selected := strings.TrimSpace(album.Thumbnail)
+		if selected != "" {
+			if item, ok := manifest.Item(selected); ok && item.Thumbnail != "" {
+				return mediaThumbnailURL(album.ID, item.Thumbnail)
+			}
+		}
+		for _, item := range manifest.Items {
+			if item.Kind == mediafiles.FileKindImage && item.Thumbnail != "" {
+				return mediaThumbnailURL(album.ID, item.Thumbnail)
+			}
+		}
+		for _, item := range manifest.Items {
+			if item.Thumbnail != "" {
+				return mediaThumbnailURL(album.ID, item.Thumbnail)
+			}
+		}
+		return ""
+	}
+
 	thumbnail := strings.TrimSpace(album.Thumbnail)
 	if thumbnail == "" || !imageFileExists(files, thumbnail) {
 		thumbnail = firstImageFilename(files)
@@ -99,6 +154,80 @@ func albumThumbnailURL(album store.MediaAlbum, files []mediafiles.File) string {
 
 func canManageAlbums(r *http.Request) bool {
 	return middleware.IsAdmin(r.Context()) || middleware.HasPermission(r.Context(), store.PermissionMediaAlbumsManage)
+}
+
+func canViewAlbum(r *http.Request, album *store.MediaAlbum) bool {
+	return album != nil && (album.Published || canManageAlbums(r))
+}
+
+// loadAlbumIndex prefers the generated JSON manifest. Only when no manifest is
+// available yet does it scan the directory directly and schedule background
+// processing.
+func (h *Handler) loadAlbumIndex(directory string) (*mediafiles.Manifest, []mediafiles.File, error) {
+	manifest, err := h.files.LoadManifest(directory)
+	if err == nil {
+		return manifest, nil, nil
+	}
+	files, listErr := h.files.ListFiles(directory)
+	if listErr != nil {
+		return nil, nil, listErr
+	}
+	h.enqueue(directory)
+	return nil, files, nil
+}
+
+func albumStats(manifest *mediafiles.Manifest, files []mediafiles.File, fallbackDate time.Time) (photos int, videos int, date time.Time) {
+	if manifest != nil {
+		photos, videos = manifest.Counts()
+		date = manifest.LatestModTime()
+	} else {
+		photos, videos = countMedia(files)
+		date = latestFileModTime(files)
+	}
+	if date.IsZero() {
+		date = fallbackDate
+	}
+	return photos, videos, date
+}
+
+func albumItems(album *store.MediaAlbum, manifest *mediafiles.Manifest, files []mediafiles.File) []mediatemplates.AlbumItemView {
+	if manifest != nil {
+		items := make([]mediatemplates.AlbumItemView, 0, len(manifest.Items))
+		for _, item := range manifest.Items {
+			fullURL := mediaFileURL(album.ID, item.Filename)
+			thumbnailURL := fullURL
+			if item.Thumbnail != "" {
+				thumbnailURL = mediaThumbnailURL(album.ID, item.Thumbnail)
+			} else if item.Kind == mediafiles.FileKindVideo {
+				thumbnailURL = mediatemplates.ThumbnailOrDefault("")
+			}
+			items = append(items, mediatemplates.AlbumItemView{
+				Name:         item.Filename,
+				URL:          fullURL,
+				ThumbnailURL: thumbnailURL,
+				ViewerURL:    mediaViewerURL(album.ID, item.Filename),
+				IsVideo:      item.Kind == mediafiles.FileKindVideo,
+			})
+		}
+		return items
+	}
+
+	items := make([]mediatemplates.AlbumItemView, 0, len(files))
+	for _, file := range files {
+		fullURL := mediaFileURL(album.ID, file.Name)
+		thumbnailURL := fullURL
+		if file.Kind == mediafiles.FileKindVideo {
+			thumbnailURL = mediatemplates.ThumbnailOrDefault("")
+		}
+		items = append(items, mediatemplates.AlbumItemView{
+			Name:         file.Name,
+			URL:          fullURL,
+			ThumbnailURL: thumbnailURL,
+			ViewerURL:    mediaViewerURL(album.ID, file.Name),
+			IsVideo:      file.Kind == mediafiles.FileKindVideo,
+		})
+	}
+	return items
 }
 
 func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
@@ -115,28 +244,28 @@ func (h *Handler) Photos(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error getting media albums", http.StatusInternalServerError)
 		return
 	}
-
+	canManage := canManageAlbums(r)
 	cards := make([]mediatemplates.AlbumCardView, 0, len(*albums))
 	for _, album := range *albums {
-		files, err := h.files.ListFiles(album.Directory)
+		if !album.Published && !canManage {
+			continue
+		}
+		manifest, files, err := h.loadAlbumIndex(album.Directory)
 		if err != nil {
 			if !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, mediafiles.ErrInvalidPath) {
 				slog.Warn("Media-album map lezen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
 			}
 			continue
 		}
-		photos, videos := countMedia(files)
-		date := album.Date
-		if directoryDate, err := h.files.DirectoryDate(album.Directory); err == nil {
-			date = directoryDate
-		}
+		photos, videos, date := albumStats(manifest, files, album.Date)
 		cards = append(cards, mediatemplates.AlbumCardView{
 			ID:           album.ID,
 			Name:         album.Name,
-			ThumbnailURL: mediatemplates.ThumbnailOrDefault(albumThumbnailURL(album, files)),
+			ThumbnailURL: mediatemplates.ThumbnailOrDefault(albumThumbnailURL(album, manifest, files)),
 			Date:         date,
 			DateLabel:    mediatemplates.DateLabel(date),
 			MediaCount:   mediatemplates.MediaCountLabel(photos, videos),
+			IsDraft:      !album.Published,
 		})
 	}
 	sort.SliceStable(cards, func(i, j int) bool {
@@ -148,7 +277,7 @@ func (h *Handler) Photos(w http.ResponseWriter, r *http.Request) {
 
 	handlers.RenderTemplate(w, r, mediatemplates.PhotosPage(mediatemplates.PhotosView{
 		Albums:    cards,
-		CanManage: canManageAlbums(r),
+		CanManage: canManage,
 	}))
 }
 
@@ -163,12 +292,12 @@ func (h *Handler) Album(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error getting media album", http.StatusInternalServerError)
 		return
 	}
-	if album == nil {
+	if album == nil || !canViewAlbum(r, album) {
 		handlers.RenderStatusCardPage(w, r, http.StatusNotFound, "Niet gevonden", templates.NotFound())
 		return
 	}
 
-	files, err := h.files.ListFiles(album.Directory)
+	manifest, files, err := h.loadAlbumIndex(album.Directory)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, mediafiles.ErrInvalidPath) {
 			handlers.RenderStatusCardPage(w, r, http.StatusNotFound, "Niet gevonden", templates.NotFound())
@@ -178,20 +307,9 @@ func (h *Handler) Album(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := make([]mediatemplates.AlbumItemView, 0, len(files))
-	for _, file := range files {
-		items = append(items, mediatemplates.AlbumItemView{
-			Name:    file.Name,
-			URL:     mediaFileURL(album.ID, file.Name),
-			IsVideo: file.Kind == mediafiles.FileKindVideo,
-		})
-	}
-	photos, videos := countMedia(files)
-	date := album.Date
-	if directoryDate, err := h.files.DirectoryDate(album.Directory); err == nil {
-		date = directoryDate
-	}
-	thumbnailURL := albumThumbnailURL(*album, files)
+	items := albumItems(album, manifest, files)
+	photos, videos, date := albumStats(manifest, files, album.Date)
+	thumbnailURL := albumThumbnailURL(*album, manifest, files)
 	banner := thumbnailURL
 	if banner == "" {
 		banner = defaultMediaBanner
@@ -208,7 +326,94 @@ func (h *Handler) Album(w http.ResponseWriter, r *http.Request) {
 		Banner:       banner,
 		ThumbnailURL: thumbnailURL,
 		Items:        items,
+		IsDraft:      !album.Published,
 	}))
+}
+
+func (h *Handler) Viewer(w http.ResponseWriter, r *http.Request) {
+	albumID, err := parseAlbumID(r)
+	if err != nil {
+		http.Error(w, "Media niet gevonden", http.StatusNotFound)
+		return
+	}
+	album, err := h.albumStore.GetAlbum(albumID)
+	if err != nil {
+		http.Error(w, "Error getting media album", http.StatusInternalServerError)
+		return
+	}
+	if album == nil || !canViewAlbum(r, album) {
+		http.NotFound(w, r)
+		return
+	}
+	filename := chi.URLParam(r, "*")
+	if filename == "" {
+		filename = chi.URLParam(r, "filename")
+	}
+	file, _, err := h.files.OpenFile(album.Directory, filename)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrInvalid) || errors.Is(err, mediafiles.ErrInvalidFile) || errors.Is(err, mediafiles.ErrInvalidPath) {
+			http.NotFound(w, r)
+			return
+		}
+		slog.Error("Media-bestand controleren mislukt", slog.Uint64("album_id", uint64(albumID)), slog.Any("err", err))
+		http.Error(w, "Media niet beschikbaar", http.StatusInternalServerError)
+		return
+	}
+	file.Close()
+
+	manifest, err := h.files.LoadManifest(album.Directory)
+	if err != nil {
+		h.enqueue(album.Directory)
+	}
+	kind, _ := mediafiles.FileKind(filename)
+	fullURL := mediaFileURL(album.ID, filename)
+	thumbnailURL := fullURL
+	if kind == mediafiles.FileKindVideo {
+		thumbnailURL = mediatemplates.ThumbnailOrDefault("")
+	}
+	if manifest != nil {
+		if item, ok := manifest.Item(filename); ok && item.Thumbnail != "" {
+			thumbnailURL = mediaThumbnailURL(album.ID, item.Thumbnail)
+		}
+	}
+	handlers.RenderTemplate(w, r, mediatemplates.MediaViewer(mediatemplates.MediaViewerView{
+		Name:         filename,
+		FullURL:      fullURL,
+		ThumbnailURL: thumbnailURL,
+		IsVideo:      kind == mediafiles.FileKindVideo,
+	}))
+}
+
+func (h *Handler) Thumbnail(w http.ResponseWriter, r *http.Request) {
+	albumID, err := parseAlbumID(r)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	album, err := h.albumStore.GetAlbum(albumID)
+	if err != nil {
+		http.Error(w, "Error getting media album", http.StatusInternalServerError)
+		return
+	}
+	if album == nil || !canViewAlbum(r, album) {
+		http.NotFound(w, r)
+		return
+	}
+	file, info, err := h.files.OpenThumbnail(album.Directory, chi.URLParam(r, "thumbnail"))
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrInvalid) || errors.Is(err, mediafiles.ErrInvalidFile) || errors.Is(err, mediafiles.ErrInvalidPath) {
+			http.NotFound(w, r)
+			return
+		}
+		slog.Error("Media-thumbnail openen mislukt", slog.Uint64("album_id", uint64(albumID)), slog.Any("err", err))
+		http.Error(w, "Thumbnail niet beschikbaar", http.StatusInternalServerError)
+		return
+	}
+	defer file.Close()
+
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
 }
 
 func (h *Handler) File(w http.ResponseWriter, r *http.Request) {
@@ -222,7 +427,7 @@ func (h *Handler) File(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error getting media album", http.StatusInternalServerError)
 		return
 	}
-	if album == nil {
+	if album == nil || !canViewAlbum(r, album) {
 		http.NotFound(w, r)
 		return
 	}

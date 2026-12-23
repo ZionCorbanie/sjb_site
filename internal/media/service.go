@@ -20,6 +20,10 @@ const (
 	FileKindImage = "image"
 	FileKindVideo = "video"
 
+	// ThumbnailsDirectory is the reserved generated-media directory inside each
+	// album directory. It contains thumbnails and the album JSON manifest.
+	ThumbnailsDirectory = "thumbnails"
+
 	// MaxZipUploadBytes is the maximum accepted album zip upload size.
 	MaxZipUploadBytes int64 = 2 << 30
 
@@ -61,6 +65,7 @@ var videoExtensions = map[string]bool{
 type File struct {
 	Name    string
 	Kind    string
+	Size    int64
 	ModTime time.Time
 }
 
@@ -193,6 +198,7 @@ func listFilesInDir(dir string) ([]File, error) {
 		files = append(files, File{
 			Name:    name,
 			Kind:    kind,
+			Size:    info.Size(),
 			ModTime: info.ModTime(),
 		})
 	}
@@ -225,7 +231,7 @@ func listFilesRecursive(realDir string) ([]File, error) {
 			return nil
 		}
 		if entry.IsDir() {
-			if strings.HasPrefix(entry.Name(), ".") {
+			if entry.Name() == ThumbnailsDirectory || strings.HasPrefix(entry.Name(), ".") {
 				return filepath.SkipDir
 			}
 			return nil
@@ -249,6 +255,7 @@ func listFilesRecursive(realDir string) ([]File, error) {
 		files = append(files, File{
 			Name:    filepath.ToSlash(rel),
 			Kind:    kind,
+			Size:    info.Size(),
 			ModTime: info.ModTime(),
 		})
 		return nil
@@ -298,7 +305,7 @@ func (s *Service) ListDirectories() ([]string, error) {
 		if current == realRoot {
 			return nil
 		}
-		if strings.HasPrefix(entry.Name(), ".") {
+		if entry.Name() == ThumbnailsDirectory || strings.HasPrefix(entry.Name(), ".") {
 			return filepath.SkipDir
 		}
 		files, err := listFilesInDir(current)
@@ -422,6 +429,9 @@ func (s *Service) OpenFile(directory string, filename string) (*os.File, os.File
 		return nil, nil, ErrInvalidFile
 	}
 	if _, ok := FileKind(clean); !ok {
+		return nil, nil, ErrInvalidFile
+	}
+	if clean == ThumbnailsDirectory || strings.HasPrefix(clean, ThumbnailsDirectory+"/") {
 		return nil, nil, ErrInvalidFile
 	}
 	realDir, _, err := s.safeDirectory(directory)

@@ -37,8 +37,9 @@ type Config struct {
 	AppBaseURL       string        `envconfig:"APP_BASE_URL"`
 	PasswordResetTTL time.Duration `envconfig:"PASSWORD_RESET_TTL" default:"1h"`
 
-	// MediaRoot is the mounted NAS directory containing album directories.
-	MediaRoot string `envconfig:"MEDIA_ROOT" default:"./media"`
+	// MediaRoot is the mounted storage directory containing album directories.
+	MediaRoot         string        `envconfig:"MEDIA_ROOT" default:"./media"`
+	MediaScanInterval time.Duration `envconfig:"MEDIA_SCAN_INTERVAL" default:"5m"`
 }
 
 func loadConfig() (*Config, error) {

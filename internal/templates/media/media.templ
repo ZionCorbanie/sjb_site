@@ -39,8 +39,11 @@ templ PhotosPage(view PhotosView) {
 			<div class="flex flex-wrap gap-6">
 				for _, album := range view.Albums {
 					<a href={ templ.URL(fmt.Sprintf("/media/fotos/%d", album.ID)) } class="group flex w-full flex-col overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm transition-all hover:border-red-300 hover:shadow-md sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1rem)]">
-						<div class="aspect-video w-full overflow-hidden bg-stone-100">
+						<div class="relative aspect-video w-full overflow-hidden bg-stone-100">
 							<img src={ album.ThumbnailURL } alt={ fmt.Sprintf("Thumbnail van %s", album.Name) } class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy"/>
+							if album.IsDraft {
+								<span class="absolute left-2 top-2 rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">Concept</span>
+							}
 						</div>
 						<div class="flex flex-1 flex-col gap-1 p-4">
 							<h2 class="text-lg font-semibold text-neutral-900 group-hover:text-red-700">{ album.Name }</h2>
@@ -65,6 +68,12 @@ templ AlbumPage(view AlbumView) {
 			<a href="/media/fotos" class="text-sm link">Terug naar foto's en video's</a>
 		</div>
 
+		if view.IsDraft {
+			<div class="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="status">
+				Concept — dit album is nog niet gepubliceerd en alleen zichtbaar voor albumbeheerders.
+			</div>
+		}
+
 		if len(view.Items) == 0 {
 			@components.Callout("Nog geen mediabestanden", "icon-[material-symbols-light--photo-library-outline]") {
 				<p>In de map van dit album staan nog geen ondersteunde foto's of video's.</p>
@@ -73,23 +82,71 @@ templ AlbumPage(view AlbumView) {
 			<div class="flex flex-wrap gap-4">
 				for _, item := range view.Items {
 					<div class="w-full overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)]">
-						if item.IsVideo {
-							<video controls preload="metadata" class="aspect-video w-full bg-black object-contain">
-								<source src={ item.URL }/>
-								Je browser ondersteunt geen video.
-							</video>
-							<p class="truncate px-3 py-2 text-xs text-neutral-500">{ item.Name }</p>
-						} else {
-							<a href={ templ.URL(item.URL) } target="_blank" rel="noopener" class="group block bg-stone-100">
-								<img src={ item.URL } alt={ item.Name } class="aspect-video w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy"/>
-							</a>
-							<p class="truncate px-3 py-2 text-xs text-neutral-500">{ item.Name }</p>
-						}
+						<button
+							type="button"
+							class="group block w-full cursor-pointer bg-stone-100 text-left"
+							hx-get={ item.ViewerURL }
+							hx-target="#media-viewer"
+							hx-swap="innerHTML"
+							aria-label={ "Open " + item.Name }
+						>
+							<div class="relative aspect-video w-full overflow-hidden">
+								<img src={ item.ThumbnailURL } alt={ item.Name } class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy"/>
+								if item.IsVideo {
+									<span class="absolute inset-0 flex items-center justify-center bg-black/20">
+										<span class="flex size-12 items-center justify-center rounded-full bg-black/60 text-white">
+											<span class="size-8 icon-[material-symbols-light--play-arrow-rounded]"></span>
+										</span>
+									</span>
+								}
+							</div>
+						</button>
+						<p class="truncate px-3 py-2 text-xs text-neutral-500">{ item.Name }</p>
 					</div>
 				}
 			</div>
 		}
+
+		<div id="media-viewer"></div>
 	}
+}
+
+templ MediaViewer(view MediaViewerView) {
+	<div class="fixed inset-0 z-100 flex items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label={ view.Name }>
+		<div class="relative flex max-h-[92vh] w-full max-w-5xl flex-col items-center">
+			<button
+				type="button"
+				class="absolute right-2 top-2 z-10 flex size-10 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
+				aria-label="Sluiten"
+				onclick="document.getElementById('media-viewer').innerHTML=''"
+			>
+				<span class="size-6 icon-[material-symbols-light--close-rounded]"></span>
+			</button>
+			if view.IsVideo {
+				<video controls poster={ view.ThumbnailURL } preload="metadata" class="max-h-[82vh] w-full rounded-xl bg-black">
+					<source src={ view.FullURL }/>
+					Je browser ondersteunt geen video.
+				</video>
+			} else if view.ThumbnailURL != "" && view.ThumbnailURL != view.FullURL {
+				<div class="relative inline-flex max-h-[82vh] max-w-full items-center justify-center overflow-hidden rounded-xl bg-black">
+					<img src={ view.ThumbnailURL } alt={ view.Name } class="max-h-[82vh] w-auto max-w-full object-contain"/>
+					<img
+						src={ view.FullURL }
+						alt={ view.Name }
+						class="absolute inset-0 h-full w-full object-contain opacity-0 transition-opacity duration-300"
+						onload="this.classList.remove('opacity-0')"
+						onerror="this.remove()"
+					/>
+				</div>
+			} else {
+				<img src={ view.FullURL } alt={ view.Name } class="max-h-[82vh] w-auto max-w-full rounded-xl object-contain"/>
+			}
+			<div class="mt-3 flex w-full flex-wrap items-center justify-between gap-3 text-sm text-white">
+				<span class="truncate">{ view.Name }</span>
+				<a href={ templ.URL(view.FullURL) } target="_blank" rel="noopener" class="underline hover:text-red-300">Open origineel</a>
+			</div>
+		</div>
+	</div>
 }
 
 templ MusicPage() {

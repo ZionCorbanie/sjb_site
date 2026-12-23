@@ -27,12 +27,14 @@ type ManageHandler struct {
 	albumStore    store.MediaAlbumStore
 	files         *mediafiles.Service
 	activityStore store.ActivityStore
+	processor     mediafiles.AlbumEnqueuer
 }
 
 type ManageHandlerParams struct {
 	AlbumStore    store.MediaAlbumStore
 	Files         *mediafiles.Service
 	ActivityStore store.ActivityStore
+	Processor     mediafiles.AlbumEnqueuer
 }
 
 func NewManageHandler(params ManageHandlerParams) *ManageHandler {
@@ -40,6 +42,22 @@ func NewManageHandler(params ManageHandlerParams) *ManageHandler {
 		albumStore:    params.AlbumStore,
 		files:         params.Files,
 		activityStore: params.ActivityStore,
+		processor:     params.Processor,
+	}
+}
+
+func (h *ManageHandler) enqueue(directory string) {
+	if h.processor != nil {
+		h.processor.Enqueue(directory)
+	}
+}
+
+func formPublished(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "1", "on", "true", "yes", "gepubliceerd":
+		return true
+	default:
+		return false
 	}
 }
 
@@ -60,6 +78,19 @@ func imageNamesFromFiles(files []mediafiles.File) []string {
 	for _, file := range files {
 		if file.Kind == mediafiles.FileKindImage {
 			names = append(names, file.Name)
+		}
+	}
+	return names
+}
+
+func imageNamesFromManifest(manifest *mediafiles.Manifest) []string {
+	if manifest == nil {
+		return nil
+	}
+	names := make([]string, 0, len(manifest.Items))
+	for _, item := range manifest.Items {
+		if item.Kind == mediafiles.FileKindImage {
+			names = append(names, item.Filename)
 		}
 	}
 	return names
@@ -108,21 +139,33 @@ func (h *ManageHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	items := make([]mediatemplates.AdminAlbumItemView, 0, len(*albums))
 	for _, album := range *albums {
-		files, listErr := h.files.ListFiles(album.Directory)
-		available := listErr == nil
-		if listErr != nil && !errors.Is(listErr, fs.ErrNotExist) && !errors.Is(listErr, mediafiles.ErrInvalidPath) {
-			slog.Warn("Media-album map lezen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", listErr))
-		}
-		photos, videos := countMedia(files)
-		date := album.Date
-		if available {
-			if directoryDate, err := h.files.DirectoryDate(album.Directory); err == nil {
-				date = directoryDate
+		manifest, manifestErr := h.files.LoadManifest(album.Directory)
+		var files []mediafiles.File
+		available := manifestErr == nil
+		photos, videos, date := 0, 0, album.Date
+		if manifestErr == nil {
+			photos, videos = manifest.Counts()
+			if latest := manifest.LatestModTime(); !latest.IsZero() {
+				date = latest
+			}
+		} else {
+			var listErr error
+			files, listErr = h.files.ListFiles(album.Directory)
+			available = listErr == nil
+			if listErr != nil && !errors.Is(listErr, fs.ErrNotExist) && !errors.Is(listErr, mediafiles.ErrInvalidPath) {
+				slog.Warn("Media-album map lezen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", listErr))
+			}
+			if listErr == nil {
+				h.enqueue(album.Directory)
+				photos, videos = countMedia(files)
+				if latest := latestFileModTime(files); !latest.IsZero() {
+					date = latest
+				}
 			}
 		}
 		items = append(items, mediatemplates.AdminAlbumItemView{
 			Album:              album,
-			ThumbnailURL:       albumThumbnailURL(album, files),
+			ThumbnailURL:       albumThumbnailURL(album, manifest, files),
 			DirectoryAvailable: available,
 			DateLabel:          mediatemplates.DateLabel(date),
 			MediaCount:         mediatemplates.MediaCountLabel(photos, videos),
@@ -184,6 +227,7 @@ func (h *ManageHandler) renderNewError(w http.ResponseWriter, r *http.Request, s
 	}
 	view.Album.Name = name
 	view.Thumbnail = thumbnail
+	view.Album.Published = formPublished(r.FormValue("published"))
 
 	clean, err := h.files.NormalizeDirectory(selectedRaw)
 	if err == nil {
@@ -268,12 +312,14 @@ func (h *ManageHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Directory: directory,
 		Thumbnail: thumbnail,
 		Date:      date,
+		Published: formPublished(r.FormValue("published")),
 	}
 	if err := h.albumStore.CreateAlbum(album); err != nil {
 		slog.Error("Media-album opslaan mislukt", slog.Any("err", err))
 		h.renderNewError(w, r, rawDirectory, nameInput, thumbnailInput, "Het album kon niet worden opgeslagen. Bestaat dit album al?")
 		return
 	}
+	h.enqueue(album.Directory)
 
 	handlers.RecordActivity(h.activityStore, r, "media", "created", album.ID, fmt.Sprintf("Media-album “%s” aangemaakt", album.Name))
 	http.Redirect(w, r, "/media/beheer?saved=1", http.StatusSeeOther)
@@ -307,15 +353,22 @@ func (h *ManageHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		Saved:     r.URL.Query().Get("saved") == "1",
 		IsAdmin:   middleware.IsAdmin(r.Context()),
 	}
-	files, listErr := h.files.ListFiles(album.Directory)
-	if listErr != nil {
-		if !errors.Is(listErr, fs.ErrNotExist) && !errors.Is(listErr, mediafiles.ErrInvalidPath) {
-			slog.Warn("Media-album map lezen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", listErr))
-		}
-		view.RootError = "De map van dit album is momenteel niet beschikbaar."
+	manifest, manifestErr := h.files.LoadManifest(album.Directory)
+	if manifestErr == nil {
+		view.ThumbnailOptions = withSelectedThumbnail(imageNamesFromManifest(manifest), album.Thumbnail)
+		view.ThumbnailURL = albumThumbnailURL(*album, manifest, nil)
 	} else {
-		view.ThumbnailOptions = withSelectedThumbnail(imageNamesFromFiles(files), album.Thumbnail)
-		view.ThumbnailURL = albumThumbnailURL(*album, files)
+		files, listErr := h.files.ListFiles(album.Directory)
+		if listErr != nil {
+			if !errors.Is(listErr, fs.ErrNotExist) && !errors.Is(listErr, mediafiles.ErrInvalidPath) {
+				slog.Warn("Media-album map lezen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", listErr))
+			}
+			view.RootError = "De map van dit album is momenteel niet beschikbaar."
+		} else {
+			h.enqueue(album.Directory)
+			view.ThumbnailOptions = withSelectedThumbnail(imageNamesFromFiles(files), album.Thumbnail)
+			view.ThumbnailURL = albumThumbnailURL(*album, nil, files)
+		}
 	}
 
 	handlers.RenderCardPage(w, r, "Sint Jansbrug - Media-album bewerken", mediatemplates.AdminAlbumForm(view))
@@ -331,9 +384,13 @@ func (h *ManageHandler) renderEditError(w http.ResponseWriter, r *http.Request, 
 		IsAdmin:      middleware.IsAdmin(r.Context()),
 	}
 	view.Album.Name = name
-	if files, err := h.files.ListFiles(album.Directory); err == nil {
+	view.Album.Published = formPublished(r.FormValue("published"))
+	if manifest, err := h.files.LoadManifest(album.Directory); err == nil {
+		view.ThumbnailOptions = withSelectedThumbnail(imageNamesFromManifest(manifest), thumbnail)
+		view.ThumbnailURL = albumThumbnailURL(album, manifest, nil)
+	} else if files, err := h.files.ListFiles(album.Directory); err == nil {
 		view.ThumbnailOptions = withSelectedThumbnail(imageNamesFromFiles(files), thumbnail)
-		view.ThumbnailURL = albumThumbnailURL(album, files)
+		view.ThumbnailURL = albumThumbnailURL(album, nil, files)
 	}
 	handlers.RenderStatusCardPage(w, r, http.StatusBadRequest, "Sint Jansbrug - Media-album bewerken", mediatemplates.AdminAlbumForm(view))
 }
@@ -403,13 +460,50 @@ func (h *ManageHandler) Update(w http.ResponseWriter, r *http.Request) {
 	updated.Name = name
 	updated.Thumbnail = thumbnail
 	updated.Date = date
+	updated.Published = formPublished(r.FormValue("published"))
 	if err := h.albumStore.UpdateAlbum(&updated); err != nil {
 		http.Error(w, "Error saving media album", http.StatusInternalServerError)
 		return
 	}
+	h.enqueue(updated.Directory)
 
 	handlers.RecordActivity(h.activityStore, r, "media", "updated", updated.ID, fmt.Sprintf("Media-album “%s” aangepast", updated.Name))
 	http.Redirect(w, r, fmt.Sprintf("/media/beheer/%d?saved=1", updated.ID), http.StatusSeeOther)
+}
+
+func (h *ManageHandler) TogglePublication(w http.ResponseWriter, r *http.Request) {
+	albumID, err := parseAlbumID(r)
+	if err != nil {
+		h.renderNotFound(w, r)
+		return
+	}
+	album, err := h.albumStore.GetAlbum(albumID)
+	if err != nil {
+		http.Error(w, "Error getting media album", http.StatusInternalServerError)
+		return
+	}
+	if album == nil {
+		h.renderNotFound(w, r)
+		return
+	}
+	album.Published = formPublished(r.FormValue("published"))
+	if err := h.albumStore.UpdateAlbum(album); err != nil {
+		http.Error(w, "Error saving media album", http.StatusInternalServerError)
+		return
+	}
+	h.enqueue(album.Directory)
+	action := "published"
+	summary := fmt.Sprintf("Media-album “%s” gepubliceerd", album.Name)
+	if !album.Published {
+		action = "unpublished"
+		summary = fmt.Sprintf("Media-album “%s” op concept gezet", album.Name)
+	}
+	handlers.RecordActivity(h.activityStore, r, "media", action, album.ID, summary)
+	if r.FormValue("return") == "edit" {
+		http.Redirect(w, r, fmt.Sprintf("/media/beheer/%d?saved=1", album.ID), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/media/beheer?saved=1", http.StatusSeeOther)
 }
 
 func (h *ManageHandler) Delete(w http.ResponseWriter, r *http.Request) {
@@ -453,6 +547,7 @@ func (h *ManageHandler) renderUploadForm(w http.ResponseWriter, r *http.Request,
 	view := mediatemplates.AdminAlbumUploadView{
 		Directory:    directory,
 		Name:         name,
+		Published:    formPublished(r.FormValue("published")),
 		ErrorMessage: message,
 		RootError:    rootError,
 		IsAdmin:      middleware.IsAdmin(r.Context()),
@@ -601,6 +696,7 @@ func (h *ManageHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		Directory: directory,
 		Thumbnail: thumbnail,
 		Date:      date,
+		Published: formPublished(r.FormValue("published")),
 	}
 	if err := h.albumStore.CreateAlbum(album); err != nil {
 		slog.Error("Media-album opslaan na upload mislukt", slog.Any("err", err))
@@ -608,6 +704,7 @@ func (h *ManageHandler) Upload(w http.ResponseWriter, r *http.Request) {
 			"Het album kon niet worden opgeslagen. De uitgepakte bestanden staan wel in de map.")
 		return
 	}
+	h.enqueue(album.Directory)
 
 	handlers.RecordActivity(h.activityStore, r, "media", "uploaded", album.ID,
 		fmt.Sprintf("Media-album “%s” geüpload (%d mediabestanden)", album.Name, mediaCount))

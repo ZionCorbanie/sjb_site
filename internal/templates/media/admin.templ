@@ -21,7 +21,7 @@ templ AdminAlbums(view AdminAlbumsView) {
 		</div>
 
 		if view.Saved {
-			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Album opgeslagen.</div>
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Album opgeslagen. Thumbnails en mediabestand worden op de achtergrond bijgewerkt.</div>
 		}
 		if view.Deleted {
 			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Album verwijderd.</div>
@@ -48,7 +48,14 @@ templ AdminAlbums(view AdminAlbumsView) {
 							<img src={ ThumbnailOrDefault(item.ThumbnailURL) } alt={ fmt.Sprintf("Thumbnail van %s", item.Album.Name) } class="h-full w-full object-cover"/>
 						</div>
 						<div class="min-w-0 flex-1">
-							<h3 class="font-medium text-neutral-900">{ item.Album.Name }</h3>
+							<div class="flex flex-wrap items-center gap-2">
+								<h3 class="font-medium text-neutral-900">{ item.Album.Name }</h3>
+								if item.Album.Published {
+									<span class="rounded bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">Gepubliceerd</span>
+								} else {
+									<span class="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">Concept</span>
+								}
+							</div>
 							<p class="mt-0.5 break-all text-xs text-neutral-500">Map: <code>{ item.Album.Directory }</code></p>
 							<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500">
 								if item.DateLabel != "" {
@@ -64,6 +71,10 @@ templ AdminAlbums(view AdminAlbumsView) {
 						</div>
 						<div class="flex shrink-0 flex-wrap items-start gap-4 text-sm">
 							<a href={ templ.URL(fmt.Sprintf("/media/beheer/%d", item.Album.ID)) } class="text-neutral-600 hover:text-red-700 hover:underline">Bewerken</a>
+							<form method="post" action={ fmt.Sprintf("/media/beheer/%d/publication", item.Album.ID) } class="inline">
+								<input type="hidden" name="published" value={ publishToggleValue(item.Album.Published) }/>
+								<button type="submit" class="cursor-pointer text-neutral-600 hover:text-red-700 hover:underline">{ publishToggleLabel(item.Album.Published) }</button>
+							</form>
 							<form method="post" action={ fmt.Sprintf("/media/beheer/%d/delete", item.Album.ID) } onsubmit="return confirm('Weet je zeker dat je dit album wilt verwijderen? De bestanden op de mediaopslag blijven behouden.')">
 								<button type="submit" class="cursor-pointer text-red-600 hover:text-red-700 hover:underline">Verwijderen</button>
 							</form>
@@ -86,11 +97,20 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 			<div class="flex flex-wrap items-center gap-4 text-sm">
 				<a href="/media/beheer" class="link">Terug naar albums</a>
 				<a href="/media/fotos" class="link">Bekijk media</a>
+				if !view.IsNew {
+					<form method="post" action={ fmt.Sprintf("/media/beheer/%d/publication", view.Album.ID) }>
+						<input type="hidden" name="published" value={ publishToggleValue(view.Album.Published) }/>
+						<input type="hidden" name="return" value="edit"/>
+						<button type="submit" class="cursor-pointer rounded-md border border-stone-300 px-3 py-1.5 font-medium text-neutral-700 hover:bg-stone-50">
+							{ publishToggleLabel(view.Album.Published) }
+						</button>
+					</form>
+				}
 			</div>
 		</div>
 
 		if view.Saved {
-			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Album opgeslagen.</div>
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Album opgeslagen. Thumbnails en mediabestand worden op de achtergrond bijgewerkt.</div>
 		}
 		if view.ErrorMessage != "" {
 			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.ErrorMessage }</div>
@@ -133,6 +153,10 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 						<p class="mt-1 text-xs text-neutral-500">Laat leeg om de naam van de map te gebruiken.</p>
 					</div>
 					<div>
+						@components.CheckboxField("Gepubliceerd (zichtbaar voor leden)", "published", "album-published", view.Album.Published, templ.Attributes{"value": "1"})
+						<p class="mt-1 text-xs text-neutral-500">Uit = concept. Een concept is alleen zichtbaar voor albumbeheerders.</p>
+					</div>
+					<div>
 						<label for="album-thumbnail" class="block text-sm/6 font-medium text-gray-900">Thumbnail</label>
 						<select id="album-thumbnail" name="thumbnail" class={ components.AdminFieldSelectClass }>
 							<option value="" selected?={ view.Thumbnail == "" }>Automatisch (willekeurige foto)</option>
@@ -172,6 +196,20 @@ func albumFormSubmitLabel(isNew bool) string {
 		return "Album aanmaken"
 	}
 	return "Album opslaan"
+}
+
+func publishToggleValue(published bool) string {
+	if published {
+		return "0"
+	}
+	return "1"
+}
+
+func publishToggleLabel(published bool) string {
+	if published {
+		return "Naar concept zetten"
+	}
+	return "Publiceren"
 }
 
 templ AdminAlbumUpload(view AdminAlbumUploadView) {
@@ -233,7 +271,11 @@ templ AdminAlbumUpload(view AdminAlbumUploadView) {
 						/>
 						<p class="mt-1 text-xs text-neutral-500">Laat leeg om de mapnaam als albumnaam te gebruiken.</p>
 					</div>
-					<p class="text-xs text-neutral-500">Na het uitpakken kiest het systeem automatisch een willekeurige foto als thumbnail. Je kunt de naam en thumbnail daarna nog aanpassen.</p>
+					<div>
+						@components.CheckboxField("Direct publiceren", "published", "upload-published", view.Published, templ.Attributes{"value": "1"})
+						<p class="mt-1 text-xs text-neutral-500">Laat uit om het album als concept aan te maken; je kunt het later publiceren.</p>
+					</div>
+					<p class="text-xs text-neutral-500">Na het uploaden worden thumbnails en het mediabestand op de achtergrond gegenereerd. Het systeem kiest automatisch een willekeurige foto als thumbnail; je kunt de naam en thumbnail daarna nog aanpassen.</p>
 				</section>
 
 				<div class="flex flex-wrap items-center gap-4">

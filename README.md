@@ -85,13 +85,25 @@ De mediaomgeving is **alleen voor ingelogde leden** en staat niet openbaar. In d
 
 * `/media` - overzicht van de mediaomgeving.
 * `/media/fotos` - albums in een flex-grid, gesorteerd van nieuw naar oud. Elk album heeft een thumbnail en naam.
-* `/media/fotos/{id}` - alle foto's en video's in het album. Video's worden direct afgespeeld.
+* `/media/fotos/{id}` - alle foto's en video's in het album als thumbnails. Klik op een item voor de HTMX-viewer: eerst verschijnt de snelle thumbnail, daarna wordt de volledige foto op de achtergrond ingeladen en overgezet. Video's krijgen een thumbnail als poster.
 * `/media/muziek` - muziekpagina.
-* `/media/bestand/{albumId}/{pad}` - beveiligde bestandsweergave voor ingelogde leden, ook voor mediabestanden in submappen.
+* `/media/bestand/{albumId}/{pad}` - beveiligde weergave van het originele mediabestand voor ingelogde leden, ook voor mediabestanden in submappen.
+* `/media/thumbnail/{albumId}/{thumbnail}` - beveiligde weergave van een gegenereerde JPEG-thumbnail.
+* `/media/foto/{albumId}/{pad}` - HTMX-fragment voor de fotoviewer.
 
 Media staan op een gemounte mediaopslag (mass storage). Zet `MEDIA_ROOT` op het pad van de mount (standaard `./media`). Elke albummap staat onder deze root; ondersteunde bestanden in de map en submappen worden automatisch herkend en getoond. Ondersteunde fotoformaten zijn `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` en `.avif`; videoformaten zijn `.mp4`, `.webm`, `.mov`, `.m4v` en `.ogv`.
 
 In de productie-compose (`dev/docker-compose.yml`) wordt `${MEDIA_HOST_PATH:-../media}` schrijfbaar gemount op `/media` en is `MEDIA_ROOT=/media` ingesteld. Zet op de server `MEDIA_HOST_PATH` in de omgeving of `dev/.env` op het pad van de mediaopslag en zorg dat de container schrijfrechten heeft op de mount. De applicatie verwijdert nooit mediabestanden van de mediaopslag.
+
+### Thumbnails, JSON-manifest en achtergrondverwerking
+
+Voor de laadtijd van de site houdt de applicatie per album een gegenereerde map `thumbnails/` bij met gecomprimeerde JPEG-thumbnails en een compact JSON-bestand `thumbnails/manifest.json`. De albumlijst en albumweergave lezen het manifest en de thumbnails in plaats van bij elk verzoek de volledige mediamappen af te lopen. Thumbnailbestanden krijgen een hash van het relatieve mediabestand als naam. Zowel foto's als video's krijgen een thumbnail; voor video's wordt een frame met `ffmpeg` geëxtraheerd. `ffmpeg` wordt in de Docker-images geïnstalleerd; draai je de binary buiten Docker, zorg dan dat `ffmpeg` in de `PATH` staat.
+
+De map `thumbnails/` is gereserveerd en wordt niet als album of mediabestand getoond. Bij het opslaan, aanmaken, uploaden of publiceren van een album wordt de verwerkingsroutine op de achtergrond in de wachtrij gezet: de albumaanpassing wordt direct opgeslagen en de beheerpagina meldt dat thumbnails en manifest op de achtergrond worden bijgewerkt. De routine controleert alle foto's en video's, maakt ontbrekende of verouderde thumbnails opnieuw, verwijdert verweesde thumbnails en schrijft het manifest atomair. Bij het starten worden bestaande albums ingepland en standaard scant de applicatie elke `MEDIA_SCAN_INTERVAL` (standaard `5m`) alle albums opnieuw op nieuwe of gewijzigde bestanden; zet dit op `0` om periodiek herscannen uit te schakelen.
+
+### Publicatiestatus
+
+Albums hebben de status **concept** of **gepubliceerd**. Nieuwe en geüploade albums staan standaard op concept. Alleen gepubliceerde albums (en hun mediabestanden, thumbnails en viewer) zijn zichtbaar voor gewone leden; albumbeheerders en beheerders kunnen concepten bekijken met een duidelijke conceptmelding. In `/media/beheer` en op de album-bewerkpagina kan de status met een knop worden omgezet; in het albumformulier staat daarnaast een selectievakje **Gepubliceerd**.
 
 Albumbeheer staat op `/media/beheer` en is gekoppeld aan het recht **Media-albums beheren** (`media.albums.manage`). Maak hiervoor bijvoorbeeld in `/admin/rollen` een rol **XpoCie** met dit recht aan en wijs die toe aan de commissie of haar leden. Beheerders hebben altijd toegang.
 
