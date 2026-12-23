@@ -87,13 +87,20 @@ De mediaomgeving is **alleen voor ingelogde leden** en staat niet openbaar. In d
 * `/media/fotos` - albums in een flex-grid, gesorteerd van nieuw naar oud. Elk album heeft een thumbnail en naam.
 * `/media/fotos/{id}` - alle foto's en video's in het album. Video's worden direct afgespeeld.
 * `/media/muziek` - muziekpagina.
-* `/media/bestand/{albumId}/{bestandsnaam}` - beveiligde bestandsweergave voor ingelogde leden.
+* `/media/bestand/{albumId}/{pad}` - beveiligde bestandsweergave voor ingelogde leden, ook voor mediabestanden in submappen.
 
-Media staan op de NAS en worden niet geüpload of gekopieerd. Zet `MEDIA_ROOT` op het pad van de mount (standaard `./media`). Elke albummap staat direct onder deze root; ondersteunde bestanden in de map worden automatisch herkend en getoond. Ondersteunde fotoformaten zijn `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` en `.avif`; videoformaten zijn `.mp4`, `.webm`, `.mov`, `.m4v` en `.ogv`.
+Media staan op een gemounte mediaopslag (mass storage). Zet `MEDIA_ROOT` op het pad van de mount (standaard `./media`). Elke albummap staat onder deze root; ondersteunde bestanden in de map en submappen worden automatisch herkend en getoond. Ondersteunde fotoformaten zijn `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` en `.avif`; videoformaten zijn `.mp4`, `.webm`, `.mov`, `.m4v` en `.ogv`.
 
-In de productie-compose (`dev/docker-compose.yml`) wordt `${MEDIA_HOST_PATH:-../media}` read-only gemount op `/media` en is `MEDIA_ROOT=/media` ingesteld. Zet op de server `MEDIA_HOST_PATH` in de omgeving of `dev/.env` op het pad van de NAS-mount. De applicatie verwijdert nooit bestanden van de NAS.
+In de productie-compose (`dev/docker-compose.yml`) wordt `${MEDIA_HOST_PATH:-../media}` schrijfbaar gemount op `/media` en is `MEDIA_ROOT=/media` ingesteld. Zet op de server `MEDIA_HOST_PATH` in de omgeving of `dev/.env` op het pad van de mediaopslag en zorg dat de container schrijfrechten heeft op de mount. De applicatie verwijdert nooit mediabestanden van de mediaopslag.
 
-Albumbeheer staat op `/media/beheer` en is gekoppeld aan het recht **Media-albums beheren** (`media.albums.manage`). Maak hiervoor bijvoorbeeld in `/admin/rollen` een rol **XpoCie** met dit recht aan en wijs die toe aan de commissie of haar leden. Beheerders hebben altijd toegang. Bij het aanmaken van een album kies je een map; laat je de naam leeg, dan gebruikt het systeem de mapnaam. Laat je de thumbnail leeg, dan kiest het systeem een willekeurige foto uit de map. Albums verwijderen verwijdert alleen de koppeling in de database, niet de mediabestanden.
+Albumbeheer staat op `/media/beheer` en is gekoppeld aan het recht **Media-albums beheren** (`media.albums.manage`). Maak hiervoor bijvoorbeeld in `/admin/rollen` een rol **XpoCie** met dit recht aan en wijs die toe aan de commissie of haar leden. Beheerders hebben altijd toegang.
+
+Albums aanmaken kan op twee manieren:
+
+* **Bestaande map koppelen** (`/media/beheer/nieuw`): kies een map met mediabestanden. Laat je de naam leeg, dan gebruikt het systeem de mapnaam. Laat je de thumbnail leeg, dan kiest het systeem een willekeurige foto uit de map.
+* **Album uploaden als zip** (`/media/beheer/upload`): maak een nieuwe map op de mediaopslag en pak daarin een zipbestand met foto's en video's uit. De nieuwe mapnaam is optioneel (standaard de zipnaam), net als de albumnaam (standaard de mapnaam). De zip mag mediabestanden direct of in submappen bevatten en mag maximaal 2 GB zijn. Bestaande mappen worden nooit overschreven. Onveilige paden (`..`, absolute paden), symlinks, dubbele bestanden en zipbestanden zonder ondersteunde media worden geweigerd; uitpakken gebeurt eerst in een verborgen tijdelijke map en wordt pas daarna atomair naar de albummap verplaatst. Na upload kiest het systeem automatisch een willekeurige foto als thumbnail.
+
+Albums verwijderen verwijdert alleen de koppeling in de database, niet de mediabestanden.
 
 ## Veiligheid
 

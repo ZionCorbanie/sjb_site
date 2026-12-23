@@ -77,10 +77,12 @@ func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
 		"GET /media/fotos",
 		"GET /media/fotos/{albumId}",
 		"GET /media/muziek",
-		"GET /media/bestand/{albumId}/{filename}",
+		"GET /media/bestand/{albumId}/*",
 		"GET /media/beheer/",
 		"GET /media/beheer/nieuw",
 		"POST /media/beheer/",
+		"GET /media/beheer/upload",
+		"POST /media/beheer/upload",
 		"GET /media/beheer/{albumId}",
 		"POST /media/beheer/{albumId}",
 		"POST /media/beheer/{albumId}/delete",
@@ -159,6 +161,8 @@ func TestRouterRequiresLoginForBeerRoutes(t *testing.T) {
 		{method: http.MethodGet, target: "/media/muziek", path: "/media/muziek"},
 		{method: http.MethodGet, target: "/media/bestand/7/foto.jpg", path: "/media/bestand/7/foto.jpg"},
 		{method: http.MethodGet, target: "/media/beheer", path: "/media/beheer"},
+		{method: http.MethodGet, target: "/media/beheer/upload", path: "/media/beheer/upload"},
+		{method: http.MethodPost, target: "/media/beheer/upload", path: "/media/beheer/upload"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.method+" "+tc.target, func(t *testing.T) {

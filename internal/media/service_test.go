@@ -1,11 +1,14 @@
 package media
 
 import (
+	"archive/zip"
+	"bytes"
 	"errors"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -109,16 +112,18 @@ func TestListFilesSortsNewestFirstAndFiltersSupportedFiles(t *testing.T) {
 	setModTime(t, oldPhoto, time.Date(2025, 1, 1, 10, 0, 0, 0, time.UTC))
 	setModTime(t, video, time.Date(2025, 1, 2, 10, 0, 0, 0, time.UTC))
 	setModTime(t, newPhoto, time.Date(2025, 1, 3, 10, 0, 0, 0, time.UTC))
+	nestedPhoto := filepath.Join(dir, "sub", "foto.jpg")
+	setModTime(t, nestedPhoto, time.Date(2025, 1, 4, 10, 0, 0, 0, time.UTC))
 
 	files, err := service.ListFiles("feest")
 	if err != nil {
 		t.Fatalf("ListFiles: %v", err)
 	}
-	if len(files) != 3 {
-		t.Fatalf("got %d files, want 3: %+v", len(files), files)
+	if len(files) != 4 {
+		t.Fatalf("got %d files, want 4: %+v", len(files), files)
 	}
-	wantNames := []string{"nieuw.png", "clip.mp4", "oud.jpg"}
-	wantKinds := []string{FileKindImage, FileKindVideo, FileKindImage}
+	wantNames := []string{"sub/foto.jpg", "nieuw.png", "clip.mp4", "oud.jpg"}
+	wantKinds := []string{FileKindImage, FileKindImage, FileKindVideo, FileKindImage}
 	for i := range wantNames {
 		if files[i].Name != wantNames[i] || files[i].Kind != wantKinds[i] {
 			t.Fatalf("file %d = %+v, want %s (%s)", i, files[i], wantNames[i], wantKinds[i])
@@ -193,9 +198,10 @@ func TestPickRandomThumbnailAndValidateThumbnail(t *testing.T) {
 	dir := filepath.Join(root, "feest")
 	writeTestFile(t, filepath.Join(dir, "a.jpg"), "a")
 	writeTestFile(t, filepath.Join(dir, "b.png"), "b")
+	writeTestFile(t, filepath.Join(dir, "sub", "nested.png"), "nested")
 	writeTestFile(t, filepath.Join(dir, "clip.mp4"), "video")
 
-	images := map[string]bool{"a.jpg": true, "b.png": true}
+	images := map[string]bool{"a.jpg": true, "b.png": true, "sub/nested.png": true}
 	thumbnail, err := service.PickRandomThumbnail("feest")
 	if err != nil {
 		t.Fatalf("PickRandomThumbnail: %v", err)
@@ -203,7 +209,7 @@ func TestPickRandomThumbnailAndValidateThumbnail(t *testing.T) {
 	if !images[thumbnail] {
 		t.Fatalf("thumbnail = %q, want one of the photos", thumbnail)
 	}
-	for _, valid := range []string{"a.jpg", "b.png"} {
+	for _, valid := range []string{"a.jpg", "b.png", "sub/nested.png"} {
 		if err := service.ValidateThumbnail("feest", valid); err != nil {
 			t.Fatalf("ValidateThumbnail(%q): %v", valid, err)
 		}
@@ -227,6 +233,7 @@ func TestOpenFileRejectsUnsafeAndUnsupportedFiles(t *testing.T) {
 	service, root := newMediaTestService(t)
 	dir := filepath.Join(root, "feest")
 	writeTestFile(t, filepath.Join(dir, "foto.jpg"), "jpeg-inhoud")
+	writeTestFile(t, filepath.Join(dir, "sub", "genest.png"), "png-inhoud")
 	writeTestFile(t, filepath.Join(dir, "notitie.txt"), "tekst")
 
 	file, info, err := service.OpenFile("feest", "foto.jpg")
@@ -238,8 +245,17 @@ func TestOpenFileRejectsUnsafeAndUnsupportedFiles(t *testing.T) {
 	if err != nil || string(content) != "jpeg-inhoud" || info.Name() != "foto.jpg" {
 		t.Fatalf("OpenFile content = %q info=%v err=%v", content, info, err)
 	}
+	nestedFile, _, err := service.OpenFile("feest", "sub/genest.png")
+	if err != nil {
+		t.Fatalf("OpenFile nested: %v", err)
+	}
+	nestedContent, err := io.ReadAll(nestedFile)
+	nestedFile.Close()
+	if err != nil || string(nestedContent) != "png-inhoud" {
+		t.Fatalf("nested OpenFile content=%q err=%v", nestedContent, err)
+	}
 
-	for _, filename := range []string{"", ".", "..", "../foto.jpg", "sub/foto.jpg", "notitie.txt", "onbekend.jpg"} {
+	for _, filename := range []string{"", ".", "..", "../foto.jpg", "sub/../foto.jpg", "/foto.jpg", "notitie.txt", "onbekend.jpg"} {
 		if _, _, err := service.OpenFile("feest", filename); err == nil {
 			t.Fatalf("OpenFile(%q) should fail", filename)
 		}
@@ -275,4 +291,253 @@ func TestListDirectoriesMissingRoot(t *testing.T) {
 	if _, err := service.ListDirectories(); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("ListDirectories missing root error = %v, want not-exist", err)
 	}
+}
+
+type zipTestEntry struct {
+	name     string
+	content  string
+	mode     fs.FileMode
+	modified time.Time
+}
+
+func makeZipBytes(t *testing.T, entries []zipTestEntry) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	writer := zip.NewWriter(&buf)
+	for _, entry := range entries {
+		header := &zip.FileHeader{Name: entry.name, Method: zip.Deflate}
+		if entry.mode != 0 {
+			header.SetMode(entry.mode)
+		}
+		if !entry.modified.IsZero() {
+			header.Modified = entry.modified
+		}
+		part, err := writer.CreateHeader(header)
+		if err != nil {
+			t.Fatalf("zip create %q: %v", entry.name, err)
+		}
+		if _, err := part.Write([]byte(entry.content)); err != nil {
+			t.Fatalf("zip write %q: %v", entry.name, err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("zip close: %v", err)
+	}
+	return buf.Bytes()
+}
+
+func assertNoUploadTempDirs(t *testing.T, root string) {
+	t.Helper()
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatalf("read root: %v", err)
+	}
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), ".upload-") {
+			t.Fatalf("temporary upload directory left behind: %s", entry.Name())
+		}
+	}
+}
+
+func TestExtractZipAlbumCreatesDirectoryAndExtractsNestedMedia(t *testing.T) {
+	service, root := newMediaTestService(t)
+	data := makeZipBytes(t, []zipTestEntry{
+		{name: "album/", mode: fs.ModeDir | 0o755},
+		{name: "album/foto.jpg", content: "foto"},
+		{name: "album/sub/clip.mp4", content: "video"},
+		{name: "album/sub/extra.png", content: "extra"},
+		{name: `album\win\foto2.png`, content: "win"},
+		{name: "album/notitie.txt", content: "tekst"},
+		{name: "album/.DS_Store", content: "verborgen"},
+		{name: "__MACOSX/album/._foto.jpg", content: "mac"},
+	})
+
+	directory, mediaCount, err := service.ExtractZipAlbum("feest", bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatalf("ExtractZipAlbum: %v", err)
+	}
+	if directory != "feest" || mediaCount != 4 {
+		t.Fatalf("directory=%q mediaCount=%d, want feest and 4", directory, mediaCount)
+	}
+	for _, relative := range []string{
+		"feest/album/foto.jpg",
+		"feest/album/sub/clip.mp4",
+		"feest/album/sub/extra.png",
+		"feest/album/win/foto2.png",
+		"feest/album/notitie.txt",
+	} {
+		if _, err := os.Stat(filepath.Join(root, relative)); err != nil {
+			t.Fatalf("expected extracted file %q: %v", relative, err)
+		}
+	}
+	for _, relative := range []string{"feest/album/.DS_Store", "feest/__MACOSX"} {
+		if _, err := os.Stat(filepath.Join(root, relative)); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("hidden/metadata path %q should not be extracted", relative)
+		}
+	}
+	files, err := service.ListFiles("feest")
+	if err != nil || len(files) != 4 {
+		t.Fatalf("ListFiles extracted album = %+v, %v", files, err)
+	}
+	thumbnail, err := service.PickRandomThumbnail("feest")
+	if err != nil {
+		t.Fatalf("PickRandomThumbnail: %v", err)
+	}
+	switch thumbnail {
+	case "album/foto.jpg", "album/sub/extra.png", "album/win/foto2.png":
+	default:
+		t.Fatalf("unexpected random thumbnail %q", thumbnail)
+	}
+	if err := service.ValidateThumbnail("feest", "album/sub/extra.png"); err != nil {
+		t.Fatalf("nested extracted thumbnail validation: %v", err)
+	}
+	file, _, err := service.OpenFile("feest", "album/sub/clip.mp4")
+	if err != nil {
+		t.Fatalf("open extracted nested file: %v", err)
+	}
+	content, err := io.ReadAll(file)
+	file.Close()
+	if err != nil || string(content) != "video" {
+		t.Fatalf("extracted content=%q err=%v", content, err)
+	}
+	assertNoUploadTempDirs(t, root)
+
+	// A nested new directory creates missing parents.
+	nestedData := makeZipBytes(t, []zipTestEntry{{name: "foto.jpg", content: "foto"}})
+	if directory, count, err := service.ExtractZipAlbum("2025/gala", bytes.NewReader(nestedData), int64(len(nestedData))); err != nil || directory != "2025/gala" || count != 1 {
+		t.Fatalf("nested target extraction directory=%q count=%d err=%v", directory, count, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "2025", "gala", "foto.jpg")); err != nil {
+		t.Fatalf("nested target file missing: %v", err)
+	}
+
+	// Zip entry timestamps are kept so old uploaded albums keep their date.
+	stamp := time.Date(2023, 7, 4, 12, 0, 0, 0, time.UTC)
+	datedData := makeZipBytes(t, []zipTestEntry{{name: "oud.jpg", content: "oud", modified: stamp}})
+	if _, _, err := service.ExtractZipAlbum("oud", bytes.NewReader(datedData), int64(len(datedData))); err != nil {
+		t.Fatalf("dated extraction: %v", err)
+	}
+	gotDate, err := service.DirectoryDate("oud")
+	if err != nil || !gotDate.Equal(stamp) {
+		t.Fatalf("extracted media date = %v, %v; want %v", gotDate, err, stamp)
+	}
+}
+
+func TestExtractZipAlbumRejectsUnsafeAndInvalidArchives(t *testing.T) {
+	cases := []struct {
+		name      string
+		setup     func(t *testing.T, root string)
+		directory string
+		entries   []zipTestEntry
+		raw       []byte
+		wantErr   error
+	}{
+		{
+			name:      "traversal entry",
+			directory: "feest",
+			entries:   []zipTestEntry{{name: "../evil.jpg", content: "evil"}},
+			wantErr:   ErrUnsafeArchive,
+		},
+		{
+			name:      "absolute entry",
+			directory: "feest",
+			entries:   []zipTestEntry{{name: "/evil.jpg", content: "evil"}},
+			wantErr:   ErrUnsafeArchive,
+		},
+		{
+			name:      "symlink entry",
+			directory: "feest",
+			entries:   []zipTestEntry{{name: "link.jpg", content: "target", mode: fs.ModeSymlink | 0o777}},
+			wantErr:   ErrUnsafeArchive,
+		},
+		{
+			name:      "no media",
+			directory: "feest",
+			entries:   []zipTestEntry{{name: "notitie.txt", content: "tekst"}},
+			wantErr:   ErrArchiveNoMedia,
+		},
+		{
+			name:      "duplicate entry",
+			directory: "feest",
+			entries:   []zipTestEntry{{name: "foto.jpg", content: "a"}, {name: "foto.jpg", content: "b"}},
+			wantErr:   ErrInvalidArchive,
+		},
+		{
+			name:      "invalid zip data",
+			directory: "feest",
+			raw:       []byte("geen zip"),
+			wantErr:   ErrInvalidArchive,
+		},
+		{
+			name:      "invalid target directory",
+			directory: "../escape",
+			entries:   []zipTestEntry{{name: "foto.jpg", content: "foto"}},
+			wantErr:   ErrInvalidPath,
+		},
+		{
+			name: "existing directory",
+			setup: func(t *testing.T, root string) {
+				writeTestFile(t, filepath.Join(root, "feest", "bestaand.jpg"), "bestaand")
+			},
+			directory: "feest",
+			entries:   []zipTestEntry{{name: "foto.jpg", content: "foto"}},
+			wantErr:   ErrDirectoryExists,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			service, root := newMediaTestService(t)
+			if tc.setup != nil {
+				tc.setup(t, root)
+			}
+			data := tc.raw
+			if data == nil {
+				data = makeZipBytes(t, tc.entries)
+			}
+			_, _, err := service.ExtractZipAlbum(tc.directory, bytes.NewReader(data), int64(len(data)))
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("ExtractZipAlbum error = %v, want %v", err, tc.wantErr)
+			}
+			if _, statErr := os.Stat(filepath.Join(filepath.Dir(root), "evil.jpg")); !errors.Is(statErr, fs.ErrNotExist) {
+				t.Fatalf("archive escaped media root")
+			}
+			if tc.wantErr != ErrDirectoryExists {
+				if _, statErr := os.Stat(filepath.Join(root, "feest")); !errors.Is(statErr, fs.ErrNotExist) {
+					t.Fatalf("target directory should not be created on failure")
+				}
+			}
+			assertNoUploadTempDirs(t, root)
+		})
+	}
+
+	t.Run("existing directory is untouched", func(t *testing.T) {
+		service, root := newMediaTestService(t)
+		existing := filepath.Join(root, "feest", "bestaand.jpg")
+		writeTestFile(t, existing, "bestaand")
+		data := makeZipBytes(t, []zipTestEntry{{name: "foto.jpg", content: "nieuw"}})
+		if _, _, err := service.ExtractZipAlbum("feest", bytes.NewReader(data), int64(len(data))); !errors.Is(err, ErrDirectoryExists) {
+			t.Fatalf("error = %v, want ErrDirectoryExists", err)
+		}
+		content, err := os.ReadFile(existing)
+		if err != nil || string(content) != "bestaand" {
+			t.Fatalf("existing file changed: %q %v", content, err)
+		}
+		if _, err := os.Stat(filepath.Join(root, "feest", "foto.jpg")); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("new file must not be extracted into existing directory")
+		}
+	})
+
+	t.Run("validate new directory", func(t *testing.T) {
+		service, root := newMediaTestService(t)
+		writeTestFile(t, filepath.Join(root, "bestaat.jpg"), "x")
+		if _, err := service.ValidateNewDirectory("bestaat.jpg"); !errors.Is(err, ErrDirectoryExists) {
+			t.Fatalf("existing file target error = %v, want ErrDirectoryExists", err)
+		}
+		if _, err := service.ValidateNewDirectory("bestaat.jpg/kind"); !errors.Is(err, ErrInvalidPath) {
+			t.Fatalf("file parent error = %v, want ErrInvalidPath", err)
+		}
+		if got, err := service.ValidateNewDirectory("nieuw"); err != nil || got != "nieuw" {
+			t.Fatalf("ValidateNewDirectory valid = %q, %v", got, err)
+		}
+	})
 }

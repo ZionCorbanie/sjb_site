@@ -38,7 +38,7 @@ templ MemberHubPage() {
 					@components.LinkCard("icon-[material-symbols-light--edit-document-outline]", "Formulieren beheren", "Maak formulieren, beheer voorwaarden en bekijk of exporteer reacties.", "/formulieren/beheer", "Open formulierbeheer")
 				}
 				if middleware.IsAdmin(ctx) || middleware.HasPermission(ctx, "media.albums.manage") {
-					@components.LinkCard("icon-[material-symbols-light--photo-album-outline]", "Media-albums beheren", "Beheer foto- en videoalbums die naar mappen op de NAS verwijzen.", "/media/beheer", "Open albumbeheer")
+					@components.LinkCard("icon-[material-symbols-light--photo-album-outline]", "Media-albums beheren", "Beheer foto- en videoalbums die naar mappen op de mediaopslag verwijzen.", "/media/beheer", "Open albumbeheer")
 				}
 			</div>
 		}

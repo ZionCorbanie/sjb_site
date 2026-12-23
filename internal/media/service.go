@@ -1,9 +1,11 @@
 package media
 
 import (
+	"archive/zip"
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"math/big"
 	"os"
@@ -17,12 +19,24 @@ import (
 const (
 	FileKindImage = "image"
 	FileKindVideo = "video"
+
+	// MaxZipUploadBytes is the maximum accepted album zip upload size.
+	MaxZipUploadBytes int64 = 2 << 30
+
+	maxArchiveEntries          = 20000
+	maxArchiveFileBytes  int64 = 4 << 30
+	maxArchiveTotalBytes int64 = 8 << 30
 )
 
 var (
 	ErrInvalidPath      = errors.New("ongeldige mediamap")
 	ErrInvalidFile      = errors.New("ongeldig mediabestand")
 	ErrInvalidThumbnail = errors.New("ongeldige thumbnail")
+	ErrInvalidArchive   = errors.New("ongeldig zip-bestand")
+	ErrUnsafeArchive    = errors.New("onveilig zip-bestand")
+	ErrArchiveTooLarge  = errors.New("zip-bestand is te groot")
+	ErrArchiveNoMedia   = errors.New("zip bevat geen ondersteunde media")
+	ErrDirectoryExists  = errors.New("mediamap bestaat al")
 )
 
 var imageExtensions = map[string]bool{
@@ -165,7 +179,7 @@ func listFilesInDir(dir string) ([]File, error) {
 	files := make([]File, 0, len(entries))
 	for _, entry := range entries {
 		name := entry.Name()
-		if strings.HasPrefix(name, ".") || entry.IsDir() {
+		if strings.HasPrefix(name, ".") || entry.IsDir() || strings.Contains(name, "\\") {
 			continue
 		}
 		kind, ok := FileKind(name)
@@ -182,25 +196,80 @@ func listFilesInDir(dir string) ([]File, error) {
 			ModTime: info.ModTime(),
 		})
 	}
+	sortFiles(files)
+	return files, nil
+}
+
+func sortFiles(files []File) {
 	sort.SliceStable(files, func(i, j int) bool {
 		if !files[i].ModTime.Equal(files[j].ModTime) {
 			return files[i].ModTime.After(files[j].ModTime)
 		}
 		return strings.ToLower(files[i].Name) < strings.ToLower(files[j].Name)
 	})
-	return files, nil
 }
 
-// ListFiles returns supported photos and videos directly inside the album
-// directory, newest first.
-func (s *Service) ListFiles(directory string) ([]File, error) {
-	realDir, _, err := s.safeDirectory(directory)
+func listFilesRecursive(realDir string) ([]File, error) {
+	files := []File{}
+	err := filepath.WalkDir(realDir, func(current string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			if current == realDir {
+				return walkErr
+			}
+			if entry != nil && entry.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if current == realDir {
+			return nil
+		}
+		if entry.IsDir() {
+			if strings.HasPrefix(entry.Name(), ".") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		name := entry.Name()
+		if strings.HasPrefix(name, ".") || strings.Contains(name, "\\") {
+			return nil
+		}
+		kind, ok := FileKind(name)
+		if !ok {
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil || !info.Mode().IsRegular() {
+			return nil
+		}
+		rel, err := filepath.Rel(realDir, current)
+		if err != nil {
+			return nil
+		}
+		files = append(files, File{
+			Name:    filepath.ToSlash(rel),
+			Kind:    kind,
+			ModTime: info.ModTime(),
+		})
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	files, err := listFilesInDir(realDir)
+	sortFiles(files)
+	return files, nil
+}
+
+// ListFiles returns supported photos and videos inside the album directory
+// (including subdirectories), newest first.
+func (s *Service) ListFiles(directory string) ([]File, error) {
+	realDir, rel, err := s.safeDirectory(directory)
 	if err != nil {
-		return nil, fmt.Errorf("mediamap %q: %w", directory, err)
+		return nil, err
+	}
+	files, err := listFilesRecursive(realDir)
+	if err != nil {
+		return nil, fmt.Errorf("mediamap %q: %w", rel, err)
 	}
 	return files, nil
 }
@@ -260,7 +329,7 @@ func (s *Service) DirectoryDate(directory string) (time.Time, error) {
 	if err != nil {
 		return time.Time{}, err
 	}
-	files, err := listFilesInDir(realDir)
+	files, err := listFilesRecursive(realDir)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("mediamap %q: %w", rel, err)
 	}
@@ -278,6 +347,26 @@ func (s *Service) DirectoryDate(directory string) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("mediamap %q: %w", rel, err)
 	}
 	return info.ModTime(), nil
+}
+
+func normalizeRelativeFilename(raw string) (string, error) {
+	if raw == "" || strings.ContainsRune(raw, '\x00') {
+		return "", ErrInvalidFile
+	}
+	normalized := strings.ReplaceAll(raw, "\\", "/")
+	if strings.HasPrefix(normalized, "/") {
+		return "", ErrInvalidFile
+	}
+	for _, segment := range strings.Split(normalized, "/") {
+		if segment == "" || segment == "." || segment == ".." {
+			return "", ErrInvalidFile
+		}
+	}
+	clean := path.Clean(normalized)
+	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") || strings.HasPrefix(clean, "/") {
+		return "", ErrInvalidFile
+	}
+	return clean, nil
 }
 
 // PickRandomThumbnail returns a random photo filename from the album
@@ -303,20 +392,14 @@ func (s *Service) PickRandomThumbnail(directory string) (string, error) {
 	return images[index.Int64()], nil
 }
 
-func validFilename(filename string) bool {
-	return filename != "" &&
-		filename != "." &&
-		filename != ".." &&
-		!strings.ContainsAny(filename, `/\`)
-}
-
-// ValidateThumbnail checks that filename is an image directly inside the album
+// ValidateThumbnail checks that filename is an image inside the album
 // directory.
 func (s *Service) ValidateThumbnail(directory string, filename string) error {
-	if !validFilename(filename) {
+	clean, err := normalizeRelativeFilename(filename)
+	if err != nil {
 		return ErrInvalidThumbnail
 	}
-	if _, ok := FileKind(filename); !ok {
+	if _, ok := FileKind(clean); !ok {
 		return ErrInvalidThumbnail
 	}
 	files, err := s.ListFiles(directory)
@@ -324,38 +407,283 @@ func (s *Service) ValidateThumbnail(directory string, filename string) error {
 		return err
 	}
 	for _, file := range files {
-		if file.Name == filename && file.Kind == FileKindImage {
+		if file.Name == clean && file.Kind == FileKindImage {
 			return nil
 		}
 	}
 	return ErrInvalidThumbnail
 }
 
-// OpenFile opens one supported media file directly inside the album
-// directory. Paths outside the media root, symlinks and unsupported files are
-// rejected.
+// OpenFile opens one supported media file inside the album directory.
+// Paths outside the media root, symlinks and unsupported files are rejected.
 func (s *Service) OpenFile(directory string, filename string) (*os.File, os.FileInfo, error) {
-	if !validFilename(filename) {
+	clean, err := normalizeRelativeFilename(filename)
+	if err != nil {
 		return nil, nil, ErrInvalidFile
 	}
-	if _, ok := FileKind(filename); !ok {
+	if _, ok := FileKind(clean); !ok {
 		return nil, nil, ErrInvalidFile
 	}
 	realDir, _, err := s.safeDirectory(directory)
 	if err != nil {
 		return nil, nil, err
 	}
-	realFile := filepath.Join(realDir, filename)
-	info, err := os.Lstat(realFile)
+	expected := filepath.Join(realDir, filepath.FromSlash(clean))
+	if !withinRoot(realDir, expected) || expected == realDir {
+		return nil, nil, ErrInvalidFile
+	}
+	realFile, err := filepath.EvalSymlinks(expected)
+	if err != nil {
+		return nil, nil, fmt.Errorf("mediabestand: %w", err)
+	}
+	if realFile != expected {
+		return nil, nil, ErrInvalidFile
+	}
+	info, err := os.Lstat(expected)
 	if err != nil {
 		return nil, nil, fmt.Errorf("mediabestand: %w", err)
 	}
 	if !info.Mode().IsRegular() {
 		return nil, nil, ErrInvalidFile
 	}
-	file, err := os.Open(realFile)
+	file, err := os.Open(expected)
 	if err != nil {
 		return nil, nil, err
 	}
 	return file, info, nil
+}
+
+func (s *Service) checkNewDirectoryTarget(realRoot string, rel string) error {
+	parts := strings.Split(rel, "/")
+	current := realRoot
+	for index, part := range parts {
+		next := filepath.Join(current, part)
+		info, err := os.Lstat(next)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return ErrInvalidPath
+		}
+		if index == len(parts)-1 {
+			return ErrDirectoryExists
+		}
+		if !info.IsDir() {
+			return ErrInvalidPath
+		}
+		current = next
+	}
+	return nil
+}
+
+// ValidateNewDirectory checks that the directory is a valid relative path
+// under the media root and does not exist yet.
+func (s *Service) ValidateNewDirectory(raw string) (string, error) {
+	rel, err := s.NormalizeDirectory(raw)
+	if err != nil {
+		return "", err
+	}
+	realRoot, err := s.realRoot()
+	if err != nil {
+		return "", err
+	}
+	if err := s.checkNewDirectoryTarget(realRoot, rel); err != nil {
+		return "", err
+	}
+	return rel, nil
+}
+
+func (s *Service) createSafeParentDirs(realRoot string, rel string) error {
+	parts := strings.Split(rel, "/")
+	current := realRoot
+	for _, part := range parts[:len(parts)-1] {
+		next := filepath.Join(current, part)
+		info, err := os.Lstat(next)
+		if errors.Is(err, os.ErrNotExist) {
+			if err := os.Mkdir(next, 0o755); err != nil {
+				return err
+			}
+			current = next
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+			return ErrInvalidPath
+		}
+		current = next
+	}
+	return nil
+}
+
+func cleanArchiveEntryPath(name string) (string, bool, error) {
+	if strings.ContainsRune(name, '\x00') {
+		return "", false, ErrUnsafeArchive
+	}
+	normalized := strings.ReplaceAll(name, "\\", "/")
+	if strings.HasPrefix(normalized, "/") {
+		return "", false, ErrUnsafeArchive
+	}
+	clean := path.Clean(normalized)
+	if clean == "." {
+		return "", true, nil
+	}
+	if clean == ".." || strings.HasPrefix(clean, "../") || strings.HasPrefix(clean, "/") {
+		return "", false, ErrUnsafeArchive
+	}
+	segments := strings.Split(clean, "/")
+	for index, segment := range segments {
+		if segment == "" || segment == "." || segment == ".." {
+			return "", false, ErrUnsafeArchive
+		}
+		if strings.HasPrefix(segment, ".") || (index == 0 && segment == "__MACOSX") {
+			return "", true, nil
+		}
+	}
+	return clean, false, nil
+}
+
+func extractZipFile(zf *zip.File, destination string, limit int64) (int64, error) {
+	src, err := zf.Open()
+	if err != nil {
+		return 0, fmt.Errorf("%w: %v", ErrInvalidArchive, err)
+	}
+	defer src.Close()
+
+	dst, err := os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return 0, err
+	}
+	written, copyErr := io.Copy(dst, io.LimitReader(src, limit+1))
+	closeErr := dst.Close()
+	if copyErr != nil {
+		os.Remove(destination)
+		return 0, fmt.Errorf("%w: %v", ErrInvalidArchive, copyErr)
+	}
+	if closeErr != nil {
+		os.Remove(destination)
+		return 0, closeErr
+	}
+	if written > limit {
+		os.Remove(destination)
+		return 0, ErrArchiveTooLarge
+	}
+	if !zf.Modified.IsZero() {
+		if err := os.Chtimes(destination, zf.Modified, zf.Modified); err != nil {
+			return 0, err
+		}
+	}
+	return written, nil
+}
+
+// ExtractZipAlbum creates a new directory under the media root and extracts a
+// zip archive into it. Existing directories are never overwritten; unsafe
+// paths, symlinks, duplicates and oversized archives are rejected.
+func (s *Service) ExtractZipAlbum(rawDirectory string, archive io.ReaderAt, archiveSize int64) (string, int, error) {
+	rel, err := s.ValidateNewDirectory(rawDirectory)
+	if err != nil {
+		return "", 0, err
+	}
+	if archive == nil || archiveSize <= 0 || archiveSize > MaxZipUploadBytes {
+		if archiveSize > MaxZipUploadBytes {
+			return "", 0, ErrArchiveTooLarge
+		}
+		return "", 0, ErrInvalidArchive
+	}
+	realRoot, err := s.realRoot()
+	if err != nil {
+		return "", 0, err
+	}
+	zipReader, err := zip.NewReader(archive, archiveSize)
+	if err != nil {
+		return "", 0, fmt.Errorf("%w: %v", ErrInvalidArchive, err)
+	}
+	if len(zipReader.File) > maxArchiveEntries {
+		return "", 0, ErrArchiveTooLarge
+	}
+
+	tempDir, err := os.MkdirTemp(realRoot, ".upload-*")
+	if err != nil {
+		return "", 0, err
+	}
+	success := false
+	defer func() {
+		if !success {
+			_ = os.RemoveAll(tempDir)
+		}
+	}()
+
+	seenFiles := map[string]bool{}
+	totalBytes := int64(0)
+	mediaCount := 0
+	for _, entry := range zipReader.File {
+		clean, skip, err := cleanArchiveEntryPath(entry.Name)
+		if err != nil {
+			return "", 0, err
+		}
+		if skip {
+			continue
+		}
+		if entry.Mode()&os.ModeSymlink != 0 {
+			return "", 0, ErrUnsafeArchive
+		}
+		if entry.FileInfo().IsDir() {
+			continue
+		}
+		if !entry.Mode().IsRegular() {
+			return "", 0, ErrUnsafeArchive
+		}
+		if seenFiles[clean] {
+			return "", 0, fmt.Errorf("%w: dubbele bestandsnaam %q", ErrInvalidArchive, clean)
+		}
+		if entry.UncompressedSize64 > uint64(maxArchiveFileBytes) {
+			return "", 0, ErrArchiveTooLarge
+		}
+		remaining := maxArchiveTotalBytes - totalBytes
+		limit := maxArchiveFileBytes
+		if remaining < limit {
+			limit = remaining
+		}
+		if limit <= 0 || int64(entry.UncompressedSize64) > limit {
+			return "", 0, ErrArchiveTooLarge
+		}
+		destination := filepath.Join(tempDir, filepath.FromSlash(clean))
+		if !withinRoot(tempDir, destination) || destination == tempDir {
+			return "", 0, ErrUnsafeArchive
+		}
+		if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
+			return "", 0, err
+		}
+		written, err := extractZipFile(entry, destination, limit)
+		if err != nil {
+			return "", 0, err
+		}
+		totalBytes += written
+		seenFiles[clean] = true
+		if _, ok := FileKind(clean); ok {
+			mediaCount++
+		}
+	}
+	if mediaCount == 0 {
+		return "", 0, ErrArchiveNoMedia
+	}
+
+	if err := s.createSafeParentDirs(realRoot, rel); err != nil {
+		return "", 0, err
+	}
+	target := filepath.Join(realRoot, filepath.FromSlash(rel))
+	if _, err := os.Lstat(target); err == nil {
+		return "", 0, ErrDirectoryExists
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", 0, err
+	}
+	if err := os.Rename(tempDir, target); err != nil {
+		return "", 0, err
+	}
+	success = true
+	return rel, mediaCount, nil
 }

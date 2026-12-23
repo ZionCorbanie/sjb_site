@@ -20,7 +20,7 @@ services:
       MEDIA_ROOT: /media
     volumes:
       - ../static/uploads:/app/static/uploads
-      - ${MEDIA_HOST_PATH:-../media}:/media:ro
+      - ${MEDIA_HOST_PATH:-../media}:/media
     networks:
       - nginx
       - mariadb

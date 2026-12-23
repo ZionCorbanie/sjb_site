@@ -47,7 +47,7 @@ func (h *ManageHandler) availableDirectories() ([]string, string) {
 	directories, err := h.files.ListDirectories()
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrInvalid) {
-			return []string{}, "De mediacatalogus is niet gevonden of niet leesbaar. Controleer MEDIA_ROOT en de NAS-mount."
+			return []string{}, "De mediacatalogus is niet gevonden of niet leesbaar. Controleer MEDIA_ROOT en de mediaopslag."
 		}
 		slog.Error("Mediacatalogus lezen mislukt", slog.Any("err", err))
 		return []string{}, "De mediacatalogus kon niet worden gelezen."
@@ -433,4 +433,183 @@ func (h *ManageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 	handlers.RecordActivity(h.activityStore, r, "media", "deleted", album.ID, fmt.Sprintf("Media-album “%s” verwijderd", album.Name))
 	http.Redirect(w, r, "/media/beheer?deleted=1", http.StatusSeeOther)
+}
+
+func zipAlbumDirectoryName(filename string) string {
+	base := path.Base(strings.ReplaceAll(strings.TrimSpace(filename), "\\", "/"))
+	ext := path.Ext(base)
+	if strings.EqualFold(ext, ".zip") {
+		base = strings.TrimSuffix(base, ext)
+	}
+	base = strings.TrimSpace(base)
+	if base == "." || base == "/" {
+		return ""
+	}
+	return base
+}
+
+func (h *ManageHandler) renderUploadForm(w http.ResponseWriter, r *http.Request, status int, directory, name, message string) {
+	_, rootError := h.availableDirectories()
+	view := mediatemplates.AdminAlbumUploadView{
+		Directory:    directory,
+		Name:         name,
+		ErrorMessage: message,
+		RootError:    rootError,
+		IsAdmin:      middleware.IsAdmin(r.Context()),
+	}
+	if status == http.StatusOK {
+		handlers.RenderCardPage(w, r, "Sint Jansbrug - Media-album uploaden", mediatemplates.AdminAlbumUpload(view))
+		return
+	}
+	handlers.RenderStatusCardPage(w, r, status, "Sint Jansbrug - Media-album uploaden", mediatemplates.AdminAlbumUpload(view))
+}
+
+func uploadErrorMessage(err error) (string, bool) {
+	switch {
+	case errors.Is(err, mediafiles.ErrInvalidPath):
+		return "Kies een geldige naam voor de nieuwe map.", true
+	case errors.Is(err, mediafiles.ErrDirectoryExists):
+		return "De map bestaat al. Kies een nieuwe mapnaam.", true
+	case errors.Is(err, mediafiles.ErrInvalidArchive):
+		return "Het gekozen bestand is geen geldig zip-bestand.", true
+	case errors.Is(err, mediafiles.ErrUnsafeArchive):
+		return "De zip bevat onveilige bestandsnamen, dubbele bestanden of symlinks en is niet uitgepakt.", true
+	case errors.Is(err, mediafiles.ErrArchiveTooLarge):
+		return "De zip is te groot om uit te pakken.", true
+	case errors.Is(err, mediafiles.ErrArchiveNoMedia):
+		return "De zip bevat geen ondersteunde foto's of video's.", true
+	case errors.Is(err, fs.ErrPermission):
+		return "De mediaopslag is niet schrijfbaar. Controleer de rechten van MEDIA_ROOT.", false
+	case errors.Is(err, fs.ErrNotExist):
+		return "De mediacatalogus is niet gevonden of niet leesbaar. Controleer MEDIA_ROOT en de mediaopslag.", false
+	default:
+		slog.Error("Media-album uploaden mislukt", slog.Any("err", err))
+		return "Het album kon niet worden geüpload.", false
+	}
+}
+
+func (h *ManageHandler) UploadForm(w http.ResponseWriter, r *http.Request) {
+	h.renderUploadForm(w, r, http.StatusOK, "", "", "")
+}
+
+func (h *ManageHandler) Upload(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, mediafiles.MaxZipUploadBytes)
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			h.renderUploadForm(w, r, http.StatusBadRequest, "", "", "Het zip-bestand is te groot (maximaal 2 GB).")
+			return
+		}
+		h.renderUploadForm(w, r, http.StatusBadRequest, "", "", "Het uploadformulier kon niet worden gelezen.")
+		return
+	}
+	if r.MultipartForm != nil {
+		defer r.MultipartForm.RemoveAll()
+	}
+
+	directoryInput := strings.TrimSpace(r.FormValue("directory"))
+	nameInput := strings.TrimSpace(r.FormValue("name"))
+
+	file, header, err := r.FormFile("archive")
+	if err != nil {
+		if errors.Is(err, http.ErrMissingFile) {
+			h.renderUploadForm(w, r, http.StatusBadRequest, directoryInput, nameInput, "Kies een zip-bestand om te uploaden.")
+			return
+		}
+		h.renderUploadForm(w, r, http.StatusBadRequest, directoryInput, nameInput, "Het zip-bestand kon niet worden gelezen.")
+		return
+	}
+	defer file.Close()
+
+	if header.Size > mediafiles.MaxZipUploadBytes {
+		h.renderUploadForm(w, r, http.StatusBadRequest, directoryInput, nameInput, "Het zip-bestand is te groot (maximaal 2 GB).")
+		return
+	}
+	uploadName := strings.ReplaceAll(strings.TrimSpace(header.Filename), "\\", "/")
+	if !strings.EqualFold(path.Ext(uploadName), ".zip") {
+		h.renderUploadForm(w, r, http.StatusBadRequest, directoryInput, nameInput, "Upload een zip-bestand (.zip).")
+		return
+	}
+	if directoryInput == "" {
+		directoryInput = zipAlbumDirectoryName(uploadName)
+	}
+	if directoryInput == "" {
+		h.renderUploadForm(w, r, http.StatusBadRequest, directoryInput, nameInput, "Vul een mapnaam in.")
+		return
+	}
+
+	directory, err := h.files.NormalizeDirectory(directoryInput)
+	if err != nil {
+		h.renderUploadForm(w, r, http.StatusBadRequest, directoryInput, nameInput, "Kies een geldige naam voor de nieuwe map.")
+		return
+	}
+	if len([]rune(directory)) > maxMediaDirectoryLength {
+		h.renderUploadForm(w, r, http.StatusBadRequest, directoryInput, nameInput, "Het mappad mag maximaal 512 tekens bevatten.")
+		return
+	}
+	if _, err := h.files.ValidateNewDirectory(directory); err != nil {
+		message, userError := uploadErrorMessage(err)
+		status := http.StatusInternalServerError
+		if userError {
+			status = http.StatusBadRequest
+		}
+		h.renderUploadForm(w, r, status, directory, nameInput, message)
+		return
+	}
+	existing, err := h.albumStore.GetAlbumByDirectory(directory)
+	if err != nil {
+		http.Error(w, "Error checking media album", http.StatusInternalServerError)
+		return
+	}
+	if existing != nil {
+		h.renderUploadForm(w, r, http.StatusBadRequest, directory, nameInput, "Voor deze map bestaat al een media-album.")
+		return
+	}
+
+	name := nameInput
+	if name == "" {
+		name = path.Base(directory)
+	}
+	if len([]rune(name)) > maxAlbumNameLength {
+		h.renderUploadForm(w, r, http.StatusBadRequest, directory, nameInput, "De albumnaam mag maximaal 255 tekens bevatten.")
+		return
+	}
+
+	extractedDirectory, mediaCount, err := h.files.ExtractZipAlbum(directory, file, header.Size)
+	if err != nil {
+		message, userError := uploadErrorMessage(err)
+		status := http.StatusInternalServerError
+		if userError {
+			status = http.StatusBadRequest
+		}
+		h.renderUploadForm(w, r, status, directory, nameInput, message)
+		return
+	}
+	directory = extractedDirectory
+
+	thumbnail, err := h.files.PickRandomThumbnail(directory)
+	if err != nil {
+		slog.Warn("Willekeurige thumbnail kiezen na upload mislukt", slog.Any("err", err))
+		thumbnail = ""
+	}
+	date, err := h.files.DirectoryDate(directory)
+	if err != nil {
+		date = time.Now()
+	}
+	album := &store.MediaAlbum{
+		Name:      name,
+		Directory: directory,
+		Thumbnail: thumbnail,
+		Date:      date,
+	}
+	if err := h.albumStore.CreateAlbum(album); err != nil {
+		slog.Error("Media-album opslaan na upload mislukt", slog.Any("err", err))
+		h.renderUploadForm(w, r, http.StatusInternalServerError, directory, nameInput,
+			"Het album kon niet worden opgeslagen. De uitgepakte bestanden staan wel in de map.")
+		return
+	}
+
+	handlers.RecordActivity(h.activityStore, r, "media", "uploaded", album.ID,
+		fmt.Sprintf("Media-album “%s” geüpload (%d mediabestanden)", album.Name, mediaCount))
+	http.Redirect(w, r, fmt.Sprintf("/media/beheer/%d?saved=1", album.ID), http.StatusSeeOther)
 }

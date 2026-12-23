@@ -1,14 +1,18 @@
 package media
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"errors"
 	"html"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -389,21 +393,32 @@ func TestMediaFileServesOnlySupportedFilesInsideAlbum(t *testing.T) {
 func TestMediaFileRouteDecodesEscapedFilenames(t *testing.T) {
 	f := newMediaTestFixture(t, store.MediaAlbum{ID: 5, Name: "Feest", Directory: "feest"})
 	writeMediaFile(t, filepath.Join(f.root, "feest", "feest foto.jpg"), "jpeg-inhoud", time.Now())
+	writeMediaFile(t, filepath.Join(f.root, "feest", "sub", "genest foto.png"), "png-inhoud", time.Now())
 
 	router := chi.NewRouter()
-	router.Get("/media/bestand/{albumId}/{filename}", f.handler.File)
-	req := httptest.NewRequest(http.MethodGet, "/media/bestand/5/feest%20foto.jpg", nil)
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || rec.Body.String() != "jpeg-inhoud" {
-		t.Fatalf("encoded filename route status=%d body=%q", rec.Code, rec.Body.String())
+	router.Get("/media/bestand/{albumId}/*", f.handler.File)
+	for target, want := range map[string]string{
+		"/media/bestand/5/feest%20foto.jpg":      "jpeg-inhoud",
+		"/media/bestand/5/sub/genest%20foto.png": "png-inhoud",
+	} {
+		req := httptest.NewRequest(http.MethodGet, target, nil)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK || rec.Body.String() != want {
+			t.Fatalf("encoded filename route %q status=%d body=%q", target, rec.Code, rec.Body.String())
+		}
 	}
 
 	albumRec := httptest.NewRecorder()
 	f.handler.Album(albumRec, mediaRequest(http.MethodGet, "/media/fotos/5", nil, map[string]string{"albumId": "5"}, &store.User{ID: 7}, nil))
 	body := albumRec.Body.String()
-	if !strings.Contains(body, `src="/media/bestand/5/feest%20foto.jpg"`) {
-		t.Fatalf("album page should escape the media filename in URLs")
+	for _, want := range []string{
+		`src="/media/bestand/5/feest%20foto.jpg"`,
+		`src="/media/bestand/5/sub/genest%20foto.png"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("album page should escape nested media filenames in URLs, missing %q", want)
+		}
 	}
 }
 
@@ -626,6 +641,7 @@ func TestManageListEditUpdateDeleteAndActivity(t *testing.T) {
 		"Map niet beschikbaar",
 		`href="/media/beheer/1"`,
 		`action="/media/beheer/1/delete"`,
+		"Album uploaden (zip)",
 		`href="/admin"`,
 	} {
 		if !strings.Contains(listBody, want) {
@@ -762,6 +778,280 @@ func TestManageHandlesStoreErrors(t *testing.T) {
 	f.manage.Delete(deleteRec, mediaRequest(http.MethodPost, "/media/beheer/1/delete", nil, map[string]string{"albumId": "1"}, &store.User{ID: 1}, nil))
 	if deleteRec.Code != http.StatusInternalServerError {
 		t.Fatalf("delete store error status = %d, want 500", deleteRec.Code)
+	}
+}
+
+type mediaZipTestEntry struct {
+	name    string
+	content string
+}
+
+func makeHandlerZip(t *testing.T, entries ...mediaZipTestEntry) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	writer := zip.NewWriter(&buf)
+	for _, entry := range entries {
+		part, err := writer.Create(entry.name)
+		if err != nil {
+			t.Fatalf("zip create %q: %v", entry.name, err)
+		}
+		if _, err := part.Write([]byte(entry.content)); err != nil {
+			t.Fatalf("zip write %q: %v", entry.name, err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("zip close: %v", err)
+	}
+	return buf.Bytes()
+}
+
+func mediaUploadRequest(t *testing.T, directory, name, filename string, archive []byte, user *store.User, permissions []string) *http.Request {
+	t.Helper()
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	if err := writer.WriteField("directory", directory); err != nil {
+		t.Fatalf("write directory: %v", err)
+	}
+	if err := writer.WriteField("name", name); err != nil {
+		t.Fatalf("write name: %v", err)
+	}
+	if archive != nil {
+		part, err := writer.CreateFormFile("archive", filename)
+		if err != nil {
+			t.Fatalf("create archive field: %v", err)
+		}
+		if _, err := part.Write(archive); err != nil {
+			t.Fatalf("write archive: %v", err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("close multipart writer: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/media/beheer/upload", &body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	ctx := context.Background()
+	if user != nil {
+		ctx = context.WithValue(ctx, middleware.UserKey, user)
+	}
+	if len(permissions) > 0 {
+		ctx = context.WithValue(ctx, middleware.PermissionsKey, permissions)
+	}
+	return req.WithContext(ctx)
+}
+
+func TestManageUploadForm(t *testing.T) {
+	f := newMediaTestFixture(t)
+	rec := httptest.NewRecorder()
+	f.manage.UploadForm(rec, mediaRequest(http.MethodGet, "/media/beheer/upload", nil, nil, &store.User{ID: 1, UserType: "admin"}, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("upload form status = %d: %s", rec.Code, rec.Body.String())
+	}
+	body := html.UnescapeString(rec.Body.String())
+	for _, want := range []string{
+		"Media-album uploaden (zip)",
+		`action="/media/beheer/upload"`,
+		`enctype="multipart/form-data"`,
+		`name="archive"`,
+		`type="file"`,
+		`accept=".zip,application/zip"`,
+		`name="directory"`,
+		`name="name"`,
+		"Album uploaden",
+		"Maximaal 2 GB",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("upload form does not contain %q", want)
+		}
+	}
+}
+
+func TestManageUploadZipCreatesDirectoryAndAlbum(t *testing.T) {
+	f := newMediaTestFixture(t)
+	archive := makeHandlerZip(t,
+		mediaZipTestEntry{name: "album/foto.jpg", content: "foto-inhoud"},
+		mediaZipTestEntry{name: "album/sub/clip.mp4", content: "video-inhoud"},
+		mediaZipTestEntry{name: "album/notitie.txt", content: "tekst"},
+	)
+	req := mediaUploadRequest(t, "", "", "Zomerfeest 2026.zip", archive, &store.User{ID: 1, FirstName: "Beheerder", UserType: "admin"}, nil)
+	rec := httptest.NewRecorder()
+	f.manage.Upload(rec, req)
+
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("upload status = %d, want 303: %s", rec.Code, rec.Body.String())
+	}
+	if len(f.albums.created) != 1 {
+		t.Fatalf("created %d albums, want 1", len(f.albums.created))
+	}
+	album := f.albums.created[0]
+	if album.ID == 0 || album.Name != "Zomerfeest 2026" || album.Directory != "Zomerfeest 2026" {
+		t.Fatalf("unexpected uploaded album: %+v", album)
+	}
+	if album.Thumbnail != "album/foto.jpg" {
+		t.Fatalf("thumbnail = %q, want album/foto.jpg", album.Thumbnail)
+	}
+	if wantLocation := "/media/beheer/" + strconv.FormatUint(uint64(album.ID), 10) + "?saved=1"; rec.Header().Get("Location") != wantLocation {
+		t.Fatalf("Location = %q, want %q", rec.Header().Get("Location"), wantLocation)
+	}
+	for relative, want := range map[string]string{
+		"Zomerfeest 2026/album/foto.jpg":     "foto-inhoud",
+		"Zomerfeest 2026/album/sub/clip.mp4": "video-inhoud",
+		"Zomerfeest 2026/album/notitie.txt":  "tekst",
+	} {
+		content, err := os.ReadFile(filepath.Join(f.root, filepath.FromSlash(relative)))
+		if err != nil || string(content) != want {
+			t.Fatalf("extracted file %q = %q, %v", relative, content, err)
+		}
+	}
+	fileRec := httptest.NewRecorder()
+	f.handler.File(fileRec, mediaRequest(http.MethodGet, "/media/bestand/x", nil,
+		map[string]string{"albumId": strconv.FormatUint(uint64(album.ID), 10), "filename": "album/sub/clip.mp4"},
+		&store.User{ID: 7}, nil))
+	if fileRec.Code != http.StatusOK || fileRec.Body.String() != "video-inhoud" {
+		t.Fatalf("uploaded file route status=%d body=%q", fileRec.Code, fileRec.Body.String())
+	}
+	if len(f.activity.entries) != 1 || f.activity.entries[0].EntityType != "media" || f.activity.entries[0].Action != "uploaded" ||
+		!strings.Contains(f.activity.entries[0].Summary, "Zomerfeest 2026") || !strings.Contains(f.activity.entries[0].Summary, "2 mediabestanden") {
+		t.Fatalf("unexpected upload activity: %+v", f.activity.entries)
+	}
+
+	nestedArchive := makeHandlerZip(t, mediaZipTestEntry{name: "gala.png", content: "gala"})
+	nestedReq := mediaUploadRequest(t, "2025/Gala", "Galafeest", "willekeurig.zip", nestedArchive, &store.User{ID: 1, UserType: "admin"}, nil)
+	nestedRec := httptest.NewRecorder()
+	f.manage.Upload(nestedRec, nestedReq)
+	if nestedRec.Code != http.StatusSeeOther {
+		t.Fatalf("nested upload status = %d: %s", nestedRec.Code, nestedRec.Body.String())
+	}
+	nestedAlbum := f.albums.created[len(f.albums.created)-1]
+	if nestedAlbum.Name != "Galafeest" || nestedAlbum.Directory != "2025/Gala" || nestedAlbum.Thumbnail != "gala.png" {
+		t.Fatalf("unexpected nested album: %+v", nestedAlbum)
+	}
+	if content, err := os.ReadFile(filepath.Join(f.root, "2025", "Gala", "gala.png")); err != nil || string(content) != "gala" {
+		t.Fatalf("nested extracted file = %q, %v", content, err)
+	}
+}
+
+func TestManageUploadValidation(t *testing.T) {
+	validArchive := makeHandlerZip(t, mediaZipTestEntry{name: "foto.jpg", content: "foto"})
+	cases := []struct {
+		name        string
+		setup       func(t *testing.T, f *mediaTestFixture)
+		directory   string
+		albumName   string
+		filename    string
+		archive     []byte
+		wantMessage string
+	}{
+		{
+			name:        "missing file",
+			directory:   "feest",
+			filename:    "",
+			archive:     nil,
+			wantMessage: "Kies een zip-bestand",
+		},
+		{
+			name:        "non zip extension",
+			directory:   "feest",
+			filename:    "foto.jpg",
+			archive:     validArchive,
+			wantMessage: "Upload een zip-bestand",
+		},
+		{
+			name:        "zip name without valid folder",
+			directory:   "",
+			filename:    ".zip",
+			archive:     validArchive,
+			wantMessage: "Vul een mapnaam in",
+		},
+		{
+			name:        "invalid target directory",
+			directory:   "../buiten",
+			filename:    "album.zip",
+			archive:     validArchive,
+			wantMessage: "geldige naam voor de nieuwe map",
+		},
+		{
+			name:        "invalid zip",
+			directory:   "feest",
+			filename:    "album.zip",
+			archive:     []byte("geen zip"),
+			wantMessage: "geen geldig zip-bestand",
+		},
+		{
+			name:        "zip slip",
+			directory:   "feest",
+			filename:    "album.zip",
+			archive:     makeHandlerZip(t, mediaZipTestEntry{name: "../evil.jpg", content: "evil"}),
+			wantMessage: "onveilige bestandsnamen",
+		},
+		{
+			name:        "zip without media",
+			directory:   "feest",
+			filename:    "album.zip",
+			archive:     makeHandlerZip(t, mediaZipTestEntry{name: "notitie.txt", content: "tekst"}),
+			wantMessage: "geen ondersteunde foto's of video's",
+		},
+		{
+			name:        "too long album name",
+			directory:   "feest",
+			albumName:   strings.Repeat("x", 256),
+			filename:    "album.zip",
+			archive:     validArchive,
+			wantMessage: "maximaal 255",
+		},
+		{
+			name: "existing directory",
+			setup: func(t *testing.T, f *mediaTestFixture) {
+				writeMediaFile(t, filepath.Join(f.root, "feest", "bestaand.jpg"), "bestaand", time.Now())
+			},
+			directory:   "feest",
+			filename:    "album.zip",
+			archive:     validArchive,
+			wantMessage: "De map bestaat al",
+		},
+		{
+			name: "existing album record",
+			setup: func(t *testing.T, f *mediaTestFixture) {
+				f.albums.albums[9] = store.MediaAlbum{ID: 9, Name: "Bestaand", Directory: "feest"}
+			},
+			directory:   "feest",
+			filename:    "album.zip",
+			archive:     validArchive,
+			wantMessage: "bestaat al een media-album",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newMediaTestFixture(t)
+			if tc.setup != nil {
+				tc.setup(t, f)
+			}
+			req := mediaUploadRequest(t, tc.directory, tc.albumName, tc.filename, tc.archive, &store.User{ID: 1, UserType: "admin"}, nil)
+			rec := httptest.NewRecorder()
+			f.manage.Upload(rec, req)
+			body := html.UnescapeString(rec.Body.String())
+			if rec.Code != http.StatusBadRequest || !strings.Contains(body, tc.wantMessage) {
+				t.Fatalf("status=%d body=%q, want 400 with %q", rec.Code, body, tc.wantMessage)
+			}
+			if len(f.albums.created) != 0 || len(f.activity.entries) != 0 {
+				t.Fatalf("failed upload must not create album or activity: %+v %+v", f.albums.created, f.activity.entries)
+			}
+			if tc.name == "zip slip" {
+				if _, err := os.Stat(filepath.Join(filepath.Dir(f.root), "evil.jpg")); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("zip slip wrote outside media root")
+				}
+			}
+			if tc.name != "existing directory" {
+				if _, err := os.Stat(filepath.Join(f.root, "feest")); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("failed upload left target directory behind")
+				}
+			}
+			if tc.name == "existing directory" {
+				content, err := os.ReadFile(filepath.Join(f.root, "feest", "bestaand.jpg"))
+				if err != nil || string(content) != "bestaand" {
+					t.Fatalf("existing directory was modified: %q %v", content, err)
+				}
+			}
+		})
 	}
 }
 

@@ -49,7 +49,11 @@ func parseAlbumID(r *http.Request) (uint, error) {
 }
 
 func mediaFileURL(albumID uint, filename string) string {
-	return fmt.Sprintf("/media/bestand/%d/%s", albumID, url.PathEscape(filename))
+	segments := strings.Split(filename, "/")
+	for index, segment := range segments {
+		segments[index] = url.PathEscape(segment)
+	}
+	return fmt.Sprintf("/media/bestand/%d/%s", albumID, strings.Join(segments, "/"))
 }
 
 func countMedia(files []mediafiles.File) (photos int, videos int) {
@@ -223,7 +227,10 @@ func (h *Handler) File(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filename := chi.URLParam(r, "filename")
+	filename := chi.URLParam(r, "*")
+	if filename == "" {
+		filename = chi.URLParam(r, "filename")
+	}
 	file, info, err := h.files.OpenFile(album.Directory, filename)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrInvalid) || errors.Is(err, mediafiles.ErrInvalidFile) || errors.Is(err, mediafiles.ErrInvalidPath) {

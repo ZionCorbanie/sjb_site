@@ -9,7 +9,7 @@ import (
 templ AdminAlbums(view AdminAlbumsView) {
 	<div class="space-y-6">
 		<div class="flex flex-wrap items-start justify-between gap-3">
-			@components.AdminPageHeader("Media-albums beheren", "Beheer albums die verwijzen naar mappen op de NAS. Bestanden in die mappen verschijnen automatisch op de site.")
+			@components.AdminPageHeader("Media-albums beheren", "Beheer albums die verwijzen naar mappen op de mediaopslag. Bestanden in die mappen verschijnen automatisch op de site.")
 			<div class="flex flex-wrap items-center gap-4 text-sm">
 				<a href="/media/fotos" class="link">Bekijk media</a>
 				if view.IsAdmin {
@@ -32,7 +32,10 @@ templ AdminAlbums(view AdminAlbumsView) {
 
 		<div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-stone-200 pb-2">
 			<h2 class="text-lg font-medium text-neutral-900">Albums</h2>
-			<a href="/media/beheer/nieuw" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Nieuw album</a>
+			<div class="flex flex-wrap items-center gap-4 text-sm">
+				<a href="/media/beheer/upload" class="font-medium text-red-600 hover:text-red-700 hover:underline">Album uploaden (zip)</a>
+				<a href="/media/beheer/nieuw" class="font-medium text-red-600 hover:text-red-700 hover:underline">Nieuw album</a>
+			</div>
 		</div>
 
 		if len(view.Albums) == 0 {
@@ -61,7 +64,7 @@ templ AdminAlbums(view AdminAlbumsView) {
 						</div>
 						<div class="flex shrink-0 flex-wrap items-start gap-4 text-sm">
 							<a href={ templ.URL(fmt.Sprintf("/media/beheer/%d", item.Album.ID)) } class="text-neutral-600 hover:text-red-700 hover:underline">Bewerken</a>
-							<form method="post" action={ fmt.Sprintf("/media/beheer/%d/delete", item.Album.ID) } onsubmit="return confirm('Weet je zeker dat je dit album wilt verwijderen? De bestanden op de NAS blijven behouden.')">
+							<form method="post" action={ fmt.Sprintf("/media/beheer/%d/delete", item.Album.ID) } onsubmit="return confirm('Weet je zeker dat je dit album wilt verwijderen? De bestanden op de mediaopslag blijven behouden.')">
 								<button type="submit" class="cursor-pointer text-red-600 hover:text-red-700 hover:underline">Verwijderen</button>
 							</form>
 						</div>
@@ -76,7 +79,7 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 	<div class="space-y-6">
 		<div class="flex flex-wrap items-start justify-between gap-3">
 			if view.IsNew {
-				@components.AdminPageHeader("Nieuw media-album", "Kies een map op de NAS en geef het album optioneel een naam en thumbnail.")
+				@components.AdminPageHeader("Nieuw media-album", "Kies een map op de mediaopslag en geef het album optioneel een naam en thumbnail.")
 			} else {
 				@components.AdminPageHeader("Media-album bewerken", "Pas de naam of thumbnail aan. Bestanden in de gekoppelde map worden automatisch getoond.")
 			}
@@ -169,4 +172,75 @@ func albumFormSubmitLabel(isNew bool) string {
 		return "Album aanmaken"
 	}
 	return "Album opslaan"
+}
+
+templ AdminAlbumUpload(view AdminAlbumUploadView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			@components.AdminPageHeader("Media-album uploaden (zip)", "Maak een nieuwe map op de mediaopslag en pak een zip-bestand met foto's en video's daarin uit.")
+			<div class="flex flex-wrap items-center gap-4 text-sm">
+				<a href="/media/beheer" class="link">Terug naar albums</a>
+				<a href="/media/fotos" class="link">Bekijk media</a>
+			</div>
+		</div>
+
+		if view.ErrorMessage != "" {
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.ErrorMessage }</div>
+		}
+		if view.RootError != "" {
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.RootError }</div>
+		}
+
+		if view.RootError == "" {
+			<form method="post" action="/media/beheer/upload" enctype="multipart/form-data" class="space-y-6">
+				<section class="space-y-4 rounded-md border border-stone-200 p-4">
+					<h2 class="text-lg font-medium text-neutral-900">Zip-bestand en albumgegevens</h2>
+					<div>
+						<label for="album-archive" class="block text-sm/6 font-medium text-gray-900">Album als zip-bestand</label>
+						<input
+							id="album-archive"
+							name="archive"
+							type="file"
+							accept=".zip,application/zip"
+							required
+							class={ components.AdminFieldInputClass }
+						/>
+						<p class="mt-1 text-xs text-neutral-500">Maximaal 2 GB. De zip mag foto's en video's direct of in submappen bevatten.</p>
+					</div>
+					<div>
+						<label for="upload-directory" class="block text-sm/6 font-medium text-gray-900">Nieuwe mapnaam</label>
+						<input
+							id="upload-directory"
+							name="directory"
+							type="text"
+							maxlength="512"
+							value={ view.Directory }
+							placeholder="Leeg laten gebruikt de zipnaam"
+							class={ components.AdminFieldInputClass }
+						/>
+						<p class="mt-1 text-xs text-neutral-500">De applicatie maakt deze map aan op de mediaopslag. Bestaande mappen worden nooit overschreven. Gebruik bijvoorbeeld “2025/feest” voor een submap.</p>
+					</div>
+					<div>
+						<label for="upload-name" class="block text-sm/6 font-medium text-gray-900">Albumnaam</label>
+						<input
+							id="upload-name"
+							name="name"
+							type="text"
+							maxlength="255"
+							value={ view.Name }
+							placeholder="Leeg laten gebruikt de mapnaam"
+							class={ components.AdminFieldInputClass }
+						/>
+						<p class="mt-1 text-xs text-neutral-500">Laat leeg om de mapnaam als albumnaam te gebruiken.</p>
+					</div>
+					<p class="text-xs text-neutral-500">Na het uitpakken kiest het systeem automatisch een willekeurige foto als thumbnail. Je kunt de naam en thumbnail daarna nog aanpassen.</p>
+				</section>
+
+				<div class="flex flex-wrap items-center gap-4">
+					@components.SubmitButton("Album uploaden", templ.Attributes{})
+					<a href="/media/beheer" class="text-sm link">Annuleren</a>
+				</div>
+			</form>
+		}
+	</div>
 }

@@ -230,13 +230,15 @@ func registerMediaRoutes(r chi.Router, d routerDeps) {
 		r.Get("/fotos", handler.Photos)
 		r.Get("/fotos/{albumId}", handler.Album)
 		r.Get("/muziek", handler.Music)
-		r.Get("/bestand/{albumId}/{filename}", handler.File)
+		r.Get("/bestand/{albumId}/*", handler.File)
 
 		r.Route("/beheer", func(r chi.Router) {
 			r.Use(m.RequirePermission(store.PermissionMediaAlbumsManage))
 			r.Get("/", manageHandler.List)
 			r.Get("/nieuw", manageHandler.New)
 			r.Post("/", manageHandler.Create)
+			r.Get("/upload", manageHandler.UploadForm)
+			r.Post("/upload", manageHandler.Upload)
 			r.Get("/{albumId}", manageHandler.Edit)
 			r.Post("/{albumId}", manageHandler.Update)
 			r.Post("/{albumId}/delete", manageHandler.Delete)

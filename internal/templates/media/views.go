@@ -67,6 +67,14 @@ type AdminAlbumFormView struct {
 	IsAdmin              bool
 }
 
+type AdminAlbumUploadView struct {
+	Directory    string
+	Name         string
+	ErrorMessage string
+	RootError    string
+	IsAdmin      bool
+}
+
 func DateLabel(date time.Time) string {
 	if date.IsZero() {
 		return ""
