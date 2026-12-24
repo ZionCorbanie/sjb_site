@@ -246,6 +246,8 @@ func registerMediaRoutes(r chi.Router, d routerDeps) {
 			r.Post("/upload", manageHandler.Upload)
 			r.Get("/{albumId}", manageHandler.Edit)
 			r.Post("/{albumId}", manageHandler.Update)
+			r.Post("/{albumId}/bestanden", manageHandler.UploadFiles)
+			r.Post("/{albumId}/bestanden/verwijderen", manageHandler.DeleteFile)
 			r.Post("/{albumId}/publication", manageHandler.TogglePublication)
 			r.Post("/{albumId}/delete", manageHandler.Delete)
 		})

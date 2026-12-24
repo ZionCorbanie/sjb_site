@@ -14,7 +14,8 @@ type AlbumEnqueuer interface {
 
 // Processor is an in-memory background worker that generates thumbnails and
 // JSON manifests after albums are saved or media changes. Jobs are deduplicated
-// while pending or running.
+// while pending, and a directory is queued once more if it changes while being
+// processed.
 type Processor struct {
 	service     *Service
 	thumbnailer Thumbnailer
@@ -24,6 +25,8 @@ type Processor struct {
 	cond    *sync.Cond
 	queue   []string
 	queued  map[string]bool
+	running map[string]bool
+	rerun   map[string]bool
 	started bool
 	closed  bool
 }
@@ -37,6 +40,8 @@ func NewProcessor(service *Service, thumbnailer Thumbnailer, logger *slog.Logger
 		thumbnailer: thumbnailer,
 		logger:      logger,
 		queued:      map[string]bool{},
+		running:     map[string]bool{},
+		rerun:       map[string]bool{},
 	}
 	processor.cond = sync.NewCond(&processor.mu)
 	return processor
@@ -78,6 +83,7 @@ func (p *Processor) run() {
 		}
 		directory := p.queue[0]
 		p.queue = p.queue[1:]
+		p.running[directory] = true
 		p.mu.Unlock()
 
 		if err := p.ProcessAlbum(context.Background(), directory); err != nil {
@@ -87,7 +93,15 @@ func (p *Processor) run() {
 		}
 
 		p.mu.Lock()
-		delete(p.queued, directory)
+		delete(p.running, directory)
+		if p.rerun[directory] && !p.closed {
+			delete(p.rerun, directory)
+			p.queue = append(p.queue, directory)
+			p.cond.Signal()
+		} else {
+			delete(p.rerun, directory)
+			delete(p.queued, directory)
+		}
 		p.mu.Unlock()
 	}
 }
@@ -105,7 +119,13 @@ func (p *Processor) Enqueue(directory string) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.closed || p.queued[rel] {
+	if p.closed {
+		return
+	}
+	if p.queued[rel] {
+		if p.running[rel] {
+			p.rerun[rel] = true
+		}
 		return
 	}
 	p.queued[rel] = true

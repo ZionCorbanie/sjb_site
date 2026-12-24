@@ -395,13 +395,31 @@ func (h *Handler) Viewer(w http.ResponseWriter, r *http.Request) {
 	}
 	kind, _ := mediafiles.FileKind(filename)
 	fullURL := mediaFileURL(album.ID, filename)
+	displayURL := fullURL
 	thumbnailURL := fullURL
 	if kind == mediafiles.FileKindVideo {
 		thumbnailURL = mediatemplates.ThumbnailOrDefault("")
 	}
 	if manifest != nil {
-		if item, ok := manifest.Item(filename); ok && item.Thumbnail != "" {
-			thumbnailURL = mediaThumbnailURL(album.ID, item.Thumbnail)
+		if item, ok := manifest.Item(filename); ok {
+			if item.Thumbnail != "" {
+				thumbnailURL = mediaThumbnailURL(album.ID, item.Thumbnail)
+			}
+			if item.Preview != "" {
+				displayURL = mediaThumbnailURL(album.ID, item.Preview)
+			}
+		}
+	}
+	thumbRendition := mediafiles.ThumbnailName(filename)
+	if h.files.HasRendition(album.Directory, thumbRendition) && (kind == mediafiles.FileKindVideo || thumbnailURL == fullURL) {
+		thumbnailURL = mediaThumbnailURL(album.ID, thumbRendition)
+	}
+	if kind != mediafiles.FileKindVideo {
+		previewRendition := mediafiles.PreviewName(filename)
+		if h.files.HasRendition(album.Directory, previewRendition) {
+			displayURL = mediaThumbnailURL(album.ID, previewRendition)
+		} else if displayURL == fullURL && thumbnailURL != fullURL {
+			displayURL = thumbnailURL
 		}
 	}
 
@@ -424,6 +442,7 @@ func (h *Handler) Viewer(w http.ResponseWriter, r *http.Request) {
 	handlers.RenderTemplate(w, r, mediatemplates.MediaViewer(mediatemplates.MediaViewerView{
 		Name:          filename,
 		FullURL:       fullURL,
+		DisplayURL:    displayURL,
 		ThumbnailURL:  thumbnailURL,
 		IsVideo:       kind == mediafiles.FileKindVideo,
 		PrevURL:       prevURL,

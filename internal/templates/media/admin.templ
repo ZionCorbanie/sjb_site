@@ -112,6 +112,12 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 		if view.Saved {
 			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Album opgeslagen. Thumbnails en mediabestand worden op de achtergrond bijgewerkt.</div>
 		}
+		if view.Uploaded > 0 {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">{ uploadedFilesSummary(view.Uploaded) }</div>
+		}
+		if view.FileDeleted {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Bestand verwijderd. Thumbnails en manifest worden op de achtergrond bijgewerkt.</div>
+		}
 		if view.ErrorMessage != "" {
 			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.ErrorMessage }</div>
 		}
@@ -181,6 +187,56 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 				</div>
 			</form>
 		}
+
+		if !view.IsNew && view.RootError == "" {
+			<section class="space-y-4 rounded-md border border-stone-200 p-4">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<div>
+						<h2 class="text-lg font-medium text-neutral-900">Bestanden in dit album</h2>
+						<p class="mt-1 text-xs text-neutral-500">Verwijderen haalt het bestand definitief van de mediaopslag.</p>
+					</div>
+					<span class="rounded bg-stone-100 px-2 py-0.5 text-xs font-medium text-neutral-600">{ adminFileCountLabel(len(view.Files)) }</span>
+				</div>
+				if len(view.Files) == 0 {
+					<p class="text-sm text-neutral-500">Er staan nog geen mediabestanden in de map van dit album.</p>
+				} else {
+					<ul class="divide-y divide-stone-200 border-t border-stone-200">
+						for _, file := range view.Files {
+							<li class="flex flex-wrap items-center gap-3 py-3">
+								<div class="h-14 w-20 shrink-0 overflow-hidden rounded-md bg-stone-100">
+									<img src={ ThumbnailOrDefault(file.ThumbnailURL) } alt={ file.Name } class="h-full w-full object-cover" loading="lazy"/>
+								</div>
+								<div class="min-w-0 flex-1">
+									<p class="break-all text-sm font-medium text-neutral-900">{ file.Name }</p>
+									<p class="mt-0.5 text-xs text-neutral-500">{ file.KindLabel } · { file.SizeLabel }</p>
+								</div>
+								<form method="post" action={ fmt.Sprintf("/media/beheer/%d/bestanden/verwijderen", view.Album.ID) } onsubmit="return confirm('Weet je zeker dat je dit bestand uit het album wilt verwijderen? Het bestand wordt van de mediaopslag verwijderd.')">
+									<input type="hidden" name="filename" value={ file.Name }/>
+									<button type="submit" class="cursor-pointer rounded-md border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50">Verwijderen</button>
+								</form>
+							</li>
+						}
+					</ul>
+				}
+			</section>
+
+			<section class="space-y-4 rounded-md border border-stone-200 p-4">
+				<div>
+					<h2 class="text-lg font-medium text-neutral-900">Extra bestanden uploaden</h2>
+					<p class="mt-1 text-xs text-neutral-500">Voeg foto's of video's toe aan de bestaande albummap. Bestaande bestanden worden niet overschreven.</p>
+				</div>
+				<form method="post" action={ fmt.Sprintf("/media/beheer/%d/bestanden", view.Album.ID) } enctype="multipart/form-data" class="space-y-4">
+					<div>
+						<label for="album-files" class="block text-sm/6 font-medium text-gray-900">Bestanden</label>
+						<input id="album-files" name="files" type="file" multiple required accept=".jpg,.jpeg,.png,.gif,.webp,.avif,.mp4,.webm,.mov,.m4v,.ogv,image/*,video/*" class={ components.AdminFieldInputClass }/>
+						<p class="mt-1 text-xs text-neutral-500">Maximaal 2 GB per upload. Alleen ondersteunde foto's en video's worden geaccepteerd.</p>
+					</div>
+					<div class="flex flex-wrap items-center gap-4">
+						@components.SubmitButton("Bestanden uploaden", templ.Attributes{})
+					</div>
+				</form>
+			</section>
+		}
 	</div>
 }
 
@@ -210,6 +266,20 @@ func publishToggleLabel(published bool) string {
 		return "Naar concept zetten"
 	}
 	return "Publiceren"
+}
+
+func uploadedFilesSummary(count int) string {
+	if count == 1 {
+		return "1 bestand geüpload. Thumbnails en manifest worden op de achtergrond bijgewerkt."
+	}
+	return fmt.Sprintf("%d bestanden geüpload. Thumbnails en manifest worden op de achtergrond bijgewerkt.", count)
+}
+
+func adminFileCountLabel(count int) string {
+	if count == 1 {
+		return "1 bestand"
+	}
+	return fmt.Sprintf("%d bestanden", count)
 }
 
 templ AdminAlbumUpload(view AdminAlbumUploadView) {

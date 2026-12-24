@@ -27,6 +27,10 @@ const (
 	// MaxZipUploadBytes is the maximum accepted album zip upload size.
 	MaxZipUploadBytes int64 = 2 << 30
 
+	// MaxFileUploadBytes is the maximum accepted request size for uploading
+	// extra media files into an existing album.
+	MaxFileUploadBytes int64 = 2 << 30
+
 	maxArchiveEntries          = 20000
 	maxArchiveFileBytes  int64 = 4 << 30
 	maxArchiveTotalBytes int64 = 8 << 30
@@ -41,6 +45,8 @@ var (
 	ErrArchiveTooLarge  = errors.New("zip-bestand is te groot")
 	ErrArchiveNoMedia   = errors.New("zip bevat geen ondersteunde media")
 	ErrDirectoryExists  = errors.New("mediamap bestaat al")
+	ErrFileExists       = errors.New("mediabestand bestaat al")
+	ErrFileTooLarge     = errors.New("mediabestand is te groot")
 )
 
 var imageExtensions = map[string]bool{
@@ -90,6 +96,21 @@ func NewService(root string) (*Service, error) {
 
 func (s *Service) Root() string {
 	return s.root
+}
+
+// UploadFilename validates a filename supplied by a browser upload. Only a
+// plain supported media filename is accepted; paths and hidden files are
+// rejected.
+func UploadFilename(raw string) (string, error) {
+	name := strings.TrimSpace(strings.ReplaceAll(raw, "\\", "/"))
+	if name == "" || name == "." || name == ".." || strings.HasPrefix(name, ".") ||
+		strings.Contains(name, "/") || strings.ContainsAny(name, `\`) || strings.ContainsRune(name, '\x00') {
+		return "", ErrInvalidFile
+	}
+	if _, ok := FileKind(name); !ok {
+		return "", ErrInvalidFile
+	}
+	return name, nil
 }
 
 // FileKind returns "image" or "video" for supported media extensions.
@@ -461,6 +482,112 @@ func (s *Service) OpenFile(directory string, filename string) (*os.File, os.File
 		return nil, nil, err
 	}
 	return file, info, nil
+}
+
+// FileExists reports whether a supported media file exists inside the album
+// directory.
+func (s *Service) FileExists(directory string, filename string) (bool, error) {
+	_, _, err := s.OpenFile(directory, filename)
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return false, err
+}
+
+// SaveUploadedFile stores an uploaded photo or video directly in the album
+// directory without overwriting an existing file.
+func (s *Service) SaveUploadedFile(directory string, filename string, src io.Reader, maxBytes int64) (int64, error) {
+	name, err := UploadFilename(filename)
+	if err != nil {
+		return 0, err
+	}
+	if maxBytes <= 0 || maxBytes > MaxFileUploadBytes {
+		maxBytes = MaxFileUploadBytes
+	}
+	realDir, _, err := s.safeDirectory(directory)
+	if err != nil {
+		return 0, err
+	}
+	destination := filepath.Join(realDir, name)
+	if !withinRoot(realDir, destination) || destination == realDir {
+		return 0, ErrInvalidFile
+	}
+	if _, err := os.Lstat(destination); err == nil {
+		return 0, ErrFileExists
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return 0, err
+	}
+	dst, err := os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if errors.Is(err, os.ErrExist) {
+		return 0, ErrFileExists
+	}
+	if err != nil {
+		return 0, err
+	}
+	written, copyErr := io.Copy(dst, io.LimitReader(src, maxBytes+1))
+	closeErr := dst.Close()
+	if copyErr != nil {
+		_ = os.Remove(destination)
+		return 0, copyErr
+	}
+	if closeErr != nil {
+		_ = os.Remove(destination)
+		return 0, closeErr
+	}
+	if written == 0 {
+		_ = os.Remove(destination)
+		return 0, ErrInvalidFile
+	}
+	if written > maxBytes {
+		_ = os.Remove(destination)
+		return 0, ErrFileTooLarge
+	}
+	return written, nil
+}
+
+// DeleteMediaFile removes one supported media file (including files in nested
+// album subdirectories) from the media storage. Symlinks, generated files and
+// paths outside the album directory are rejected.
+func (s *Service) DeleteMediaFile(directory string, filename string) (string, error) {
+	clean, err := normalizeRelativeFilename(filename)
+	if err != nil {
+		return "", ErrInvalidFile
+	}
+	if _, ok := FileKind(clean); !ok {
+		return "", ErrInvalidFile
+	}
+	if clean == ThumbnailsDirectory || strings.HasPrefix(clean, ThumbnailsDirectory+"/") {
+		return "", ErrInvalidFile
+	}
+	realDir, _, err := s.safeDirectory(directory)
+	if err != nil {
+		return "", err
+	}
+	expected := filepath.Join(realDir, filepath.FromSlash(clean))
+	if !withinRoot(realDir, expected) || expected == realDir {
+		return "", ErrInvalidFile
+	}
+	realFile, err := filepath.EvalSymlinks(expected)
+	if err != nil {
+		return "", err
+	}
+	if realFile != expected {
+		return "", ErrInvalidFile
+	}
+	info, err := os.Lstat(expected)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() {
+		return "", ErrInvalidFile
+	}
+	if err := os.Remove(expected); err != nil {
+		return "", err
+	}
+	return clean, nil
 }
 
 func (s *Service) checkNewDirectoryTarget(realRoot string, rel string) error {

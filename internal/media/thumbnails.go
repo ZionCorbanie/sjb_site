@@ -33,6 +33,7 @@ type ManifestItem struct {
 	Filename  string `json:"filename"`
 	Kind      string `json:"kind"`
 	Thumbnail string `json:"thumbnail,omitempty"`
+	Preview   string `json:"preview,omitempty"`
 	ModTime   int64  `json:"modified"`
 	Size      int64  `json:"size"`
 }
@@ -87,36 +88,60 @@ func ThumbnailName(filename string) string {
 	return hex.EncodeToString(sum[:16]) + ".jpg"
 }
 
-// Thumbnailer generates a compressed JPEG preview for a photo or video.
+// PreviewName derives a stable filename for the downscaled JPEG used in the
+// viewer. Keeping the browser rendition well below camera resolution avoids
+// excessive decoded-image memory usage for 24MP+ photos.
+func PreviewName(filename string) string {
+	sum := sha256.Sum256([]byte(filename))
+	return hex.EncodeToString(sum[:16]) + "-preview.jpg"
+}
+
+// Thumbnailer generates compressed JPEG thumbnails and viewer renditions for
+// a photo or video.
 type Thumbnailer interface {
 	Thumbnail(ctx context.Context, sourcePath string, outputPath string, kind string) error
+	Preview(ctx context.Context, sourcePath string, outputPath string, kind string) error
 }
 
 // FFmpegThumbnailer uses the ffmpeg binary to decode all supported photo
 // formats and to extract a video frame. ffmpeg is installed in the Docker
 // images.
 type FFmpegThumbnailer struct {
-	Binary  string
-	MaxSize int
-	Timeout time.Duration
+	Binary         string
+	MaxSize        int
+	PreviewMaxSize int
+	Timeout        time.Duration
 }
 
 func NewFFmpegThumbnailer() *FFmpegThumbnailer {
 	return &FFmpegThumbnailer{
-		Binary:  "ffmpeg",
-		MaxSize: 640,
-		Timeout: 2 * time.Minute,
+		Binary:         "ffmpeg",
+		MaxSize:        640,
+		PreviewMaxSize: 2560,
+		Timeout:        2 * time.Minute,
 	}
 }
 
 func (f *FFmpegThumbnailer) Thumbnail(ctx context.Context, sourcePath string, outputPath string, kind string) error {
-	binary := strings.TrimSpace(f.Binary)
-	if binary == "" {
-		binary = "ffmpeg"
-	}
 	maxSize := f.MaxSize
 	if maxSize <= 0 {
 		maxSize = 640
+	}
+	return f.render(ctx, sourcePath, outputPath, kind, maxSize, 4)
+}
+
+func (f *FFmpegThumbnailer) Preview(ctx context.Context, sourcePath string, outputPath string, kind string) error {
+	maxSize := f.PreviewMaxSize
+	if maxSize <= 0 {
+		maxSize = 2560
+	}
+	return f.render(ctx, sourcePath, outputPath, kind, maxSize, 3)
+}
+
+func (f *FFmpegThumbnailer) render(ctx context.Context, sourcePath string, outputPath string, kind string, maxSize int, quality int) error {
+	binary := strings.TrimSpace(f.Binary)
+	if binary == "" {
+		binary = "ffmpeg"
 	}
 	timeout := f.Timeout
 	if timeout <= 0 {
@@ -147,7 +172,7 @@ func (f *FFmpegThumbnailer) Thumbnail(ctx context.Context, sourcePath string, ou
 			"-frames:v", "1",
 			"-vf", scale,
 			"-pix_fmt", "yuvj420p",
-			"-q:v", "4",
+			"-q:v", fmt.Sprintf("%d", quality),
 			"-an",
 			outputPath,
 		)
@@ -166,7 +191,7 @@ func (f *FFmpegThumbnailer) Thumbnail(ctx context.Context, sourcePath string, ou
 				err = errors.New("lege thumbnail")
 			}
 		}
-		lastErr = fmt.Errorf("ffmpeg thumbnail: %w: %s", err, strings.TrimSpace(stderr.String()))
+		lastErr = fmt.Errorf("ffmpeg media: %w: %s", err, strings.TrimSpace(stderr.String()))
 	}
 	return lastErr
 }
@@ -208,6 +233,10 @@ func writeManifestAtomic(thumbDir string, manifest *Manifest) error {
 			_ = os.Remove(tmpName)
 		}
 	}()
+	if err := tmp.Chmod(0o644); err != nil {
+		_ = tmp.Close()
+		return err
+	}
 	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()
 		return err
@@ -222,11 +251,40 @@ func writeManifestAtomic(thumbDir string, manifest *Manifest) error {
 	return nil
 }
 
+func generatedRenditionReady(path string, sourceModTime time.Time) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.Mode().IsRegular() && info.Size() > 0 && !info.ModTime().Before(sourceModTime)
+}
+
+func generateRenditionAtomic(targetPath, tmpPath string, sourceModTime time.Time, render func(string) error) (bool, error) {
+	if generatedRenditionReady(targetPath, sourceModTime) {
+		return true, nil
+	}
+	_ = os.Remove(tmpPath)
+	err := render(tmpPath)
+	if err == nil {
+		info, statErr := os.Lstat(tmpPath)
+		switch {
+		case statErr != nil:
+			err = statErr
+		case !info.Mode().IsRegular() || info.Size() == 0:
+			err = errors.New("gerenderd mediabestand is leeg")
+		default:
+			err = os.Rename(tmpPath, targetPath)
+		}
+	}
+	if err != nil {
+		_ = os.Remove(tmpPath)
+		return false, err
+	}
+	return true, nil
+}
+
 // ProcessAlbumIndex checks every photo and video in an album directory,
-// generates missing or outdated thumbnails in the reserved thumbnails
-// directory, removes orphaned thumbnails and writes the compact JSON manifest.
-// It does not require the album to have an existing database record, so it can
-// safely run in the background right after an album is saved.
+// generates missing or outdated thumbnails and viewer previews in the reserved
+// thumbnails directory, removes orphaned renditions and writes the compact
+// JSON manifest. It does not require the album to have an existing database
+// record, so it can safely run in the background right after an album is saved.
 func (s *Service) ProcessAlbumIndex(ctx context.Context, directory string, thumbnailer Thumbnailer) error {
 	if thumbnailer == nil {
 		return errors.New("thumbnailer ontbreekt")
@@ -245,7 +303,7 @@ func (s *Service) ProcessAlbumIndex(ctx context.Context, directory string, thumb
 	}
 
 	items := make([]ManifestItem, 0, len(files))
-	expectedThumbnails := make(map[string]bool, len(files))
+	expectedGenerated := make(map[string]bool, len(files)*2)
 	var processingErrors []error
 	for _, file := range files {
 		if err := ctx.Err(); err != nil {
@@ -257,40 +315,37 @@ func (s *Service) ProcessAlbumIndex(ctx context.Context, directory string, thumb
 			ModTime:  file.ModTime.Unix(),
 			Size:     file.Size,
 		}
-		thumbName := ThumbnailName(file.Name)
-		thumbPath := filepath.Join(thumbDir, thumbName)
 		sourcePath := filepath.Join(realDir, filepath.FromSlash(file.Name))
 
-		needsThumbnail := true
-		if info, statErr := os.Lstat(thumbPath); statErr == nil && info.Mode().IsRegular() && info.Size() > 0 {
-			if !info.ModTime().Before(file.ModTime) {
-				needsThumbnail = false
-			}
+		thumbName := ThumbnailName(file.Name)
+		thumbPath := filepath.Join(thumbDir, thumbName)
+		thumbReady, thumbErr := generateRenditionAtomic(thumbPath, filepath.Join(thumbDir, ".tmp-"+thumbName), file.ModTime, func(dst string) error {
+			return thumbnailer.Thumbnail(ctx, sourcePath, dst, file.Kind)
+		})
+		if thumbErr != nil {
+			processingErrors = append(processingErrors, fmt.Errorf("%s: thumbnail: %w", file.Name, thumbErr))
+			// Keep an older thumbnail as a temporary fallback when regeneration fails.
+			thumbReady = generatedRenditionReady(thumbPath, time.Time{})
 		}
-		if needsThumbnail {
-			tmpPath := filepath.Join(thumbDir, ".tmp-"+thumbName)
-			_ = os.Remove(tmpPath)
-			thumbErr := thumbnailer.Thumbnail(ctx, sourcePath, tmpPath, file.Kind)
-			if thumbErr == nil {
-				info, statErr := os.Lstat(tmpPath)
-				if statErr != nil || !info.Mode().IsRegular() || info.Size() == 0 {
-					if statErr != nil {
-						thumbErr = statErr
-					} else {
-						thumbErr = errors.New("thumbnail is leeg")
-					}
-				} else if renameErr := os.Rename(tmpPath, thumbPath); renameErr != nil {
-					thumbErr = renameErr
-				}
-			}
-			if thumbErr != nil {
-				_ = os.Remove(tmpPath)
-				processingErrors = append(processingErrors, fmt.Errorf("%s: %w", file.Name, thumbErr))
-			}
-		}
-		if info, statErr := os.Lstat(thumbPath); statErr == nil && info.Mode().IsRegular() && info.Size() > 0 {
+		if thumbReady {
 			item.Thumbnail = thumbName
-			expectedThumbnails[thumbName] = true
+			expectedGenerated[thumbName] = true
+		}
+
+		if file.Kind == FileKindImage {
+			previewName := PreviewName(file.Name)
+			previewPath := filepath.Join(thumbDir, previewName)
+			previewReady, previewErr := generateRenditionAtomic(previewPath, filepath.Join(thumbDir, ".tmp-"+previewName), file.ModTime, func(dst string) error {
+				return thumbnailer.Preview(ctx, sourcePath, dst, file.Kind)
+			})
+			if previewErr != nil {
+				processingErrors = append(processingErrors, fmt.Errorf("%s: weergave: %w", file.Name, previewErr))
+				previewReady = generatedRenditionReady(previewPath, time.Time{})
+			}
+			if previewReady {
+				item.Preview = previewName
+				expectedGenerated[previewName] = true
+			}
 		}
 		items = append(items, item)
 	}
@@ -308,7 +363,7 @@ func (s *Service) ProcessAlbumIndex(ctx context.Context, directory string, thumb
 				_ = os.Remove(filepath.Join(thumbDir, name))
 				continue
 			}
-			if strings.HasSuffix(strings.ToLower(name), ".jpg") && !expectedThumbnails[name] {
+			if strings.HasSuffix(strings.ToLower(name), ".jpg") && !expectedGenerated[name] {
 				_ = os.Remove(filepath.Join(thumbDir, name))
 			}
 		}
@@ -323,6 +378,27 @@ func (s *Service) ProcessAlbumIndex(ctx context.Context, directory string, thumb
 		processingErrors = append(processingErrors, err)
 	}
 	return errors.Join(processingErrors...)
+}
+
+// InvalidateManifest removes the generated manifest so handlers fall back to
+// scanning the current directory until the background worker rewrites it.
+func (s *Service) InvalidateManifest(directory string) error {
+	realDir, _, err := s.safeDirectory(directory)
+	if err != nil {
+		return err
+	}
+	thumbDir, err := s.thumbnailDirectory(realDir, false)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	err = os.Remove(filepath.Join(thumbDir, manifestFilename))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
 }
 
 // LoadManifest reads the generated album manifest without walking the media
@@ -358,8 +434,26 @@ func (s *Service) LoadManifest(directory string) (*Manifest, error) {
 	return &manifest, nil
 }
 
-// OpenThumbnail opens a generated JPEG thumbnail from the album's reserved
-// thumbnails directory.
+// HasRendition reports whether a generated thumbnail or viewer preview exists
+// in the album's reserved thumbnails directory.
+func (s *Service) HasRendition(directory string, filename string) bool {
+	if filename == "" || filename != filepath.Base(filename) || strings.ContainsAny(filename, `/\`) || !strings.HasSuffix(strings.ToLower(filename), ".jpg") {
+		return false
+	}
+	realDir, _, err := s.safeDirectory(directory)
+	if err != nil {
+		return false
+	}
+	thumbDir, err := s.thumbnailDirectory(realDir, false)
+	if err != nil {
+		return false
+	}
+	info, err := os.Lstat(filepath.Join(thumbDir, filename))
+	return err == nil && info.Mode().IsRegular() && info.Size() > 0
+}
+
+// OpenThumbnail opens a generated JPEG thumbnail or preview from the album's
+// reserved thumbnails directory.
 func (s *Service) OpenThumbnail(directory string, filename string) (*os.File, os.FileInfo, error) {
 	if filename == "" || filename != filepath.Base(filename) || strings.ContainsAny(filename, `/\`) || !strings.HasSuffix(strings.ToLower(filename), ".jpg") {
 		return nil, nil, ErrInvalidFile

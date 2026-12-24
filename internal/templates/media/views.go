@@ -45,11 +45,19 @@ type AlbumView struct {
 type MediaViewerView struct {
 	Name          string
 	FullURL       string
+	DisplayURL    string
 	ThumbnailURL  string
 	IsVideo       bool
 	PrevURL       string
 	NextURL       string
 	PositionLabel string
+}
+
+type AdminAlbumFileView struct {
+	Name         string
+	KindLabel    string
+	SizeLabel    string
+	ThumbnailURL string
 }
 
 type AdminAlbumItemView struct {
@@ -76,6 +84,9 @@ type AdminAlbumFormView struct {
 	ThumbnailOptions     []string
 	Thumbnail            string
 	ThumbnailURL         string
+	Files                []AdminAlbumFileView
+	Uploaded             int
+	FileDeleted          bool
 	ErrorMessage         string
 	Saved                bool
 	RootError            string

@@ -21,6 +21,7 @@ type fakeThumbnailCall struct {
 	source string
 	output string
 	kind   string
+	method string
 }
 
 type fakeThumbnailer struct {
@@ -31,9 +32,9 @@ type fakeThumbnailer struct {
 	block   chan struct{}
 }
 
-func (f *fakeThumbnailer) Thumbnail(ctx context.Context, sourcePath, outputPath, kind string) error {
+func (f *fakeThumbnailer) render(ctx context.Context, sourcePath, outputPath, kind, method string) error {
 	f.mu.Lock()
-	f.calls = append(f.calls, fakeThumbnailCall{source: sourcePath, output: outputPath, kind: kind})
+	f.calls = append(f.calls, fakeThumbnailCall{source: sourcePath, output: outputPath, kind: kind, method: method})
 	f.mu.Unlock()
 	if f.started != nil {
 		select {
@@ -51,13 +52,37 @@ func (f *fakeThumbnailer) Thumbnail(ctx context.Context, sourcePath, outputPath,
 	if err := f.errFor[filepath.Base(sourcePath)]; err != nil {
 		return err
 	}
-	return os.WriteFile(outputPath, []byte("thumb:"+filepath.Base(sourcePath)), 0o644)
+	prefix := "thumb:"
+	if method == "preview" {
+		prefix = "preview:"
+	}
+	return os.WriteFile(outputPath, []byte(prefix+filepath.Base(sourcePath)), 0o644)
+}
+
+func (f *fakeThumbnailer) Thumbnail(ctx context.Context, sourcePath, outputPath, kind string) error {
+	return f.render(ctx, sourcePath, outputPath, kind, "thumbnail")
+}
+
+func (f *fakeThumbnailer) Preview(ctx context.Context, sourcePath, outputPath, kind string) error {
+	return f.render(ctx, sourcePath, outputPath, kind, "preview")
 }
 
 func (f *fakeThumbnailer) callCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return len(f.calls)
+}
+
+func (f *fakeThumbnailer) countMethod(method string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	count := 0
+	for _, call := range f.calls {
+		if call.method == method {
+			count++
+		}
+	}
+	return count
 }
 
 func TestProcessAlbumIndexCreatesThumbnailsManifestAndCleansOrphans(t *testing.T) {
@@ -68,6 +93,7 @@ func TestProcessAlbumIndexCreatesThumbnailsManifestAndCleansOrphans(t *testing.T
 	writeTestFile(t, filepath.Join(dir, "sub", "ander.png"), "png")
 	writeTestFile(t, filepath.Join(dir, "notitie.txt"), "tekst")
 	writeTestFile(t, filepath.Join(dir, ThumbnailsDirectory, "orphan.jpg"), "oud")
+	writeTestFile(t, filepath.Join(dir, ThumbnailsDirectory, "orphan-preview.jpg"), "oud")
 	writeTestFile(t, filepath.Join(dir, ThumbnailsDirectory, ".tmp-oud.jpg"), "tmp")
 	setModTime(t, filepath.Join(dir, "foto.jpg"), time.Date(2025, 1, 1, 12, 0, 0, 0, time.UTC))
 	setModTime(t, filepath.Join(dir, "clip.mp4"), time.Date(2025, 1, 2, 12, 0, 0, 0, time.UTC))
@@ -77,8 +103,11 @@ func TestProcessAlbumIndexCreatesThumbnailsManifestAndCleansOrphans(t *testing.T
 	if err := service.ProcessAlbumIndex(context.Background(), "feest", thumbnails); err != nil {
 		t.Fatalf("ProcessAlbumIndex: %v", err)
 	}
-	if got := thumbnails.callCount(); got != 3 {
-		t.Fatalf("thumbnail calls = %d, want 3", got)
+	if got := thumbnails.callCount(); got != 5 {
+		t.Fatalf("thumbnail/preview calls = %d, want 5", got)
+	}
+	if thumbnails.countMethod("thumbnail") != 3 || thumbnails.countMethod("preview") != 2 {
+		t.Fatalf("unexpected rendition calls: thumbnails=%d previews=%d", thumbnails.countMethod("thumbnail"), thumbnails.countMethod("preview"))
 	}
 
 	manifest, err := service.LoadManifest("feest")
@@ -100,12 +129,26 @@ func TestProcessAlbumIndexCreatesThumbnailsManifestAndCleansOrphans(t *testing.T
 		if _, err := os.Stat(filepath.Join(dir, ThumbnailsDirectory, wantThumb)); err != nil {
 			t.Fatalf("thumbnail for %q missing: %v", item.Filename, err)
 		}
+		if item.Kind == FileKindImage {
+			wantPreview := PreviewName(item.Filename)
+			if item.Preview != wantPreview {
+				t.Fatalf("item %q preview=%q, want %q", item.Filename, item.Preview, wantPreview)
+			}
+			if _, err := os.Stat(filepath.Join(dir, ThumbnailsDirectory, wantPreview)); err != nil {
+				t.Fatalf("preview for %q missing: %v", item.Filename, err)
+			}
+		} else if item.Preview != "" {
+			t.Fatalf("video %q should not have an image preview: %+v", item.Filename, item)
+		}
 		if item.ModTime == 0 || item.Size == 0 {
 			t.Fatalf("item %q missing metadata: %+v", item.Filename, item)
 		}
 	}
 	if _, err := os.Stat(filepath.Join(dir, ThumbnailsDirectory, "orphan.jpg")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("orphan thumbnail should be removed")
+	}
+	if _, err := os.Stat(filepath.Join(dir, ThumbnailsDirectory, "orphan-preview.jpg")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("orphan preview should be removed")
 	}
 	if _, err := os.Stat(filepath.Join(dir, ThumbnailsDirectory, ".tmp-oud.jpg")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("temporary thumbnail should be removed")
@@ -115,36 +158,66 @@ func TestProcessAlbumIndexCreatesThumbnailsManifestAndCleansOrphans(t *testing.T
 	if err != nil || strings.Contains(string(data), "\n") {
 		t.Fatalf("manifest should be compact JSON, got len=%d err=%v", len(data), err)
 	}
+	manifestInfo, err := os.Stat(manifestPath)
+	if err != nil {
+		t.Fatalf("manifest stat: %v", err)
+	}
+	if manifestInfo.Mode().Perm() != 0o644 {
+		t.Fatalf("manifest permissions = %o, want 0644", manifestInfo.Mode().Perm())
+	}
 
 	files, err := service.ListFiles("feest")
 	if err != nil || len(files) != 3 {
 		t.Fatalf("ListFiles should ignore generated thumbnails: %+v, %v", files, err)
 	}
 
-	// Unchanged files reuse existing thumbnails.
+	// Unchanged files reuse existing thumbnails and previews.
 	if err := service.ProcessAlbumIndex(context.Background(), "feest", thumbnails); err != nil {
 		t.Fatalf("second ProcessAlbumIndex: %v", err)
 	}
-	if got := thumbnails.callCount(); got != 3 {
-		t.Fatalf("unchanged album should not regenerate thumbnails, calls=%d", got)
+	if got := thumbnails.callCount(); got != 5 {
+		t.Fatalf("unchanged album should not regenerate renditions, calls=%d", got)
 	}
 
-	// A stale thumbnail is regenerated.
+	// A stale thumbnail is regenerated without touching the preview.
 	oldThumb := filepath.Join(dir, ThumbnailsDirectory, ThumbnailName("foto.jpg"))
 	setModTime(t, oldThumb, time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC))
 	if err := service.ProcessAlbumIndex(context.Background(), "feest", thumbnails); err != nil {
 		t.Fatalf("third ProcessAlbumIndex: %v", err)
 	}
-	if got := thumbnails.callCount(); got != 4 {
-		t.Fatalf("stale thumbnail should regenerate, calls=%d", got)
+	if got := thumbnails.callCount(); got != 6 || thumbnails.countMethod("preview") != 2 {
+		t.Fatalf("stale thumbnail should regenerate only thumbnail, calls=%d previews=%d", got, thumbnails.countMethod("preview"))
 	}
 
-	// The generated thumbnail can be opened safely and traversal is rejected.
+	// A stale viewer preview is regenerated independently.
+	oldPreview := filepath.Join(dir, ThumbnailsDirectory, PreviewName("foto.jpg"))
+	setModTime(t, oldPreview, time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC))
+	if err := service.ProcessAlbumIndex(context.Background(), "feest", thumbnails); err != nil {
+		t.Fatalf("fourth ProcessAlbumIndex: %v", err)
+	}
+	if got := thumbnails.callCount(); got != 7 || thumbnails.countMethod("preview") != 3 {
+		t.Fatalf("stale preview should regenerate only preview, calls=%d previews=%d", got, thumbnails.countMethod("preview"))
+	}
+
+	// Generated thumbnails and previews can be opened safely and traversal is rejected.
 	thumbFile, _, err := service.OpenThumbnail("feest", ThumbnailName("foto.jpg"))
 	if err != nil {
 		t.Fatalf("OpenThumbnail: %v", err)
 	}
 	thumbFile.Close()
+	previewFile, _, err := service.OpenThumbnail("feest", PreviewName("foto.jpg"))
+	if err != nil {
+		t.Fatalf("OpenThumbnail preview: %v", err)
+	}
+	previewFile.Close()
+	if !service.HasRendition("feest", ThumbnailName("foto.jpg")) || !service.HasRendition("feest", PreviewName("foto.jpg")) {
+		t.Fatalf("HasRendition should be true for generated files")
+	}
+	for _, invalid := range []string{"", "../x.jpg", "bestaat-niet.jpg", "manifest.json"} {
+		if service.HasRendition("feest", invalid) {
+			t.Fatalf("HasRendition(%q) should be false", invalid)
+		}
+	}
 	for _, invalid := range []string{"", "../x.jpg", "sub/x.jpg", "manifest.json", "x.png"} {
 		if _, _, err := service.OpenThumbnail("feest", invalid); !errors.Is(err, ErrInvalidFile) {
 			t.Fatalf("OpenThumbnail(%q) error=%v, want ErrInvalidFile", invalid, err)
@@ -184,17 +257,23 @@ func TestProcessAlbumIndexHandlesThumbnailErrorsAndRetries(t *testing.T) {
 	}
 	for _, item := range manifest.Items {
 		if item.Filename == "kapot.jpg" {
-			if item.Thumbnail != "" {
-				t.Fatalf("failed thumbnail should not be listed: %+v", item)
+			if item.Thumbnail != "" || item.Preview != "" {
+				t.Fatalf("failed renditions should not be listed: %+v", item)
 			}
 			continue
 		}
 		if item.Thumbnail == "" {
 			t.Fatalf("successful thumbnail missing from manifest: %+v", item)
 		}
+		if item.Kind == FileKindImage && item.Preview == "" {
+			t.Fatalf("successful preview missing from manifest: %+v", item)
+		}
 	}
 	if _, err := os.Stat(filepath.Join(dir, ThumbnailsDirectory, ".tmp-"+ThumbnailName("kapot.jpg"))); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("failed temporary thumbnail should be removed")
+	}
+	if _, err := os.Stat(filepath.Join(dir, ThumbnailsDirectory, ".tmp-"+PreviewName("kapot.jpg"))); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("failed temporary preview should be removed")
 	}
 
 	delete(thumbnails.errFor, "kapot.jpg")
@@ -206,8 +285,8 @@ func TestProcessAlbumIndexHandlesThumbnailErrorsAndRetries(t *testing.T) {
 		t.Fatalf("LoadManifest after retry: %v", err)
 	}
 	item, ok := manifest.Item("kapot.jpg")
-	if !ok || item.Thumbnail != ThumbnailName("kapot.jpg") {
-		t.Fatalf("kapot.jpg should have a thumbnail after retry: %+v", item)
+	if !ok || item.Thumbnail != ThumbnailName("kapot.jpg") || item.Preview != PreviewName("kapot.jpg") {
+		t.Fatalf("kapot.jpg should have thumbnail and preview after retry: %+v", item)
 	}
 }
 
@@ -242,8 +321,11 @@ func TestProcessorRunsIndexingInBackgroundAndDeduplicates(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if got := thumbnails.callCount(); got != 1 {
-		t.Fatalf("deduplicated background job should call thumbnailer once, got %d", got)
+	if got := thumbnails.callCount(); got != 2 {
+		t.Fatalf("deduplicated background job should render one thumbnail and one preview, got %d calls", got)
+	}
+	if thumbnails.countMethod("thumbnail") != 1 || thumbnails.countMethod("preview") != 1 {
+		t.Fatalf("unexpected background rendition calls: thumbnails=%d previews=%d", thumbnails.countMethod("thumbnail"), thumbnails.countMethod("preview"))
 	}
 }
 
@@ -298,6 +380,23 @@ func TestFFmpegThumbnailerPhotosAndVideo(t *testing.T) {
 	}
 	if info, err := os.Stat(pngOut); err != nil || info.Size() == 0 {
 		t.Fatalf("png thumbnail missing: %v", err)
+	}
+
+	largeSource := filepath.Join(root, "large.jpg")
+	writeTestImage(t, largeSource, 2000, 1000, false)
+	thumbnailer.PreviewMaxSize = 800
+	previewOut := filepath.Join(root, "preview-large.jpg")
+	if err := thumbnailer.Preview(context.Background(), largeSource, previewOut, FileKindImage); err != nil {
+		t.Fatalf("image preview: %v", err)
+	}
+	preview, err := os.Open(previewOut)
+	if err != nil {
+		t.Fatalf("open image preview: %v", err)
+	}
+	previewCfg, err := jpeg.DecodeConfig(preview)
+	preview.Close()
+	if err != nil || previewCfg.Width != 800 || previewCfg.Height != 400 {
+		t.Fatalf("unexpected preview config %+v err=%v, want 800x400", previewCfg, err)
 	}
 
 	videoSource := filepath.Join(root, "source.mp4")

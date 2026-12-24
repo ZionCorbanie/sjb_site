@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"html"
+	"io/fs"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -410,6 +411,35 @@ func TestAlbumPageShowsPhotosAndVideosWithInternalFileURLs(t *testing.T) {
 	emptyFixture.handler.Album(emptyRec, mediaRequest(http.MethodGet, "/media/fotos/8", nil, map[string]string{"albumId": "8"}, &store.User{ID: 7}, nil))
 	if emptyRec.Code != http.StatusOK || !strings.Contains(emptyRec.Body.String(), "Nog geen mediabestanden") {
 		t.Fatalf("empty album status=%d body=%q", emptyRec.Code, emptyRec.Body.String())
+	}
+}
+
+func TestViewerUsesGeneratedPreviewWithoutManifest(t *testing.T) {
+	f := newMediaTestFixture(t, store.MediaAlbum{ID: 7, Name: "Gala", Directory: "gala", Published: true})
+	writeMediaFile(t, filepath.Join(f.root, "gala", "foto.jpg"), "full", time.Now())
+	preview := mediafiles.PreviewName("foto.jpg")
+	thumb := mediafiles.ThumbnailName("foto.jpg")
+	writeMediaFile(t, filepath.Join(f.root, "gala", mediafiles.ThumbnailsDirectory, preview), "preview", time.Now())
+	writeMediaFile(t, filepath.Join(f.root, "gala", mediafiles.ThumbnailsDirectory, thumb), "thumb", time.Now())
+
+	rec := httptest.NewRecorder()
+	f.handler.Viewer(rec, mediaRequest(http.MethodGet, "/media/foto/7/x", nil,
+		map[string]string{"albumId": "7", "*": "foto.jpg"}, &store.User{ID: 7}, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("viewer status=%d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		`src="/media/thumbnail/7/` + thumb + `"`,
+		`src="/media/thumbnail/7/` + preview + `"`,
+		`href="/media/bestand/7/foto.jpg"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("viewer without manifest does not contain %q", want)
+		}
+	}
+	if strings.Contains(body, `src="/media/bestand/7/foto.jpg"`) {
+		t.Fatalf("viewer should use existing generated preview instead of full original")
 	}
 }
 
@@ -897,6 +927,42 @@ func makeHandlerZip(t *testing.T, entries ...mediaZipTestEntry) []byte {
 	return buf.Bytes()
 }
 
+type handlerUploadFile struct {
+	name    string
+	content string
+}
+
+func mediaFilesUploadRequest(t *testing.T, albumID string, files []handlerUploadFile, user *store.User, permissions []string) *http.Request {
+	t.Helper()
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	for _, file := range files {
+		part, err := writer.CreateFormFile("files", file.name)
+		if err != nil {
+			t.Fatalf("create file field %q: %v", file.name, err)
+		}
+		if _, err := part.Write([]byte(file.content)); err != nil {
+			t.Fatalf("write file field %q: %v", file.name, err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("close multipart writer: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/media/beheer/"+albumID+"/bestanden", &body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	ctx := context.Background()
+	if user != nil {
+		ctx = context.WithValue(ctx, middleware.UserKey, user)
+	}
+	if len(permissions) > 0 {
+		ctx = context.WithValue(ctx, middleware.PermissionsKey, permissions)
+	}
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("albumId", albumID)
+	ctx = context.WithValue(ctx, chi.RouteCtxKey, rctx)
+	return req.WithContext(ctx)
+}
+
 func mediaUploadRequest(t *testing.T, directory, name, filename string, archive []byte, user *store.User, permissions []string, extra ...url.Values) *http.Request {
 	t.Helper()
 	var body bytes.Buffer
@@ -938,6 +1004,175 @@ func mediaUploadRequest(t *testing.T, directory, name, filename string, archive 
 		ctx = context.WithValue(ctx, middleware.PermissionsKey, permissions)
 	}
 	return req.WithContext(ctx)
+}
+
+func TestManageUploadFilesAndDeleteFilesInExistingAlbum(t *testing.T) {
+	oldDate := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	f := newMediaTestFixture(t, store.MediaAlbum{
+		ID: 1, Name: "Feest", Directory: "feest", Thumbnail: "cover.jpg", Date: oldDate, Published: true,
+	})
+	writeMediaFile(t, filepath.Join(f.root, "feest", "cover.jpg"), "cover", time.Date(2025, 1, 1, 12, 0, 0, 0, time.UTC))
+	writeMediaFile(t, filepath.Join(f.root, "feest", "oud.jpg"), "oud", time.Date(2025, 1, 2, 12, 0, 0, 0, time.UTC))
+	writeMediaFile(t, filepath.Join(f.root, "feest", mediafiles.ThumbnailsDirectory, "manifest.json"), "{}", time.Now())
+
+	uploadReq := mediaFilesUploadRequest(t, "1", []handlerUploadFile{
+		{name: "extra foto.jpg", content: "extra-foto"},
+		{name: "clip.mp4", content: "extra-video"},
+	}, &store.User{ID: 1, UserType: "admin"}, nil)
+	uploadRec := httptest.NewRecorder()
+	f.manage.UploadFiles(uploadRec, uploadReq)
+	if uploadRec.Code != http.StatusSeeOther || uploadRec.Header().Get("Location") != "/media/beheer/1?uploaded=2" {
+		t.Fatalf("upload files status=%d location=%q body=%q", uploadRec.Code, uploadRec.Header().Get("Location"), uploadRec.Body.String())
+	}
+	for relative, want := range map[string]string{
+		"feest/extra foto.jpg": "extra-foto",
+		"feest/clip.mp4":       "extra-video",
+	} {
+		content, err := os.ReadFile(filepath.Join(f.root, filepath.FromSlash(relative)))
+		if err != nil || string(content) != want {
+			t.Fatalf("uploaded file %q = %q err=%v", relative, content, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(f.root, "feest", mediafiles.ThumbnailsDirectory, "manifest.json")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("upload should invalidate the old manifest")
+	}
+	if !f.enqueuer.has("feest") {
+		t.Fatalf("upload should enqueue background processing")
+	}
+	if got := f.albums.albums[1]; got.Thumbnail != "cover.jpg" || !got.Date.After(oldDate) {
+		t.Fatalf("album metadata not refreshed after upload: %+v", got)
+	}
+	if len(f.activity.entries) != 1 || f.activity.entries[0].Action != "files_uploaded" || !strings.Contains(f.activity.entries[0].Summary, "2 bestanden") {
+		t.Fatalf("unexpected upload activity: %+v", f.activity.entries)
+	}
+
+	// Duplicate uploads reject the whole request before writing any new file.
+	duplicateRec := httptest.NewRecorder()
+	f.manage.UploadFiles(duplicateRec, mediaFilesUploadRequest(t, "1", []handlerUploadFile{
+		{name: "nieuw.png", content: "nieuw"},
+		{name: "extra foto.jpg", content: "overschrijven"},
+	}, &store.User{ID: 1, UserType: "admin"}, nil))
+	if duplicateRec.Code != http.StatusBadRequest || !strings.Contains(duplicateRec.Body.String(), "bestaat al") {
+		t.Fatalf("duplicate upload status=%d body=%q", duplicateRec.Code, duplicateRec.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(f.root, "feest", "nieuw.png")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("duplicate upload must not write earlier files from the same request")
+	}
+	content, _ := os.ReadFile(filepath.Join(f.root, "feest", "extra foto.jpg"))
+	if string(content) != "extra-foto" {
+		t.Fatalf("duplicate upload must not overwrite existing file")
+	}
+
+	for _, tc := range []struct {
+		name    string
+		files   []handlerUploadFile
+		wantMsg string
+	}{
+		{name: "unsupported", files: []handlerUploadFile{{name: "notitie.txt", content: "x"}}, wantMsg: "geen geldige ondersteunde"},
+		{name: "path", files: []handlerUploadFile{{name: `sub\foto.jpg`, content: "x"}}, wantMsg: "geen geldige ondersteunde"},
+		{name: "duplicate in request", files: []handlerUploadFile{{name: "dubbel.jpg", content: "1"}, {name: "dubbel.jpg", content: "2"}}, wantMsg: "meerdere keren"},
+		{name: "no files", files: nil, wantMsg: "minimaal één bestand"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			f.manage.UploadFiles(rec, mediaFilesUploadRequest(t, "1", tc.files, &store.User{ID: 1, UserType: "admin"}, nil))
+			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tc.wantMsg) {
+				t.Fatalf("status=%d body=%q, want 400 with %q", rec.Code, rec.Body.String(), tc.wantMsg)
+			}
+		})
+	}
+
+	writeMediaFile(t, filepath.Join(f.root, "feest", "sub", "weg.jpg"), "weg", time.Date(2025, 2, 1, 12, 0, 0, 0, time.UTC))
+	writeMediaFile(t, filepath.Join(f.root, "feest", mediafiles.ThumbnailsDirectory, "manifest.json"), "{}", time.Now())
+	deleteReq := mediaRequest(http.MethodPost, "/media/beheer/1/bestanden/verwijderen",
+		url.Values{"filename": {"sub/weg.jpg"}}, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil)
+	deleteRec := httptest.NewRecorder()
+	f.manage.DeleteFile(deleteRec, deleteReq)
+	if deleteRec.Code != http.StatusSeeOther || deleteRec.Header().Get("Location") != "/media/beheer/1?file_deleted=1" {
+		t.Fatalf("delete file status=%d location=%q body=%q", deleteRec.Code, deleteRec.Header().Get("Location"), deleteRec.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(f.root, "feest", "sub", "weg.jpg")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("deleted nested file should be removed")
+	}
+	if _, err := os.Stat(filepath.Join(f.root, "feest", mediafiles.ThumbnailsDirectory, "manifest.json")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("delete should invalidate the old manifest")
+	}
+	lastActivity := f.activity.entries[len(f.activity.entries)-1]
+	if lastActivity.Action != "file_deleted" || !strings.Contains(lastActivity.Summary, "sub/weg.jpg") {
+		t.Fatalf("unexpected delete activity: %+v", lastActivity)
+	}
+
+	// Deleting the cover selects another photo as replacement.
+	coverReq := mediaRequest(http.MethodPost, "/media/beheer/1/bestanden/verwijderen",
+		url.Values{"filename": {"cover.jpg"}}, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil)
+	coverRec := httptest.NewRecorder()
+	f.manage.DeleteFile(coverRec, coverReq)
+	if coverRec.Code != http.StatusSeeOther {
+		t.Fatalf("delete cover status=%d body=%q", coverRec.Code, coverRec.Body.String())
+	}
+	updated := f.albums.albums[1]
+	if updated.Thumbnail == "" || updated.Thumbnail == "cover.jpg" {
+		t.Fatalf("deleting cover should select a new thumbnail, got %q", updated.Thumbnail)
+	}
+	if _, err := os.Stat(filepath.Join(f.root, "feest", updated.Thumbnail)); err != nil {
+		t.Fatalf("replacement thumbnail should be an existing photo: %v", err)
+	}
+
+	for _, filename := range []string{"../buiten.jpg", "bestaat-niet.jpg"} {
+		rec := httptest.NewRecorder()
+		f.manage.DeleteFile(rec, mediaRequest(http.MethodPost, "/media/beheer/1/bestanden/verwijderen",
+			url.Values{"filename": {filename}}, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("delete invalid %q status=%d body=%q", filename, rec.Code, rec.Body.String())
+		}
+	}
+
+	editRec := httptest.NewRecorder()
+	f.manage.Edit(editRec, mediaRequest(http.MethodGet, "/media/beheer/1?uploaded=2", nil, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil))
+	if editRec.Code != http.StatusOK {
+		t.Fatalf("edit status=%d body=%q", editRec.Code, editRec.Body.String())
+	}
+	editBody := html.UnescapeString(editRec.Body.String())
+	for _, want := range []string{
+		"2 bestanden geüpload",
+		"Bestanden in dit album",
+		"Extra bestanden uploaden",
+		`action="/media/beheer/1/bestanden"`,
+		`name="files"`,
+		"multiple",
+		`action="/media/beheer/1/bestanden/verwijderen"`,
+		`name="filename" value="extra foto.jpg"`,
+		`name="filename" value="clip.mp4"`,
+		"Bestanden uploaden",
+	} {
+		if !strings.Contains(editBody, want) {
+			t.Fatalf("edit page does not contain %q", want)
+		}
+	}
+	if strings.Contains(editBody, `value="cover.jpg"`) {
+		t.Fatalf("deleted cover file should no longer be listed in edit page")
+	}
+
+	deletedEditRec := httptest.NewRecorder()
+	f.manage.Edit(deletedEditRec, mediaRequest(http.MethodGet, "/media/beheer/1?file_deleted=1", nil, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil))
+	if !strings.Contains(deletedEditRec.Body.String(), "Bestand verwijderd") {
+		t.Fatalf("edit page should show file deletion notice")
+	}
+}
+
+func TestManageUploadFilesRejectsMissingAlbum(t *testing.T) {
+	f := newMediaTestFixture(t)
+	rec := httptest.NewRecorder()
+	f.manage.UploadFiles(rec, mediaFilesUploadRequest(t, "99", []handlerUploadFile{{name: "foto.jpg", content: "x"}}, &store.User{ID: 1, UserType: "admin"}, nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("missing album upload status=%d, want 404", rec.Code)
+	}
+	deleteRec := httptest.NewRecorder()
+	f.manage.DeleteFile(deleteRec, mediaRequest(http.MethodPost, "/media/beheer/99/bestanden/verwijderen",
+		url.Values{"filename": {"foto.jpg"}}, map[string]string{"albumId": "99"}, &store.User{ID: 1, UserType: "admin"}, nil))
+	if deleteRec.Code != http.StatusNotFound {
+		t.Fatalf("missing album delete status=%d, want 404", deleteRec.Code)
+	}
 }
 
 func TestManageUploadForm(t *testing.T) {
@@ -1168,6 +1403,10 @@ func (handlerTestThumbnailer) Thumbnail(_ context.Context, sourcePath, outputPat
 	return os.WriteFile(outputPath, []byte("thumb:"+filepath.Base(sourcePath)), 0o644)
 }
 
+func (handlerTestThumbnailer) Preview(_ context.Context, sourcePath, outputPath string, _ string) error {
+	return os.WriteFile(outputPath, []byte("preview:"+filepath.Base(sourcePath)), 0o644)
+}
+
 func TestManifestAndThumbnailsDriveFastAlbumRenderingAndViewer(t *testing.T) {
 	f := newMediaTestFixture(t, store.MediaAlbum{
 		ID:        7,
@@ -1183,8 +1422,10 @@ func TestManifestAndThumbnailsDriveFastAlbumRenderingAndViewer(t *testing.T) {
 		t.Fatalf("ProcessAlbumIndex: %v", err)
 	}
 	photoThumb := mediafiles.ThumbnailName("foto.jpg")
+	photoPreview := mediafiles.PreviewName("foto.jpg")
 	videoThumb := mediafiles.ThumbnailName("sub/clip.mp4")
 	photoThumbURL := "/media/thumbnail/7/" + photoThumb
+	photoPreviewURL := "/media/thumbnail/7/" + photoPreview
 	videoThumbURL := "/media/thumbnail/7/" + videoThumb
 
 	photosRec := httptest.NewRecorder()
@@ -1237,13 +1478,24 @@ func TestManifestAndThumbnailsDriveFastAlbumRenderingAndViewer(t *testing.T) {
 		t.Fatalf("thumbnail should be cacheable privately")
 	}
 
+	previewRec := httptest.NewRecorder()
+	f.handler.Thumbnail(previewRec, mediaRequest(http.MethodGet, "/media/thumbnail/7/x", nil,
+		map[string]string{"albumId": "7", "thumbnail": photoPreview}, &store.User{ID: 7}, nil))
+	if previewRec.Code != http.StatusOK || previewRec.Body.String() != "preview:foto.jpg" {
+		t.Fatalf("preview response status=%d body=%q", previewRec.Code, previewRec.Body.String())
+	}
+	if got := previewRec.Header().Get("Content-Type"); got != "image/jpeg" {
+		t.Fatalf("preview Content-Type = %q, want image/jpeg", got)
+	}
+
 	viewerRec := httptest.NewRecorder()
 	f.handler.Viewer(viewerRec, mediaRequest(http.MethodGet, "/media/foto/7/x", nil,
 		map[string]string{"albumId": "7", "*": "foto.jpg"}, &store.User{ID: 7}, nil))
 	viewerBody := viewerRec.Body.String()
 	for _, want := range []string{
 		`src="` + photoThumbURL + `"`,
-		`src="/media/bestand/7/foto.jpg"`,
+		`src="` + photoPreviewURL + `"`,
+		`href="/media/bestand/7/foto.jpg"`,
 		`opacity-0`,
 		`onload="this.classList.remove('opacity-0')"`,
 		`onerror="this.remove()"`,
@@ -1255,6 +1507,9 @@ func TestManifestAndThumbnailsDriveFastAlbumRenderingAndViewer(t *testing.T) {
 		if !strings.Contains(viewerBody, want) {
 			t.Fatalf("photo viewer does not contain %q", want)
 		}
+	}
+	if strings.Contains(viewerBody, `src="/media/bestand/7/foto.jpg"`) {
+		t.Fatalf("photo viewer must load the downscaled preview instead of the full-size original")
 	}
 
 	videoViewerRec := httptest.NewRecorder()

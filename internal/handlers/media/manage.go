@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 const (
 	maxAlbumNameLength      = 255
 	maxMediaDirectoryLength = 512
+	maxAlbumFileUploads     = 100
 )
 
 type ManageHandler struct {
@@ -94,6 +96,130 @@ func imageNamesFromManifest(manifest *mediafiles.Manifest) []string {
 		}
 	}
 	return names
+}
+
+func fileSizeLabel(size int64) string {
+	if size < 1024 {
+		return fmt.Sprintf("%d B", size)
+	}
+	value := float64(size)
+	units := []string{"KB", "MB", "GB", "TB"}
+	for index, unit := range units {
+		value /= 1024
+		if value < 1024 || index == len(units)-1 {
+			if value >= 10 {
+				return fmt.Sprintf("%.0f %s", value, unit)
+			}
+			return fmt.Sprintf("%.1f %s", value, unit)
+		}
+	}
+	return fmt.Sprintf("%d B", size)
+}
+
+func mediaKindLabel(kind string) string {
+	if kind == mediafiles.FileKindVideo {
+		return "Video"
+	}
+	return "Foto"
+}
+
+func (h *ManageHandler) adminFileViews(album store.MediaAlbum, manifest *mediafiles.Manifest, files []mediafiles.File) []mediatemplates.AdminAlbumFileView {
+	views := make([]mediatemplates.AdminAlbumFileView, 0, len(files))
+	if manifest != nil {
+		views = make([]mediatemplates.AdminAlbumFileView, 0, len(manifest.Items))
+		for _, item := range manifest.Items {
+			thumbnailURL := ""
+			if item.Thumbnail != "" {
+				thumbnailURL = mediaThumbnailURL(album.ID, item.Thumbnail)
+			}
+			views = append(views, mediatemplates.AdminAlbumFileView{
+				Name:         item.Filename,
+				KindLabel:    mediaKindLabel(item.Kind),
+				SizeLabel:    fileSizeLabel(item.Size),
+				ThumbnailURL: thumbnailURL,
+			})
+		}
+		return views
+	}
+	for _, file := range files {
+		views = append(views, mediatemplates.AdminAlbumFileView{
+			Name:      file.Name,
+			KindLabel: mediaKindLabel(file.Kind),
+			SizeLabel: fileSizeLabel(file.Size),
+		})
+	}
+	return views
+}
+
+func (h *ManageHandler) buildEditView(r *http.Request, album store.MediaAlbum, thumbnail string) mediatemplates.AdminAlbumFormView {
+	view := mediatemplates.AdminAlbumFormView{
+		IsNew:     false,
+		Album:     album,
+		Directory: album.Directory,
+		Thumbnail: thumbnail,
+		IsAdmin:   middleware.IsAdmin(r.Context()),
+	}
+	manifest, manifestErr := h.files.LoadManifest(album.Directory)
+	if manifestErr == nil {
+		view.ThumbnailOptions = withSelectedThumbnail(imageNamesFromManifest(manifest), thumbnail)
+		view.ThumbnailURL = albumThumbnailURL(album, manifest, nil)
+		view.Files = h.adminFileViews(album, manifest, nil)
+		return view
+	}
+	files, listErr := h.files.ListFiles(album.Directory)
+	if listErr != nil {
+		if !errors.Is(listErr, fs.ErrNotExist) && !errors.Is(listErr, mediafiles.ErrInvalidPath) {
+			slog.Warn("Media-album map lezen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", listErr))
+		}
+		view.RootError = "De map van dit album is momenteel niet beschikbaar."
+		return view
+	}
+	h.enqueue(album.Directory)
+	view.ThumbnailOptions = withSelectedThumbnail(imageNamesFromFiles(files), thumbnail)
+	view.ThumbnailURL = albumThumbnailURL(album, nil, files)
+	view.Files = h.adminFileViews(album, nil, files)
+	return view
+}
+
+func (h *ManageHandler) invalidateAndEnqueue(directory string) {
+	if err := h.files.InvalidateManifest(directory); err != nil {
+		slog.Warn("Verouderd media-manifest ongeldig maken mislukt", slog.String("directory", directory), slog.Any("err", err))
+	}
+	h.enqueue(directory)
+}
+
+func (h *ManageHandler) refreshAlbumFileMetadata(album *store.MediaAlbum) {
+	if album.Thumbnail == "" {
+		if thumbnail, err := h.files.PickRandomThumbnail(album.Directory); err == nil {
+			album.Thumbnail = thumbnail
+		} else {
+			slog.Warn("Willekeurige thumbnail kiezen na bestandswijziging mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
+		}
+	}
+	if date, err := h.files.DirectoryDate(album.Directory); err == nil {
+		album.Date = date
+	}
+	if err := h.albumStore.UpdateAlbum(album); err != nil {
+		slog.Error("Media-album bijwerken na bestandswijziging mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
+	}
+}
+
+func fileUploadErrorMessage(err error) (string, bool) {
+	switch {
+	case errors.Is(err, mediafiles.ErrInvalidFile):
+		return "Kies alleen ondersteunde foto's of video's zonder mappad.", true
+	case errors.Is(err, mediafiles.ErrFileExists):
+		return "Er bestaat al een bestand met deze naam in het album.", true
+	case errors.Is(err, mediafiles.ErrFileTooLarge):
+		return "Het bestand is te groot (maximaal 2 GB per upload).", true
+	case errors.Is(err, fs.ErrPermission):
+		return "De mediaopslag is niet schrijfbaar. Controleer de rechten van MEDIA_ROOT.", false
+	case errors.Is(err, fs.ErrNotExist), errors.Is(err, mediafiles.ErrInvalidPath):
+		return "De map van dit album is niet beschikbaar.", true
+	default:
+		slog.Error("Mediabestand verwerken mislukt", slog.Any("err", err))
+		return "Het mediabestand kon niet worden verwerkt.", false
+	}
 }
 
 func (h *ManageHandler) imageNames(directory string) ([]string, error) {
@@ -345,29 +471,12 @@ func (h *ManageHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	view := mediatemplates.AdminAlbumFormView{
-		IsNew:     false,
-		Album:     *album,
-		Directory: album.Directory,
-		Thumbnail: album.Thumbnail,
-		Saved:     r.URL.Query().Get("saved") == "1",
-		IsAdmin:   middleware.IsAdmin(r.Context()),
-	}
-	manifest, manifestErr := h.files.LoadManifest(album.Directory)
-	if manifestErr == nil {
-		view.ThumbnailOptions = withSelectedThumbnail(imageNamesFromManifest(manifest), album.Thumbnail)
-		view.ThumbnailURL = albumThumbnailURL(*album, manifest, nil)
-	} else {
-		files, listErr := h.files.ListFiles(album.Directory)
-		if listErr != nil {
-			if !errors.Is(listErr, fs.ErrNotExist) && !errors.Is(listErr, mediafiles.ErrInvalidPath) {
-				slog.Warn("Media-album map lezen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", listErr))
-			}
-			view.RootError = "De map van dit album is momenteel niet beschikbaar."
-		} else {
-			h.enqueue(album.Directory)
-			view.ThumbnailOptions = withSelectedThumbnail(imageNamesFromFiles(files), album.Thumbnail)
-			view.ThumbnailURL = albumThumbnailURL(*album, nil, files)
+	view := h.buildEditView(r, *album, album.Thumbnail)
+	view.Saved = r.URL.Query().Get("saved") == "1"
+	view.FileDeleted = r.URL.Query().Get("file_deleted") == "1"
+	if uploadedRaw := r.URL.Query().Get("uploaded"); uploadedRaw != "" {
+		if uploaded, err := strconv.Atoi(uploadedRaw); err == nil && uploaded > 0 {
+			view.Uploaded = uploaded
 		}
 	}
 
@@ -375,24 +484,17 @@ func (h *ManageHandler) Edit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ManageHandler) renderEditError(w http.ResponseWriter, r *http.Request, album store.MediaAlbum, name, thumbnail, message string) {
-	view := mediatemplates.AdminAlbumFormView{
-		IsNew:        false,
-		Album:        album,
-		Directory:    album.Directory,
-		Thumbnail:    thumbnail,
-		ErrorMessage: message,
-		IsAdmin:      middleware.IsAdmin(r.Context()),
-	}
+	view := h.buildEditView(r, album, thumbnail)
 	view.Album.Name = name
 	view.Album.Published = formPublished(r.FormValue("published"))
-	if manifest, err := h.files.LoadManifest(album.Directory); err == nil {
-		view.ThumbnailOptions = withSelectedThumbnail(imageNamesFromManifest(manifest), thumbnail)
-		view.ThumbnailURL = albumThumbnailURL(album, manifest, nil)
-	} else if files, err := h.files.ListFiles(album.Directory); err == nil {
-		view.ThumbnailOptions = withSelectedThumbnail(imageNamesFromFiles(files), thumbnail)
-		view.ThumbnailURL = albumThumbnailURL(album, nil, files)
-	}
+	view.ErrorMessage = message
 	handlers.RenderStatusCardPage(w, r, http.StatusBadRequest, "Sint Jansbrug - Media-album bewerken", mediatemplates.AdminAlbumForm(view))
+}
+
+func (h *ManageHandler) renderEditMessage(w http.ResponseWriter, r *http.Request, album store.MediaAlbum, status int, message string) {
+	view := h.buildEditView(r, album, album.Thumbnail)
+	view.ErrorMessage = message
+	handlers.RenderStatusCardPage(w, r, status, "Sint Jansbrug - Media-album bewerken", mediatemplates.AdminAlbumForm(view))
 }
 
 func (h *ManageHandler) Update(w http.ResponseWriter, r *http.Request) {
@@ -709,4 +811,195 @@ func (h *ManageHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	handlers.RecordActivity(h.activityStore, r, "media", "uploaded", album.ID,
 		fmt.Sprintf("Media-album “%s” geüpload (%d mediabestanden)", album.Name, mediaCount))
 	http.Redirect(w, r, fmt.Sprintf("/media/beheer/%d?saved=1", album.ID), http.StatusSeeOther)
+}
+
+// UploadFiles adds one or more extra photos/videos to an existing album
+// directory without overwriting existing files.
+func (h *ManageHandler) UploadFiles(w http.ResponseWriter, r *http.Request) {
+	albumID, err := parseAlbumID(r)
+	if err != nil {
+		h.renderNotFound(w, r)
+		return
+	}
+	album, err := h.albumStore.GetAlbum(albumID)
+	if err != nil {
+		http.Error(w, "Error getting media album", http.StatusInternalServerError)
+		return
+	}
+	if album == nil {
+		h.renderNotFound(w, r)
+		return
+	}
+	if _, err := h.files.ListFiles(album.Directory); err != nil {
+		msg, userError := fileUploadErrorMessage(err)
+		status := http.StatusInternalServerError
+		if userError {
+			status = http.StatusBadRequest
+		}
+		h.renderEditMessage(w, r, *album, status, msg)
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, mediafiles.MaxFileUploadBytes)
+	parseErr := r.ParseMultipartForm(32 << 20)
+	if r.MultipartForm != nil {
+		defer r.MultipartForm.RemoveAll()
+	}
+	if parseErr != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(parseErr, &maxErr) {
+			h.renderEditMessage(w, r, *album, http.StatusBadRequest, "De upload is te groot (maximaal 2 GB per keer).")
+			return
+		}
+		h.renderEditMessage(w, r, *album, http.StatusBadRequest, "Het uploadformulier kon niet worden gelezen.")
+		return
+	}
+
+	if r.MultipartForm == nil {
+		h.renderEditMessage(w, r, *album, http.StatusBadRequest, "Het uploadformulier kon niet worden gelezen.")
+		return
+	}
+	headers := r.MultipartForm.File["files"]
+	if len(headers) == 0 {
+		h.renderEditMessage(w, r, *album, http.StatusBadRequest, "Kies minimaal één bestand om te uploaden.")
+		return
+	}
+	if len(headers) > maxAlbumFileUploads {
+		h.renderEditMessage(w, r, *album, http.StatusBadRequest, fmt.Sprintf("Upload maximaal %d bestanden per keer.", maxAlbumFileUploads))
+		return
+	}
+
+	names := make([]string, 0, len(headers))
+	seen := make(map[string]bool, len(headers))
+	for _, header := range headers {
+		name, err := mediafiles.UploadFilename(header.Filename)
+		if err != nil {
+			h.renderEditMessage(w, r, *album, http.StatusBadRequest,
+				fmt.Sprintf("Bestand %q is geen geldige ondersteunde foto of video.", header.Filename))
+			return
+		}
+		if seen[name] {
+			h.renderEditMessage(w, r, *album, http.StatusBadRequest,
+				fmt.Sprintf("Bestand %q komt meerdere keren voor in deze upload.", name))
+			return
+		}
+		if header.Size > mediafiles.MaxFileUploadBytes {
+			h.renderEditMessage(w, r, *album, http.StatusBadRequest,
+				fmt.Sprintf("Bestand %q is te groot (maximaal 2 GB per bestand).", name))
+			return
+		}
+		if header.Size <= 0 {
+			h.renderEditMessage(w, r, *album, http.StatusBadRequest,
+				fmt.Sprintf("Bestand %q is leeg.", name))
+			return
+		}
+		exists, err := h.files.FileExists(album.Directory, name)
+		if err != nil {
+			msg, userError := fileUploadErrorMessage(err)
+			status := http.StatusInternalServerError
+			if userError {
+				status = http.StatusBadRequest
+			}
+			h.renderEditMessage(w, r, *album, status, msg)
+			return
+		}
+		if exists {
+			h.renderEditMessage(w, r, *album, http.StatusBadRequest,
+				fmt.Sprintf("Bestand %q bestaat al in dit album.", name))
+			return
+		}
+		seen[name] = true
+		names = append(names, name)
+	}
+
+	written := make([]string, 0, len(headers))
+	cleanup := func() {
+		for _, name := range written {
+			if _, removeErr := h.files.DeleteMediaFile(album.Directory, name); removeErr != nil {
+				slog.Warn("Mediabestand na mislukte upload opruimen mislukt", slog.String("filename", name), slog.Any("err", removeErr))
+			}
+		}
+	}
+
+	for index, header := range headers {
+		src, err := header.Open()
+		if err != nil {
+			cleanup()
+			h.renderEditMessage(w, r, *album, http.StatusBadRequest,
+				fmt.Sprintf("Bestand %q kon niet worden geopend.", names[index]))
+			return
+		}
+		_, saveErr := h.files.SaveUploadedFile(album.Directory, names[index], src, header.Size)
+		_ = src.Close()
+		if saveErr != nil {
+			cleanup()
+			msg, userError := fileUploadErrorMessage(saveErr)
+			status := http.StatusInternalServerError
+			if userError {
+				status = http.StatusBadRequest
+				if errors.Is(saveErr, mediafiles.ErrFileExists) {
+					msg = fmt.Sprintf("Bestand %q bestaat al in dit album.", names[index])
+				}
+			}
+			h.renderEditMessage(w, r, *album, status, msg)
+			return
+		}
+		written = append(written, names[index])
+	}
+
+	h.refreshAlbumFileMetadata(album)
+	h.invalidateAndEnqueue(album.Directory)
+
+	word := "bestand"
+	if len(written) != 1 {
+		word = "bestanden"
+	}
+	handlers.RecordActivity(h.activityStore, r, "media", "files_uploaded", album.ID,
+		fmt.Sprintf("%d %s toegevoegd aan Media-album “%s”", len(written), word, album.Name))
+	http.Redirect(w, r, fmt.Sprintf("/media/beheer/%d?uploaded=%d", album.ID, len(written)), http.StatusSeeOther)
+}
+
+// DeleteFile removes one media file from an album directory and updates the
+// album cover/date if needed.
+func (h *ManageHandler) DeleteFile(w http.ResponseWriter, r *http.Request) {
+	albumID, err := parseAlbumID(r)
+	if err != nil {
+		h.renderNotFound(w, r)
+		return
+	}
+	album, err := h.albumStore.GetAlbum(albumID)
+	if err != nil {
+		http.Error(w, "Error getting media album", http.StatusInternalServerError)
+		return
+	}
+	if album == nil {
+		h.renderNotFound(w, r)
+		return
+	}
+
+	clean, err := h.files.DeleteMediaFile(album.Directory, r.FormValue("filename"))
+	if err != nil {
+		switch {
+		case errors.Is(err, mediafiles.ErrInvalidFile):
+			h.renderEditMessage(w, r, *album, http.StatusBadRequest, "Kies een geldig mediabestand uit dit album.")
+		case errors.Is(err, fs.ErrNotExist):
+			h.renderEditMessage(w, r, *album, http.StatusBadRequest, "Het gekozen bestand bestaat niet (meer) in dit album.")
+		case errors.Is(err, fs.ErrPermission), errors.Is(err, mediafiles.ErrInvalidPath):
+			h.renderEditMessage(w, r, *album, http.StatusInternalServerError, "De mediaopslag is niet schrijfbaar. Controleer de rechten van MEDIA_ROOT.")
+		default:
+			slog.Error("Mediabestand verwijderen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
+			h.renderEditMessage(w, r, *album, http.StatusInternalServerError, "Het mediabestand kon niet worden verwijderd.")
+		}
+		return
+	}
+
+	if album.Thumbnail == clean || (album.Thumbnail != "" && h.files.ValidateThumbnail(album.Directory, album.Thumbnail) != nil) {
+		album.Thumbnail = ""
+	}
+	h.refreshAlbumFileMetadata(album)
+	h.invalidateAndEnqueue(album.Directory)
+
+	handlers.RecordActivity(h.activityStore, r, "media", "file_deleted", album.ID,
+		fmt.Sprintf("Bestand “%s” verwijderd uit Media-album “%s”", clean, album.Name))
+	http.Redirect(w, r, fmt.Sprintf("/media/beheer/%d?file_deleted=1", album.ID), http.StatusSeeOther)
 }
