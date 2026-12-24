@@ -16,14 +16,14 @@ templ IndexPage() {
 
 		@components.Callout("Gemaakt door de XpoCie", "icon-[material-symbols-light--photo-camera-outline]") {
 			<p>
-				De XpoCie is verantwoordelijk voor alle media binnen de vereniging. Zij maken foto's en video's op feesten en evenementen en beheren het beeldmateriaal op de NAS.
+				De XpoCie is verantwoordelijk voor alle media binnen de vereniging. Zij maken foto's en video's op feesten en evenementen en beheren het beeldmateriaal op de mediaopslag.
 			</p>
 		}
 	}
 }
 
 templ PhotosPage(view PhotosView) {
-	@templates.ContentLayout("Foto's en video's", "Albums van de XpoCie, gesorteerd van nieuw naar oud. Open een album om alle foto's en video's te bekijken.", "/static/img/DSC04328.JPG") {
+	@templates.ContentLayout("Foto's en video's", "Media ablums van feesten en evenementen. Open een album om alle foto's en video's te bekijken.", "/static/img/DSC04328.JPG") {
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<p class="text-sm text-neutral-600">Alle mediabestanden zijn alleen zichtbaar voor ingelogde leden.</p>
 			if view.CanManage {
