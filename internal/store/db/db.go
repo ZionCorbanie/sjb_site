@@ -86,9 +86,10 @@ func MustOpen(dbName string) *gorm.DB {
 
 // migrateLegacyDownloads converts the former downloads schema (sections ->
 // subsections -> items with a separate title/description) to sections ->
-// items directly. It runs before AutoMigrate so the new section_id column can
-// be added nullable, backfilled from the subsections and made mandatory before
-// the old columns and table are removed.
+// items directly, preserving an old document title as the optional name. It
+// runs before AutoMigrate so the new section_id column can be added nullable,
+// backfilled from the subsections and made mandatory before the old columns
+// and table are removed.
 func migrateLegacyDownloads(db *gorm.DB) error {
 	tableExists := func(table string) (bool, error) {
 		var count int64
@@ -147,15 +148,33 @@ func migrateLegacyDownloads(db *gorm.DB) error {
 			if err := db.Exec("ALTER TABLE download_items MODIFY COLUMN section_id bigint unsigned NOT NULL").Error; err != nil {
 				return err
 			}
-			for _, column := range []string{"subsection_id", "title", "description"} {
-				exists, err := columnExists("download_items", column)
-				if err != nil {
+			if err := db.Exec("ALTER TABLE download_items DROP COLUMN subsection_id").Error; err != nil {
+				return err
+			}
+			hasTitle, err := columnExists("download_items", "title")
+			if err != nil {
+				return err
+			}
+			hasName, err := columnExists("download_items", "name")
+			if err != nil {
+				return err
+			}
+			if hasTitle && !hasName {
+				if err := db.Exec("ALTER TABLE download_items CHANGE COLUMN title name varchar(255) NULL DEFAULT NULL").Error; err != nil {
 					return err
 				}
-				if exists {
-					if err := db.Exec("ALTER TABLE download_items DROP COLUMN " + column).Error; err != nil {
-						return err
-					}
+			} else if hasTitle {
+				if err := db.Exec("ALTER TABLE download_items DROP COLUMN title").Error; err != nil {
+					return err
+				}
+			}
+			hasDescription, err := columnExists("download_items", "description")
+			if err != nil {
+				return err
+			}
+			if hasDescription {
+				if err := db.Exec("ALTER TABLE download_items DROP COLUMN description").Error; err != nil {
+					return err
 				}
 			}
 		}

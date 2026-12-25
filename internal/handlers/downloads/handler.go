@@ -66,7 +66,7 @@ func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
 		downloadViews := make([]downloadtemplates.PublicDownloadView, 0, len(itemsBySection[section.ID]))
 		for _, item := range itemsBySection[section.ID] {
 			downloadViews = append(downloadViews, downloadtemplates.PublicDownloadView{
-				Name:         item.OriginalName,
+				Name:         downloadtemplates.DownloadDisplayName(item.Name, item.OriginalName),
 				KindLabel:    downloadtemplates.DownloadKindLabel(item.OriginalName),
 				SizeLabel:    downloadtemplates.FileSizeLabel(item.Size),
 				UpdatedLabel: downloadtemplates.DownloadUpdatedLabel(item.UpdatedAt),

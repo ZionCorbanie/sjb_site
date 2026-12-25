@@ -29,6 +29,7 @@ type PublicPageView struct {
 
 type AdminDownloadView struct {
 	Download     store.DownloadItem
+	DisplayName  string
 	DownloadURL  string
 	KindLabel    string
 	SizeLabel    string
@@ -69,6 +70,13 @@ type AdminDownloadFormView struct {
 
 func DownloadURL(id uint) string {
 	return fmt.Sprintf("/leden/downloads/bestand/%d", id)
+}
+
+func DownloadDisplayName(name, originalName string) string {
+	if trimmed := strings.TrimSpace(name); trimmed != "" {
+		return trimmed
+	}
+	return originalName
 }
 
 func DownloadKindLabel(filename string) string {

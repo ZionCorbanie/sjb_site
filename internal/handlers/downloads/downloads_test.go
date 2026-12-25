@@ -275,7 +275,9 @@ func TestDownloadsPublicPageIsSimpleListAndFilesAreServed(t *testing.T) {
 	f.store.sections[1] = store.DownloadSection{ID: 1, Title: "Statuten en reglementen", Description: "Formele documenten", Position: 1}
 	f.store.sections[2] = store.DownloadSection{ID: 2, Title: "Handleidingen", Position: 2}
 	f.store.sections[3] = store.DownloadSection{ID: 3, Title: "Lege kop", Position: 3}
-	first := f.addItem(t, 1, "Huishoudelijk reglement.pdf", "%PDF-1.4 regels", 1)
+	first := f.addItem(t, 1, "HR-2026.pdf", "%PDF-1.4 regels", 1)
+	first.Name = "Huishoudelijk reglement"
+	f.store.items[first.ID] = first
 	second := f.addItem(t, 1, "Privacyverklaring 2026.pdf", "%PDF-1.4 privacy", 2)
 	third := f.addItem(t, 2, "Bardienst.docx", "docx-inhoud", 1)
 	member := &store.User{ID: 7, UserType: "lid"}
@@ -292,7 +294,7 @@ func TestDownloadsPublicPageIsSimpleListAndFilesAreServed(t *testing.T) {
 		"Handleidingen",
 		"Lege kop",
 		"Nog geen documenten in deze kop.",
-		"Huishoudelijk reglement.pdf",
+		"Huishoudelijk reglement",
 		"Privacyverklaring 2026.pdf",
 		"Bardienst.docx",
 		"PDF",
@@ -310,10 +312,13 @@ func TestDownloadsPublicPageIsSimpleListAndFilesAreServed(t *testing.T) {
 	if strings.Contains(body, "Downloads beheren") {
 		t.Fatalf("regular member should not see download management link")
 	}
+	if strings.Contains(body, "HR-2026.pdf") {
+		t.Fatalf("custom document name should replace the filename on the public page")
+	}
 	if strings.Contains(strings.ToLower(body), "subkop") {
 		t.Fatalf("public page should not mention subheadings")
 	}
-	if strings.Index(body, "Huishoudelijk reglement.pdf") > strings.Index(body, "Privacyverklaring 2026.pdf") ||
+	if strings.Index(body, "Huishoudelijk reglement") > strings.Index(body, "Privacyverklaring 2026.pdf") ||
 		strings.Index(body, "Privacyverklaring 2026.pdf") > strings.Index(body, "Handleidingen") ||
 		strings.Index(body, "Handleidingen") > strings.Index(body, "Bardienst.docx") {
 		t.Fatalf("sections and downloads should follow configured order")
@@ -331,7 +336,7 @@ func TestDownloadsPublicPageIsSimpleListAndFilesAreServed(t *testing.T) {
 		wantName string
 		wantBody string
 	}{
-		{item: first, wantType: "application/pdf", wantName: "Huishoudelijk reglement.pdf", wantBody: "%PDF-1.4 regels"},
+		{item: first, wantType: "application/pdf", wantName: "HR-2026.pdf", wantBody: "%PDF-1.4 regels"},
 		{item: second, wantType: "application/pdf", wantName: "Privacyverklaring 2026.pdf", wantBody: "%PDF-1.4 privacy"},
 		{item: third, wantType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", wantName: "Bardienst.docx", wantBody: "docx-inhoud"},
 	} {
@@ -424,7 +429,7 @@ func TestDownloadManagementCreatesHeadingsAndReplacesFiles(t *testing.T) {
 		t.Fatalf("new download form status=%d body=%q", newDownloadRec.Code, newDownloadRec.Body.String())
 	}
 	newDownloadBody := newDownloadRec.Body.String()
-	for _, want := range []string{"Document toevoegen", "Statuten en reglementen", "bestandsnaam wordt de naam"} {
+	for _, want := range []string{"Document toevoegen", "Statuten en reglementen", "Laat de naam leeg om de bestandsnaam te gebruiken", `name="name"`} {
 		if !strings.Contains(newDownloadBody, want) {
 			t.Fatalf("new download form does not contain %q", want)
 		}
@@ -437,7 +442,7 @@ func TestDownloadManagementCreatesHeadingsAndReplacesFiles(t *testing.T) {
 
 	createDownloadRec := httptest.NewRecorder()
 	f.manage.CreateDownload(createDownloadRec, downloadMultipartRequest(t, "/admin/downloads/koppen/1/downloads",
-		nil, "Privacyverklaring 2026.pdf", []byte("%PDF-1.4 privacy"), map[string]string{"sectionId": "1"}, admin))
+		map[string]string{"name": "Privacyverklaring"}, "Privacyverklaring 2026.pdf", []byte("%PDF-1.4 privacy"), map[string]string{"sectionId": "1"}, admin))
 	if createDownloadRec.Code != http.StatusSeeOther || createDownloadRec.Header().Get("Location") != "/admin/downloads?saved=1" {
 		t.Fatalf("create download status=%d location=%q body=%q", createDownloadRec.Code, createDownloadRec.Header().Get("Location"), createDownloadRec.Body.String())
 	}
@@ -445,7 +450,7 @@ func TestDownloadManagementCreatesHeadingsAndReplacesFiles(t *testing.T) {
 		t.Fatalf("created %d download items, want 1", len(f.store.items))
 	}
 	created := f.store.items[1]
-	if created.SectionID != 1 || created.OriginalName != "Privacyverklaring 2026.pdf" || created.Size != int64(len("%PDF-1.4 privacy")) || created.Position != 1 {
+	if created.SectionID != 1 || created.Name != "Privacyverklaring" || created.OriginalName != "Privacyverklaring 2026.pdf" || created.Size != int64(len("%PDF-1.4 privacy")) || created.Position != 1 {
 		t.Fatalf("unexpected created download: %+v", created)
 	}
 	if !strings.HasPrefix(created.Filename, "privacyverklaring-2026-") || !strings.HasSuffix(created.Filename, ".pdf") {
@@ -483,7 +488,8 @@ func TestDownloadManagementCreatesHeadingsAndReplacesFiles(t *testing.T) {
 		"Downloads opgeslagen.",
 		"Statuten en reglementen",
 		"Handleidingen bijgewerkt",
-		"Privacyverklaring 2026.pdf",
+		"Privacyverklaring",
+		"bestand: Privacyverklaring 2026.pdf",
 		"Huishoudelijk reglement.pdf",
 		"Bardienst.docx",
 		`href="/admin/downloads/documenten/1"`,
@@ -507,7 +513,7 @@ func TestDownloadManagementCreatesHeadingsAndReplacesFiles(t *testing.T) {
 	editRec := httptest.NewRecorder()
 	f.manage.EditDownload(editRec, downloadRequest(http.MethodGet, "/admin/downloads/documenten/1", nil, map[string]string{"downloadId": "1"}, admin))
 	editBody := editRec.Body.String()
-	for _, want := range []string{"Document vervangen", "Privacyverklaring 2026.pdf", "Bekijk huidig bestand", `action="/admin/downloads/documenten/1"`, "Kies een nieuw bestand"} {
+	for _, want := range []string{"Document bewerken", "Privacyverklaring 2026.pdf", "Bekijk huidig bestand", `action="/admin/downloads/documenten/1"`, `name="name"`, `value="Privacyverklaring"`, "Laat leeg om het huidige bestand te behouden"} {
 		if !strings.Contains(editBody, want) {
 			t.Fatalf("edit download form does not contain %q", want)
 		}
@@ -518,14 +524,26 @@ func TestDownloadManagementCreatesHeadingsAndReplacesFiles(t *testing.T) {
 		}
 	}
 
+	// Changing only the name keeps the current file.
+	renameRec := httptest.NewRecorder()
+	f.manage.UpdateDownload(renameRec, downloadMultipartRequest(t, "/admin/downloads/documenten/1",
+		map[string]string{"name": "Privacyverklaring 2026"}, "", nil, map[string]string{"downloadId": "1"}, admin))
+	if renameRec.Code != http.StatusSeeOther {
+		t.Fatalf("rename download status=%d body=%q", renameRec.Code, renameRec.Body.String())
+	}
+	renamed := f.store.items[1]
+	if renamed.Name != "Privacyverklaring 2026" || renamed.Filename != created.Filename || renamed.OriginalName != "Privacyverklaring 2026.pdf" {
+		t.Fatalf("name update should keep the existing file: %+v", renamed)
+	}
+
 	replaceRec := httptest.NewRecorder()
 	f.manage.UpdateDownload(replaceRec, downloadMultipartRequest(t, "/admin/downloads/documenten/1",
-		nil, "Privacyverklaring 2026 definitief.pdf", []byte("%PDF-1.7 nieuw"), map[string]string{"downloadId": "1"}, admin))
+		map[string]string{"name": "Privacyverklaring 2026 definitief"}, "Privacyverklaring 2026 definitief.pdf", []byte("%PDF-1.7 nieuw"), map[string]string{"downloadId": "1"}, admin))
 	if replaceRec.Code != http.StatusSeeOther {
 		t.Fatalf("replace download status=%d body=%q", replaceRec.Code, replaceRec.Body.String())
 	}
 	replaced := f.store.items[1]
-	if replaced.Filename == created.Filename || replaced.OriginalName != "Privacyverklaring 2026 definitief.pdf" || replaced.Size != int64(len("%PDF-1.7 nieuw")) || replaced.SectionID != 1 || replaced.Position != 1 {
+	if replaced.Filename == created.Filename || replaced.Name != "Privacyverklaring 2026 definitief" || replaced.OriginalName != "Privacyverklaring 2026 definitief.pdf" || replaced.Size != int64(len("%PDF-1.7 nieuw")) || replaced.SectionID != 1 || replaced.Position != 1 {
 		t.Fatalf("file replacement did not update item correctly: %+v", replaced)
 	}
 	if _, err := os.Stat(oldPath); !os.IsNotExist(err) {
@@ -545,6 +563,18 @@ func TestDownloadManagementCreatesHeadingsAndReplacesFiles(t *testing.T) {
 	}
 	if f.store.items[1].Filename != replaced.Filename {
 		t.Fatalf("invalid replacement must keep existing file")
+	}
+
+	// Clearing the name falls back to the filename and keeps the current file.
+	clearNameRec := httptest.NewRecorder()
+	f.manage.UpdateDownload(clearNameRec, downloadMultipartRequest(t, "/admin/downloads/documenten/1",
+		map[string]string{"name": "   "}, "", nil, map[string]string{"downloadId": "1"}, admin))
+	if clearNameRec.Code != http.StatusSeeOther {
+		t.Fatalf("clear name status=%d body=%q", clearNameRec.Code, clearNameRec.Body.String())
+	}
+	cleared := f.store.items[1]
+	if cleared.Name != "" || cleared.Filename != replaced.Filename || cleared.OriginalName != "Privacyverklaring 2026 definitief.pdf" {
+		t.Fatalf("clearing name should fall back to filename: %+v", cleared)
 	}
 
 	for _, entry := range f.activity.entries {
@@ -691,6 +721,15 @@ func TestDownloadManagementValidationAndCascadeCleanup(t *testing.T) {
 		nil, "script.exe", []byte("kwaad"), map[string]string{"sectionId": "1"}, admin))
 	if invalidFileRec.Code != http.StatusBadRequest || !strings.Contains(invalidFileRec.Body.String(), "ondersteund document") {
 		t.Fatalf("invalid file status=%d body=%q", invalidFileRec.Code, invalidFileRec.Body.String())
+	}
+	longNameRec := httptest.NewRecorder()
+	f.manage.CreateDownload(longNameRec, downloadMultipartRequest(t, "/admin/downloads/koppen/1/downloads",
+		map[string]string{"name": strings.Repeat("x", 256)}, "naam.pdf", []byte("pdf"), map[string]string{"sectionId": "1"}, admin))
+	if longNameRec.Code != http.StatusBadRequest || !strings.Contains(longNameRec.Body.String(), "maximaal 255") {
+		t.Fatalf("long name status=%d body=%q", longNameRec.Code, longNameRec.Body.String())
+	}
+	if len(f.store.items) != 1 {
+		t.Fatalf("invalid uploads should not create downloads, got %d", len(f.store.items))
 	}
 
 	// A DB failure after upload removes the newly stored file.

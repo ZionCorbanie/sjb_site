@@ -18,6 +18,7 @@ type DownloadSection struct {
 type DownloadItem struct {
 	ID           uint      `gorm:"primaryKey" json:"id"`
 	SectionID    uint      `gorm:"not null;index" json:"section_id"`
+	Name         string    `gorm:"type:varchar(255)" json:"name"`
 	Filename     string    `gorm:"type:varchar(512);not null" json:"filename"`
 	OriginalName string    `gorm:"type:varchar(512);not null" json:"original_name"`
 	Size         int64     `gorm:"not null;default:0" json:"size"`

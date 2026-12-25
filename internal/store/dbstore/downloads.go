@@ -90,6 +90,7 @@ func (s *DownloadStore) UpdateDownloadItem(item *store.DownloadItem) error {
 		Where("id = ?", item.ID).
 		Updates(map[string]any{
 			"section_id":    item.SectionID,
+			"name":          item.Name,
 			"filename":      item.Filename,
 			"original_name": item.OriginalName,
 			"size":          item.Size,

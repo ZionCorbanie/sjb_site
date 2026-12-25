@@ -17,6 +17,7 @@ import (
 
 const (
 	maxDownloadTitleLength       = 255
+	maxDownloadNameLength        = 255
 	maxDownloadDescriptionLength = 512
 	maxDownloadRequestBytes      = mediafiles.MaxDownloadFileBytes + (2 << 20)
 	downloadFormParseMemory      = 32 << 20
@@ -55,6 +56,13 @@ func validateSectionText(title, description string) string {
 	return ""
 }
 
+func validateDownloadName(name string) string {
+	if len([]rune(name)) > maxDownloadNameLength {
+		return "De naam mag maximaal 255 tekens bevatten."
+	}
+	return ""
+}
+
 func parseDownloadPathID(r *http.Request, param string) (uint, error) {
 	return parseDownloadID(r, param)
 }
@@ -72,7 +80,7 @@ func (h *ManageHandler) renderSectionForm(w http.ResponseWriter, r *http.Request
 }
 
 func (h *ManageHandler) renderDownloadForm(w http.ResponseWriter, r *http.Request, status int, view downloadtemplates.AdminDownloadFormView) {
-	title := "Sint Jansbrug - Document vervangen"
+	title := "Sint Jansbrug - Document bewerken"
 	if view.IsNew {
 		title = "Sint Jansbrug - Document toevoegen"
 	}
@@ -107,6 +115,7 @@ func (h *ManageHandler) Index(w http.ResponseWriter, r *http.Request) {
 		for itemIndex, item := range sectionItems {
 			downloadViews = append(downloadViews, downloadtemplates.AdminDownloadView{
 				Download:     item,
+				DisplayName:  downloadtemplates.DownloadDisplayName(item.Name, item.OriginalName),
 				DownloadURL:  downloadtemplates.DownloadURL(item.ID),
 				KindLabel:    downloadtemplates.DownloadKindLabel(item.OriginalName),
 				SizeLabel:    downloadtemplates.FileSizeLabel(item.Size),
@@ -525,13 +534,20 @@ func (h *ManageHandler) CreateDownload(w http.ResponseWriter, r *http.Request) {
 		h.renderDownloadForm(w, r, status, h.downloadFormView(*section, store.DownloadItem{}, true, message))
 		return
 	}
+	name := strings.TrimSpace(r.FormValue("name"))
+	viewItem := store.DownloadItem{Name: name}
+	if message := validateDownloadName(name); message != "" {
+		h.renderDownloadForm(w, r, http.StatusBadRequest, h.downloadFormView(*section, viewItem, true, message))
+		return
+	}
 	filename, originalName, size, status, message := h.saveUploadedDocument(r)
 	if message != "" {
-		h.renderDownloadForm(w, r, status, h.downloadFormView(*section, store.DownloadItem{}, true, message))
+		h.renderDownloadForm(w, r, status, h.downloadFormView(*section, viewItem, true, message))
 		return
 	}
 	item := &store.DownloadItem{
 		SectionID:    section.ID,
+		Name:         name,
 		Filename:     filename,
 		OriginalName: originalName,
 		Size:         size,
@@ -540,10 +556,10 @@ func (h *ManageHandler) CreateDownload(w http.ResponseWriter, r *http.Request) {
 	if err := h.downloadStore.CreateDownloadItem(item); err != nil {
 		h.cleanupFiles([]string{filename})
 		slog.Error("Downloaditem opslaan mislukt", slog.Any("err", err))
-		h.renderDownloadForm(w, r, http.StatusInternalServerError, h.downloadFormView(*section, store.DownloadItem{}, true, "Het document kon niet worden opgeslagen."))
+		h.renderDownloadForm(w, r, http.StatusInternalServerError, h.downloadFormView(*section, viewItem, true, "Het document kon niet worden opgeslagen."))
 		return
 	}
-	handlers.RecordActivity(h.activityStore, r, "downloads", "download_created", item.ID, fmt.Sprintf("Download “%s” toegevoegd", item.OriginalName))
+	handlers.RecordActivity(h.activityStore, r, "downloads", "download_created", item.ID, fmt.Sprintf("Download “%s” toegevoegd", downloadtemplates.DownloadDisplayName(item.Name, item.OriginalName)))
 	http.Redirect(w, r, "/admin/downloads?saved=1", http.StatusSeeOther)
 }
 
@@ -597,23 +613,56 @@ func (h *ManageHandler) UpdateDownload(w http.ResponseWriter, r *http.Request) {
 		h.renderDownloadForm(w, r, status, h.downloadFormView(*section, *existing, false, message))
 		return
 	}
-	filename, originalName, size, status, message := h.saveUploadedDocument(r)
-	if message != "" {
-		h.renderDownloadForm(w, r, status, h.downloadFormView(*section, *existing, false, message))
+	name := strings.TrimSpace(r.FormValue("name"))
+	viewItem := *existing
+	viewItem.Name = name
+	if message := validateDownloadName(name); message != "" {
+		h.renderDownloadForm(w, r, http.StatusBadRequest, h.downloadFormView(*section, viewItem, false, message))
 		return
 	}
+
+	replaceFile := false
+	file, header, err := r.FormFile("file")
+	if err == nil {
+		if header != nil && strings.TrimSpace(header.Filename) != "" {
+			replaceFile = true
+		}
+		_ = file.Close()
+	} else if !errors.Is(err, http.ErrMissingFile) {
+		h.renderDownloadForm(w, r, http.StatusBadRequest, h.downloadFormView(*section, viewItem, false, "Het document kon niet worden gelezen."))
+		return
+	}
+
+	var newFilename, newOriginalName string
+	var newSize int64
+	if replaceFile {
+		filename, originalName, size, status, message := h.saveUploadedDocument(r)
+		if message != "" {
+			h.renderDownloadForm(w, r, status, h.downloadFormView(*section, viewItem, false, message))
+			return
+		}
+		newFilename, newOriginalName, newSize = filename, originalName, size
+	}
+
 	updated := *existing
-	updated.Filename = filename
-	updated.OriginalName = originalName
-	updated.Size = size
+	updated.Name = name
+	if replaceFile {
+		updated.Filename = newFilename
+		updated.OriginalName = newOriginalName
+		updated.Size = newSize
+	}
 	if err := h.downloadStore.UpdateDownloadItem(&updated); err != nil {
-		h.cleanupFiles([]string{filename})
+		if replaceFile {
+			h.cleanupFiles([]string{newFilename})
+		}
 		slog.Error("Downloaditem bijwerken mislukt", slog.Uint64("download_id", uint64(updated.ID)), slog.Any("err", err))
-		h.renderDownloadForm(w, r, http.StatusInternalServerError, h.downloadFormView(*section, *existing, false, "Het document kon niet worden opgeslagen."))
+		h.renderDownloadForm(w, r, http.StatusInternalServerError, h.downloadFormView(*section, viewItem, false, "Het document kon niet worden opgeslagen."))
 		return
 	}
-	h.cleanupFiles([]string{existing.Filename})
-	handlers.RecordActivity(h.activityStore, r, "downloads", "download_updated", updated.ID, fmt.Sprintf("Download “%s” vervangen", updated.OriginalName))
+	if replaceFile {
+		h.cleanupFiles([]string{existing.Filename})
+	}
+	handlers.RecordActivity(h.activityStore, r, "downloads", "download_updated", updated.ID, fmt.Sprintf("Download “%s” bijgewerkt", downloadtemplates.DownloadDisplayName(updated.Name, updated.OriginalName)))
 	http.Redirect(w, r, "/admin/downloads?saved=1", http.StatusSeeOther)
 }
 
@@ -628,6 +677,6 @@ func (h *ManageHandler) DeleteDownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.cleanupFiles([]string{item.Filename})
-	handlers.RecordActivity(h.activityStore, r, "downloads", "download_deleted", item.ID, fmt.Sprintf("Download “%s” verwijderd", item.OriginalName))
+	handlers.RecordActivity(h.activityStore, r, "downloads", "download_deleted", item.ID, fmt.Sprintf("Download “%s” verwijderd", downloadtemplates.DownloadDisplayName(item.Name, item.OriginalName)))
 	http.Redirect(w, r, "/admin/downloads?deleted=1", http.StatusSeeOther)
 }

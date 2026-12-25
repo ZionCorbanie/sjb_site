@@ -71,9 +71,12 @@ templ AdminIndex(view AdminIndexView) {
 								for _, item := range section.Downloads {
 									<div id={ fmt.Sprintf("document-%d", item.Download.ID) } class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
 										<div class="min-w-0">
-											<p class="break-all font-medium text-neutral-900">{ item.Download.OriginalName }</p>
+											<p class="break-all font-medium text-neutral-900">{ item.DisplayName }</p>
 											<p class="mt-0.5 text-xs text-neutral-500">
 												{ item.KindLabel } · { item.SizeLabel }
+												if item.DisplayName != item.Download.OriginalName {
+													<span> · bestand: { item.Download.OriginalName }</span>
+												}
 												if item.UpdatedLabel != "" {
 													<span> · bijgewerkt { item.UpdatedLabel }</span>
 												}
@@ -146,9 +149,9 @@ templ AdminDownloadForm(view AdminDownloadFormView) {
 	<div class="space-y-6">
 		<div class="flex flex-wrap items-start justify-between gap-3">
 			if view.IsNew {
-				@components.AdminPageHeader("Document toevoegen", "Kies een document voor deze kop. De bestandsnaam wordt de naam van het document.")
+				@components.AdminPageHeader("Document toevoegen", "Kies een document voor deze kop. Laat de naam leeg om de bestandsnaam te gebruiken.")
 			} else {
-				@components.AdminPageHeader("Document vervangen", "Kies een nieuw bestand voor dit document. De downloadlink blijft gelijk.")
+				@components.AdminPageHeader("Document bewerken", "Pas de naam aan of vervang het bestand. De downloadlink blijft gelijk.")
 			}
 			<a href="/admin/downloads" class="text-sm link">Terug naar downloads</a>
 		</div>
@@ -161,6 +164,11 @@ templ AdminDownloadForm(view AdminDownloadFormView) {
 			<section class="space-y-4 rounded-md border border-stone-200 p-4">
 				<h2 class="text-lg font-medium text-neutral-900">Documentgegevens</h2>
 				<p class="text-sm text-neutral-500">Kop: <strong class="text-neutral-900">{ view.Section.Title }</strong></p>
+				<div>
+					<label for="download-name" class="block text-sm/6 font-medium text-gray-900">Naam</label>
+					<input id="download-name" name="name" type="text" maxlength="255" value={ view.Download.Name } placeholder="Optioneel; leeg laten gebruikt de bestandsnaam" class={ components.AdminFieldInputClass }/>
+					<p class="mt-1 text-xs text-neutral-500">Deze naam wordt getoond op de downloads-pagina. Laat leeg om de bestandsnaam te gebruiken.</p>
+				</div>
 				if !view.IsNew {
 					<div class="rounded-md bg-stone-50 p-3">
 						<span class="block text-sm/6 font-medium text-gray-900">Huidig bestand</span>
@@ -179,11 +187,11 @@ templ AdminDownloadForm(view AdminDownloadFormView) {
 				}
 				<div>
 					<label for="download-file" class="block text-sm/6 font-medium text-gray-900">Bestand</label>
-					<input id="download-file" name="file" type="file" required accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt,.csv" class={ components.AdminFieldInputClass }/>
+					<input id="download-file" name="file" type="file" required?={ view.IsNew } accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt,.csv" class={ components.AdminFieldInputClass }/>
 					if view.IsNew {
 						<p class="mt-1 text-xs text-neutral-500">Maximaal 512 MB. Ondersteunde documenten: PDF, Word, Excel, PowerPoint, OpenDocument, RTF, TXT en CSV.</p>
 					} else {
-						<p class="mt-1 text-xs text-neutral-500">Kies een nieuw bestand om het huidige document te vervangen; het oude bestand wordt dan verwijderd.</p>
+						<p class="mt-1 text-xs text-neutral-500">Laat leeg om het huidige bestand te behouden. Kies een nieuw bestand om het document te vervangen; het oude bestand wordt dan verwijderd.</p>
 					}
 				</div>
 			</section>
@@ -220,5 +228,5 @@ func downloadFormSubmitLabel(isNew bool) string {
 	if isNew {
 		return "Document toevoegen"
 	}
-	return "Document vervangen"
+	return "Document opslaan"
 }
