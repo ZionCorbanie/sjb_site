@@ -43,6 +43,7 @@ type ScheduleBlockView struct {
 
 type ScheduleRowView struct {
 	Label             string
+	ShortLabel        string
 	SubLabel          string
 	Link              string
 	Blocks            []ScheduleBlockView

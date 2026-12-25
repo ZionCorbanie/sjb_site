@@ -29,11 +29,22 @@ templ ScheduleGrid(view ScheduleView) {
 	if len(view.Rows) == 0 {
 		<p class="rounded-md border border-stone-200 bg-stone-50 p-6 text-center text-sm text-neutral-500">{ view.EmptyText }</p>
 	} else {
-		<div class="max-h-[75vh] overflow-auto rounded-lg border border-stone-200 bg-white shadow-sm">
+		<div class="schedule-grid max-h-[75vh] overflow-auto rounded-lg border border-stone-200 bg-white shadow-sm" data-schedule-grid data-collapsed="false">
 			<div class="relative w-max min-w-full">
 				<div class="sticky top-0 z-30 flex border-b border-stone-300 bg-stone-50">
-					<div class="sticky left-0 z-40 w-32 shrink-0 border-r border-stone-300 bg-stone-50 px-2 py-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 sm:w-48 sm:px-3">
-						Object / dag
+					<div class="schedule-label-cell schedule-label-header sticky left-0 z-40 flex w-32 shrink-0 items-center justify-between gap-1 border-r border-stone-300 bg-stone-50 px-2 py-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 sm:w-48 sm:px-3">
+						<span class="schedule-label-full truncate">Object / dag</span>
+						<button
+							type="button"
+							data-schedule-toggle
+							aria-label="Objecten in-/klappen"
+							aria-expanded="true"
+							title="Objecten in-/klappen"
+							class="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded border border-stone-300 bg-white text-sm font-semibold leading-none text-neutral-600 hover:border-red-300 hover:text-red-700"
+						>
+							<span class="schedule-toggle-expanded">«</span>
+							<span class="schedule-toggle-collapsed">»</span>
+						</button>
 					</div>
 					<div class="flex shrink-0" style={ ScheduleTimelineWidthStyle() }>
 						for hour := 0; hour < 24; hour++ {
@@ -45,14 +56,16 @@ templ ScheduleGrid(view ScheduleView) {
 				</div>
 				for _, row := range view.Rows {
 					<div class="flex border-b border-stone-200 last:border-b-0">
-						<div class="sticky left-0 z-20 flex w-32 shrink-0 flex-col justify-center border-r border-stone-200 bg-white px-2 py-2 sm:w-48 sm:px-3">
+						<div class="schedule-label-cell sticky left-0 z-20 flex w-32 shrink-0 flex-col justify-center border-r border-stone-200 bg-white px-2 py-2 sm:w-48 sm:px-3">
 							if row.Link != "" {
-								<a href={ templ.URL(row.Link) } class="truncate text-sm font-medium text-neutral-900 hover:text-red-700 hover:underline">{ row.Label }</a>
+								<a href={ templ.URL(row.Link) } class="schedule-label-full truncate text-sm font-medium text-neutral-900 hover:text-red-700 hover:underline" title={ row.Label }>{ row.Label }</a>
+								<a href={ templ.URL(row.Link) } class="schedule-label-short text-xs font-semibold text-neutral-900 hover:text-red-700" data-schedule-short title={ row.Label }>{ row.ShortLabel }</a>
 							} else {
-								<span class="truncate text-sm font-medium text-neutral-900">{ row.Label }</span>
+								<span class="schedule-label-full truncate text-sm font-medium text-neutral-900" title={ row.Label }>{ row.Label }</span>
+								<span class="schedule-label-short text-xs font-semibold text-neutral-900" data-schedule-short title={ row.Label }>{ row.ShortLabel }</span>
 							}
 							if row.SubLabel != "" {
-								<span class="text-xs text-neutral-500">{ row.SubLabel }</span>
+								<span class="schedule-label-sub text-xs text-neutral-500">{ row.SubLabel }</span>
 							}
 						</div>
 						<div class="relative h-14 shrink-0" style={ ScheduleTimelineBackdropStyle() }>

@@ -43,3 +43,43 @@
     border-color: var(--color-gray-200, currentColor);
   }
 }
+
+/* Afschrijfmap: inklapbare objectkolom in de blokkenschema's. */
+.schedule-grid .schedule-label-short,
+.schedule-grid .schedule-toggle-collapsed {
+  display: none;
+}
+
+.schedule-grid[data-collapsed="true"] .schedule-label-cell {
+  width: 3rem;
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+  align-items: center;
+}
+
+.schedule-grid[data-collapsed="true"] .schedule-label-header {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.schedule-grid[data-collapsed="true"] .schedule-label-full,
+.schedule-grid[data-collapsed="true"] .schedule-label-sub,
+.schedule-grid[data-collapsed="true"] .schedule-toggle-expanded {
+  display: none;
+}
+
+.schedule-grid[data-collapsed="true"] .schedule-label-short {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.schedule-grid[data-collapsed="true"] .schedule-toggle-collapsed {
+  display: inline;
+}

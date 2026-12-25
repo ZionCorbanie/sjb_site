@@ -154,6 +154,14 @@ func DateLongLabel(date string) string {
 	return monday.Format(parsed, "Monday 2 January 2006", monday.LocaleNlNL)
 }
 
+func DateCompactLabel(date string) string {
+	parsed, err := ParseDate(date)
+	if err != nil {
+		return date
+	}
+	return monday.Format(parsed, "Mon 2", monday.LocaleNlNL)
+}
+
 func DateRangeLabel(startDate, endDate string) string {
 	return DateShortLabel(startDate) + " t/m " + DateShortLabel(endDate)
 }

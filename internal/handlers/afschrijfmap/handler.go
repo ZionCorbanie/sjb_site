@@ -388,6 +388,19 @@ type timedScheduleBlock struct {
 	endSlot   int
 }
 
+func resourceShortLabels(resources []store.AfschrijfResource) map[uint]string {
+	names := make([]string, len(resources))
+	for index, resource := range resources {
+		names[index] = resource.Name
+	}
+	abbreviations := afschrijfdomain.AbbreviateNames(names)
+	labels := make(map[uint]string, len(resources))
+	for index, resource := range resources {
+		labels[resource.ID] = abbreviations[index]
+	}
+	return labels
+}
+
 func sortScheduleBlocks(blocks []timedScheduleBlock) []afschrijftemplates.ScheduleBlockView {
 	sort.SliceStable(blocks, func(i, j int) bool {
 		if blocks[i].startSlot != blocks[j].startSlot {
@@ -406,6 +419,7 @@ func sortScheduleBlocks(blocks []timedScheduleBlock) []afschrijftemplates.Schedu
 }
 
 func buildDaySchedule(resources []store.AfschrijfResource, reservations []store.AfschrijfReservation, blocks []store.AfschrijfBlock, date string) afschrijftemplates.ScheduleView {
+	shortLabels := resourceShortLabels(resources)
 	referenced := map[uint]bool{}
 	for _, reservation := range reservations {
 		if reservation.Date != date {
@@ -449,10 +463,11 @@ func buildDaySchedule(resources []store.AfschrijfResource, reservations []store.
 			subLabel = "Inactief"
 		}
 		row := afschrijftemplates.ScheduleRowView{
-			Label:    resource.Name,
-			SubLabel: subLabel,
-			Link:     fmt.Sprintf("/leden/afschrijfmap/object/%d?start=%s", resource.ID, date),
-			Blocks:   sortScheduleBlocks(timed),
+			Label:      resource.Name,
+			ShortLabel: shortLabels[resource.ID],
+			SubLabel:   subLabel,
+			Link:       fmt.Sprintf("/leden/afschrijfmap/object/%d?start=%s", resource.ID, date),
+			Blocks:     sortScheduleBlocks(timed),
 		}
 		if resource.Active {
 			row.ReserveDate = date
@@ -493,9 +508,10 @@ func buildResourceSchedule(resource store.AfschrijfResource, dates []string, res
 			subLabel = "Vandaag"
 		}
 		row := afschrijftemplates.ScheduleRowView{
-			Label:    afschrijfdomain.DateShortLabel(date),
-			SubLabel: subLabel,
-			Blocks:   sortScheduleBlocks(timed),
+			Label:      afschrijfdomain.DateShortLabel(date),
+			ShortLabel: afschrijfdomain.DateCompactLabel(date),
+			SubLabel:   subLabel,
+			Blocks:     sortScheduleBlocks(timed),
 		}
 		if resource.Active {
 			row.ReserveDate = date
@@ -524,6 +540,11 @@ func (h *Handler) reservationPreviewView(input reservationFormInput, excludeRese
 	if err != nil {
 		return view, err
 	}
+	allResources, err := h.store.ListResources()
+	if err != nil {
+		return view, err
+	}
+	shortLabels := resourceShortLabels(*allResources)
 	selected := map[uint]bool{}
 	for _, id := range input.ResourceIDs {
 		selected[id] = true
@@ -576,8 +597,9 @@ func (h *Handler) reservationPreviewView(input reservationFormInput, excludeRese
 			endSlot:   input.EndSlot,
 		})
 		rows = append(rows, afschrijftemplates.ScheduleRowView{
-			Label:  resource.Name,
-			Blocks: sortScheduleBlocks(timed),
+			Label:      resource.Name,
+			ShortLabel: shortLabels[resource.ID],
+			Blocks:     sortScheduleBlocks(timed),
 		})
 	}
 	view.Summary = fmt.Sprintf("%s · %s", afschrijfdomain.DateLongLabel(input.Date), afschrijfdomain.SlotRangeLabel(input.StartSlot, input.EndSlot))
