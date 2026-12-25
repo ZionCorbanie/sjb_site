@@ -8,17 +8,11 @@ import (
 )
 
 templ IndexPage() {
-	@templates.ContentLayout("Media", "De XpoCie legt het verenigingsleven van Sint Jansbrug vast in foto's, video's en muziek. Deze mediaomgeving is alleen toegankelijk voor leden.", "/static/img/soosieteit.jpg") {
+	@templates.ContentLayout("Media", "De XpoCie legt het verenigingsleven van Sint Jansbrug vast in foto's en video's. Verder kan je hier ook muziek en andere audiobestanden vinden. Deze mediaomgeving is alleen toegankelijk voor leden.", "/static/img/soosieteit.jpg") {
 		<div class="grid gap-4 md:grid-cols-2">
 			@components.LinkCard("icon-[material-symbols-light--photo-library-outline]", "Foto's (en video's)", "Bekijk albums van feesten, borrels en andere activiteiten van de vereniging.", "/media/fotos", "Bekijk foto's en video's")
 			@components.LinkCard("icon-[material-symbols-light--library-music-outline]", "Muziek", "Muziek van de XpoCie en bij verenigingsactiviteiten.", "/media/muziek", "Naar muziek")
 		</div>
-
-		@components.Callout("Gemaakt door de XpoCie", "icon-[material-symbols-light--photo-camera-outline]") {
-			<p>
-				De XpoCie is verantwoordelijk voor alle media binnen de vereniging. Zij maken foto's en video's op feesten en evenementen en beheren het beeldmateriaal op de mediaopslag.
-			</p>
-		}
 	}
 }
 
