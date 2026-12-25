@@ -1,15 +1,19 @@
 package afschrijfmap
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	afschrijfdomain "sjb_site/internal/afschrijfmap"
 	"sjb_site/internal/mail"
 	"sjb_site/internal/store"
 )
+
+const mailSendTimeout = 30 * time.Second
 
 func userDisplayName(user store.User) string {
 	name := strings.TrimSpace(user.FirstName + " " + user.LastName)
@@ -84,13 +88,27 @@ func (h *Handler) sendReservationMail(r *http.Request, recipient store.User, sub
 	}
 	fmt.Fprintf(&body, "\nJe kunt je reserveringen bekijken op %s\n\nMet vriendelijke groet,\nSint Jansbrug\n", h.buildURL(r, "/leden/afschrijfmap/mijn"))
 
-	if err := h.mailer.SendMail(r.Context(), mail.Message{
+	message := mail.Message{
 		To:       email,
 		Subject:  subject,
 		TextBody: body.String(),
-	}); err != nil {
-		h.logger.Error("Afschrijfmap-e-mail versturen mislukt", slog.Uint64("reservation_id", uint64(reservation.ID)), slog.Any("err", err))
 	}
+	reservationID := reservation.ID
+	h.mailWG.Add(1)
+	go func() {
+		defer h.mailWG.Done()
+		ctx, cancel := context.WithTimeout(context.Background(), mailSendTimeout)
+		defer cancel()
+		if err := h.mailer.SendMail(ctx, message); err != nil {
+			h.logger.Error("Afschrijfmap-e-mail versturen mislukt", slog.Uint64("reservation_id", uint64(reservationID)), slog.Any("err", err))
+		}
+	}()
+}
+
+// WaitForMail waits for all queued background e-mails to finish. It is used
+// by tests and can be used during a graceful shutdown.
+func (h *Handler) WaitForMail() {
+	h.mailWG.Wait()
 }
 
 func statusLabelForMail(status string) string {

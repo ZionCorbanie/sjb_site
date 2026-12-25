@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -403,12 +404,21 @@ func (s *recordingAfschrijfActivity) GetRecentActivities(int) (*[]store.Activity
 }
 
 type recordingAfschrijfMailer struct {
+	mu       sync.Mutex
 	messages []mail.Message
 }
 
 func (m *recordingAfschrijfMailer) SendMail(ctx context.Context, message mail.Message) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.messages = append(m.messages, message)
 	return nil
+}
+
+func (m *recordingAfschrijfMailer) snapshot() []mail.Message {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]mail.Message(nil), m.messages...)
 }
 
 type afschrijfFixture struct {
@@ -462,6 +472,21 @@ func (f *afschrijfFixture) addResource(name string, active bool) store.Afschrijf
 	f.store.nextResourceID++
 	f.store.resources[resource.ID] = resource
 	return resource
+}
+
+func (f *afschrijfFixture) waitForMailCount(t *testing.T, want int) []mail.Message {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		messages := f.mailer.snapshot()
+		if len(messages) >= want {
+			return messages
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %d mails, got %d", want, len(messages))
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 func (f *afschrijfFixture) addReservation(userID uint, title, description, date string, startSlot, endSlot int, status, seriesID string, resourceIDs ...uint) store.AfschrijfReservation {
@@ -653,6 +678,69 @@ func withHTMX(req *http.Request) *http.Request {
 	return req
 }
 
+type blockingAfschrijfMailer struct {
+	started chan struct{}
+	release chan struct{}
+}
+
+func (m *blockingAfschrijfMailer) SendMail(ctx context.Context, message mail.Message) error {
+	select {
+	case m.started <- struct{}{}:
+	default:
+	}
+	select {
+	case <-m.release:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func TestAdminApprovalDoesNotWaitForBackgroundMail(t *testing.T) {
+	f := newAfschrijfFixture(t)
+	reservation := f.addReservation(f.member.ID, "Aanvraag", "", "2026-12-25", 4, 8, store.ReservationStatusPending, "", 1)
+	blocking := &blockingAfschrijfMailer{
+		started: make(chan struct{}, 1),
+		release: make(chan struct{}),
+	}
+	handler := NewHandler(HandlerParams{
+		Store:         f.store,
+		ActivityStore: f.activity,
+		Mailer:        blocking,
+		AppBaseURL:    "https://sjb.test",
+		Now:           func() time.Time { return f.now },
+		Logger:        slog.New(slog.NewTextHandler(&strings.Builder{}, nil)),
+	})
+
+	rec := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() {
+		handler.AdminApproveReservation(rec, afschrijfRequest(http.MethodPost, "/admin/afschrijfmap/reservaties/1/goedkeuren", nil, map[string]string{"reservationId": strconv.FormatUint(uint64(reservation.ID), 10)}, f.admin))
+		close(done)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatalf("approval waited for the mail to be sent")
+	}
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin/afschrijfmap?goedgekeurd=1" {
+		t.Fatalf("approval status=%d location=%q body=%q", rec.Code, rec.Header().Get("Location"), rec.Body.String())
+	}
+	stored, _ := f.store.GetReservation(reservation.ID)
+	if stored.Status != store.ReservationStatusApproved {
+		t.Fatalf("reservation status after approval=%q", stored.Status)
+	}
+
+	select {
+	case <-blocking.started:
+	case <-time.After(time.Second):
+		t.Fatalf("background mail was not started")
+	}
+	close(blocking.release)
+	handler.WaitForMail()
+}
+
 func TestDayAndResourceViewsUseHTMXDateUpdatesAndEmptySlotLinks(t *testing.T) {
 	f := newAfschrijfFixture(t)
 	f.addReservation(f.member.ID, "Bezet", "", "2026-12-25", 4, 8, store.ReservationStatusPending, "", 1)
@@ -819,8 +907,9 @@ func TestCreateWeekdayRecurringReservation(t *testing.T) {
 			t.Fatalf("unexpected weekday reservation %d: %+v", index, reservation)
 		}
 	}
-	if len(f.mailer.messages) != 1 || !strings.Contains(f.mailer.messages[0].TextBody, "3 momenten") {
-		t.Fatalf("weekday series should send one confirmation mail: %+v", f.mailer.messages)
+	messages := f.waitForMailCount(t, 1)
+	if len(messages) != 1 || !strings.Contains(messages[0].TextBody, "3 momenten") {
+		t.Fatalf("weekday series should send one confirmation mail: %+v", messages)
 	}
 
 	form := httptest.NewRecorder()
@@ -848,10 +937,11 @@ func TestCreateReservationValidationConflictsAndConfirmationEmail(t *testing.T) 
 	if created.Status != store.ReservationStatusPending || created.Grouping != "Commissie Feest" || created.Title != "Borrel" || created.Date != "2026-12-25" || created.StartSlot != 12 || created.EndSlot != 16 || len(created.Resources) != 2 {
 		t.Fatalf("unexpected created reservation: %+v", created)
 	}
-	if len(f.mailer.messages) != 1 {
-		t.Fatalf("expected one confirmation mail, got %d", len(f.mailer.messages))
+	messages := f.waitForMailCount(t, 1)
+	if len(messages) != 1 {
+		t.Fatalf("expected one confirmation mail, got %d", len(messages))
 	}
-	message := f.mailer.messages[0]
+	message := messages[0]
 	if message.To != "lid@sjb.local" || !strings.Contains(message.Subject, "aanvraag ontvangen") || !strings.Contains(message.TextBody, "Borrel") ||
 		!strings.Contains(message.TextBody, "Achterzaal, Beamer") || !strings.Contains(message.TextBody, "Aangevraagd") ||
 		!strings.Contains(message.TextBody, "https://sjb.test/leden/afschrijfmap/mijn") {
@@ -865,7 +955,7 @@ func TestCreateReservationValidationConflictsAndConfirmationEmail(t *testing.T) 
 	if conflictRec.Code != http.StatusBadRequest || !strings.Contains(conflictRec.Body.String(), "Beamer") || !strings.Contains(conflictRec.Body.String(), "al gereserveerd of aangevraagd") {
 		t.Fatalf("conflict response status=%d body=%q", conflictRec.Code, conflictRec.Body.String())
 	}
-	if len(f.mailer.messages) != 1 {
+	if len(f.mailer.snapshot()) != 1 {
 		t.Fatalf("conflict should not send email")
 	}
 
@@ -915,10 +1005,11 @@ func TestCreateReservationValidationConflictsAndConfirmationEmail(t *testing.T) 
 	if len(*adminReservations) != 1 || (*adminReservations)[0].Status != store.ReservationStatusPending {
 		t.Fatalf("admin reservation should stay pending: %+v", *adminReservations)
 	}
-	if len(f.mailer.messages) == 0 {
+	messages = f.waitForMailCount(t, 2)
+	if len(messages) < 2 {
 		t.Fatalf("expected mail for admin reservation")
 	}
-	lastMail := f.mailer.messages[len(f.mailer.messages)-1]
+	lastMail := messages[1]
 	if lastMail.To != "admin@sjb.local" || !strings.Contains(lastMail.Subject, "aanvraag ontvangen") || !strings.Contains(lastMail.TextBody, "wordt door het bestuur beoordeeld") {
 		t.Fatalf("unexpected admin confirmation mail: %+v", lastMail)
 	}
@@ -950,8 +1041,9 @@ func TestCreateRecurringReservation(t *testing.T) {
 			t.Fatalf("unexpected recurring reservation: %+v", reservation)
 		}
 	}
-	if len(f.mailer.messages) != 1 || !strings.Contains(f.mailer.messages[0].TextBody, "Reeks van") || !strings.Contains(f.mailer.messages[0].TextBody, "4 momenten") {
-		t.Fatalf("recurring confirmation should be one series mail: %+v", f.mailer.messages)
+	messages := f.waitForMailCount(t, 1)
+	if len(messages) != 1 || !strings.Contains(messages[0].TextBody, "Reeks van") || !strings.Contains(messages[0].TextBody, "4 momenten") {
+		t.Fatalf("recurring confirmation should be one series mail: %+v", messages)
 	}
 
 	// A conflict on one occurrence rejects the whole series.
@@ -1063,7 +1155,7 @@ func TestMyReservationsOwnerEditAndCancel(t *testing.T) {
 		t.Fatalf("approved cancel status=%d, want 403", cancelApproved.Code)
 	}
 
-	mailCountBefore := len(f.mailer.messages)
+	mailCountBefore := len(f.mailer.snapshot())
 	cancelRec := httptest.NewRecorder()
 	f.handler.CancelReservation(cancelRec, afschrijfRequest(http.MethodPost, "/leden/afschrijfmap/mijn/1/annuleren", nil, map[string]string{"reservationId": "1"}, f.member))
 	if cancelRec.Code != http.StatusSeeOther || cancelRec.Header().Get("Location") != "/leden/afschrijfmap/mijn?geannuleerd=1" {
@@ -1077,7 +1169,8 @@ func TestMyReservationsOwnerEditAndCancel(t *testing.T) {
 	if unchangedApproved.Title != "Goedgekeurd" {
 		t.Fatalf("cancelling pending reservation should not touch approved reservation: %+v", unchangedApproved)
 	}
-	if len(f.mailer.messages) != mailCountBefore+1 || !strings.Contains(f.mailer.messages[len(f.mailer.messages)-1].Subject, "geannuleerd") {
+	messages := f.waitForMailCount(t, mailCountBefore+1)
+	if len(messages) != mailCountBefore+1 || !strings.Contains(messages[len(messages)-1].Subject, "geannuleerd") {
 		t.Fatalf("cancellation should send e-mail")
 	}
 }
@@ -1109,8 +1202,9 @@ func TestAdminApprovalRejectionAndCancellation(t *testing.T) {
 	if firstStored.Status != store.ReservationStatusApproved {
 		t.Fatalf("approved reservation status=%q", firstStored.Status)
 	}
-	if len(f.mailer.messages) != 1 || !strings.Contains(f.mailer.messages[0].Subject, "goedgekeurd") || !strings.Contains(f.mailer.messages[0].TextBody, "goedgekeurd door het bestuur") {
-		t.Fatalf("unexpected approval mail: %+v", f.mailer.messages)
+	messages := f.waitForMailCount(t, 1)
+	if len(messages) != 1 || !strings.Contains(messages[0].Subject, "goedgekeurd") || !strings.Contains(messages[0].TextBody, "goedgekeurd door het bestuur") {
+		t.Fatalf("unexpected approval mail: %+v", messages)
 	}
 
 	// A late block prevents approval and redirects with an error notice.
@@ -1124,7 +1218,7 @@ func TestAdminApprovalRejectionAndCancellation(t *testing.T) {
 	if secondStored.Status != store.ReservationStatusPending {
 		t.Fatalf("blocked reservation should stay pending: %q", secondStored.Status)
 	}
-	if len(f.mailer.messages) != 1 {
+	if len(f.mailer.snapshot()) != 1 {
 		t.Fatalf("blocked approval should not send mail")
 	}
 	errorIndex := httptest.NewRecorder()
@@ -1142,8 +1236,9 @@ func TestAdminApprovalRejectionAndCancellation(t *testing.T) {
 	if secondStored.Status != store.ReservationStatusRejected {
 		t.Fatalf("rejected reservation status=%q", secondStored.Status)
 	}
-	if len(f.mailer.messages) != 2 || !strings.Contains(f.mailer.messages[1].Subject, "afgewezen") || !strings.Contains(f.mailer.messages[1].TextBody, "afgewezen door het bestuur") {
-		t.Fatalf("unexpected rejection mail: %+v", f.mailer.messages)
+	messages = f.waitForMailCount(t, 2)
+	if len(messages) < 2 || !strings.Contains(messages[1].Subject, "afgewezen") || !strings.Contains(messages[1].TextBody, "afgewezen door het bestuur") {
+		t.Fatalf("unexpected rejection mail: %+v", messages)
 	}
 
 	cancelRec := httptest.NewRecorder()
@@ -1155,8 +1250,9 @@ func TestAdminApprovalRejectionAndCancellation(t *testing.T) {
 	if thirdStored.Status != store.ReservationStatusCancelled {
 		t.Fatalf("cancelled reservation status=%q", thirdStored.Status)
 	}
-	if len(f.mailer.messages) != 3 || !strings.Contains(f.mailer.messages[2].Subject, "geannuleerd") {
-		t.Fatalf("unexpected admin cancellation mail: %+v", f.mailer.messages)
+	messages = f.waitForMailCount(t, 3)
+	if len(messages) < 3 || !strings.Contains(messages[2].Subject, "geannuleerd") {
+		t.Fatalf("unexpected admin cancellation mail: %+v", messages)
 	}
 
 	missing := httptest.NewRecorder()

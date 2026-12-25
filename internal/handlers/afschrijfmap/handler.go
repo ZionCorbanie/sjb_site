@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	afschrijfdomain "sjb_site/internal/afschrijfmap"
@@ -37,6 +38,7 @@ type Handler struct {
 	baseURL       string
 	now           func() time.Time
 	logger        *slog.Logger
+	mailWG        sync.WaitGroup
 }
 
 type HandlerParams struct {
