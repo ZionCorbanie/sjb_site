@@ -444,9 +444,6 @@ templ ReservationFormPage(view ReservationFormView) {
 				} else if view.SeriesID != "" {
 					<p class="text-xs text-neutral-500">Deze reservering maakt deel uit van een reeks; aanpassingen gelden alleen voor deze dag.</p>
 				}
-			}
-
-			@components.PageSection("Voorbeeld", "Zo past jouw afschrijving in het blokkenschema.") {
 				@ReservationPreview(view.Preview)
 			}
 

@@ -86,7 +86,7 @@ func (h *Handler) sendReservationMail(r *http.Request, recipient store.User, sub
 	if description := strings.TrimSpace(reservation.Description); description != "" {
 		fmt.Fprintf(&body, "Beschrijving: %s\n", description)
 	}
-	fmt.Fprintf(&body, "\nJe kunt je reserveringen bekijken op %s\n\nMet vriendelijke groet,\nSint Jansbrug\n", h.buildURL(r, "/leden/afschrijfmap/mijn"))
+	fmt.Fprintf(&body, "\nJe kunt je reserveringen bekijken op %s\n\nMet Gevoelens van Broederlijcken Liiefde,\nSint Jansbrug\n", h.buildURL(r, "/leden/afschrijfmap/mijn"))
 
 	message := mail.Message{
 		To:       email,

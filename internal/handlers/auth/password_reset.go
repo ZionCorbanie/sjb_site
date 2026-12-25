@@ -167,7 +167,7 @@ Open de volgende eenmalige link om een nieuw wachtwoord te kiezen:
 De link is geldig tot %s en kan maar één keer worden gebruikt.
 Heb je dit niet aangevraagd? Negeer deze e-mail; je huidige wachtwoord blijft geldig.
 
-Met vriendelijke groet,
+Met Gevoelens van Broederlijcken Liiefde,
 Sint Jansbrug
 `, name, user.Username, resetURL, expiresAt.Format("02-01-2006 15:04 MST"))
 

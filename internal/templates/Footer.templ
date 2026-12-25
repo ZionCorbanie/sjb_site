@@ -10,7 +10,7 @@ templ footer() {
 	{{ user := middleware.GetUser(ctx) }}
 	{{ year := time.Now().Year() }}
 	<footer class="w-full bg-neutral-800 text-neutral-300">
-		<div class="mx-auto w-full max-w-6xl p-4 py-8 lg:py-10">
+		<div class="mx-auto w-full max-w-6xl p-4 pt-8 lg:pt-10">
 			<div class="grid gap-8 md:grid-cols-2 lg:grid-cols-4">
 				<div class="space-y-4">
 					<a href="/" class="flex items-center gap-3">
@@ -75,15 +75,18 @@ templ footer() {
 				</div>
 			</div>
 
-			<hr class="my-8 border-neutral-700"/>
+			<hr class="mt-8 border-neutral-700"/>
+
+			<div class="w-full flex justify-center my-4">
+				<span class="text-sm text-neutral-600 text-center">
+					Geschonken door J.C. Ouroboros ter gelegenheid van hun lustrum.
+					//Ter gelegenheid van zijn lustrum schenkt J.C. Ouroboros deze website aan de vereniging.
+				</span>
+			</div>
 
 			<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 				<span class="text-sm text-neutral-400">
 					© { year } D.S.V. Sint Jansbrug. Alle rechten voorbehouden.
-				</span>
-				<span class="text-sm text-neutral-600 text-center">
-					Geschonken door J.C. Ouroboros ter gelegenheid van hun lustrum.
-					//Ter gelegenheid van zijn lustrum schenkt J.C. Ouroboros deze website aan de vereniging.
 				</span>
 				<div class="flex flex-wrap items-center gap-4 text-sm text-neutral-400">
 					<a href="https://www.facebook.com/SintJansbrug" target="_blank" rel="noopener" class="flex items-center gap-1.5 hover:text-white hover:underline" aria-label="Sint Jansbrug op Facebook">
