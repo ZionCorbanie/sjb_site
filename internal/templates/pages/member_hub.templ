@@ -1,38 +1,16 @@
 package pages
 
 import (
-	"sjb_site/internal/format"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/templates"
 	"sjb_site/internal/templates/components"
 )
 
 templ MemberHubPage() {
-	{{ user := middleware.GetUser(ctx) }}
 	@templates.ContentLayout("Ledenportaal", "Alles wat je als lid van Sint Jansbrug nodig hebt op één plek: van de Webalmanak en de agenda tot de afschrijfmap en de media.", "/static/img/soosieteit.jpg") {
-		if user != nil {
-			@components.Callout("Welkom terug, "+user.FirstName+"!", "icon-[material-symbols-light--waving-hand-outline]") {
-				<p>
-					Je bent ingelogd als <strong>{ format.PersonName(user.FirstName, user.LastName) }</strong> ({ user.Username }). Dit is jouw startpunt voor de ledenomgeving van de brug.
-				</p>
-				@components.ArrowLink("Naar mijn profiel", format.UserLink("/webalmanak/leden/", user.ID), true, templ.Attributes{})
-			}
-		}
-
-		<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-			@components.StatCard("650+", "Leden")
-			@components.StatCard("14", "Onderverenigingen")
-			@components.StatCard("40+", "Commissies")
-			@components.StatCard("5 dagen", "Open per week")
-		</div>
-
-		@components.PageSection("Veelgebruikt", "De meest gebruikte onderdelen van de ledenomgeving.") {
+		@components.PageSection("Jouw beheerpagina's", "Persoonlijke pagina's gebaseerd op jouw rechten.") {
 			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-				@components.LinkCard("icon-[material-symbols-light--menu-book-outline]", "Webalmanak", "Zoek leden, jaarclubs, gilden, disputen, commissies, besturen, werkgroepen en huizen op.", "/webalmanak/leden", "Open de Webalmanak")
-				@components.LinkCard("icon-[material-symbols-light--calendar-month-outline]", "Agenda", "Bekijk alle aankomende activiteiten, borrels, feesten en vergaderingen van de vereniging.", "/agenda", "Bekijk de agenda")
-				@components.LinkCard("icon-[material-symbols-light--restaurant-outline]", "Eettafel", "Bekijk het weekmenu en de openingstijden van de eettafel.", "/eettafel", "Naar de eettafel")
-				@components.LinkCard("icon-[material-symbols-light--help-outline]", "Help en FAQ", "Antwoorden op veelgestelde vragen over je account, de site, declaraties en het verenigingsleven.", "/leden/help", "Ga naar help")
-				@components.LinkCard("icon-[material-symbols-light--photo-library-outline]", "Media", "Foto's, video's, muziek en De Bromtol, alleen toegankelijk voor leden.", "/media/fotos", "Bekijk media")
+				@components.LinkCard("icon-[material-symbols-light--confirmation-number-outline]", "BEER en pas", "Bekijk je saldo en consumpties op rekening.", "/leden/beer-en-pas", "Bekijk BEER en pas")
 				if middleware.IsAdmin(ctx) || middleware.HasPermission(ctx, "forms.manage") {
 					@components.LinkCard("icon-[material-symbols-light--edit-document-outline]", "Formulieren beheren", "Maak formulieren, beheer voorwaarden en bekijk of exporteer reacties.", "/formulieren/beheer", "Open formulierbeheer")
 				}
@@ -44,35 +22,17 @@ templ MemberHubPage() {
 				}
 			</div>
 		}
-
-		@components.PageSection("Meer ledenpagina's", "") {
+		@components.PageSection("Links voor leden", "") {
 			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				@components.LinkCard("icon-[material-symbols-light--menu-book-outline]", "Webalmanak", "Zoek leden, jaarclubs, gilden, disputen, commissies, besturen, werkgroepen en huizen op.", "/webalmanak/leden", "Open de Webalmanak")
+				@components.LinkCard("icon-[material-symbols-light--calendar-month-outline]", "Agenda", "Bekijk alle aankomende activiteiten, borrels, feesten en vergaderingen van de vereniging.", "/agenda", "Bekijk de agenda")
+				@components.LinkCard("icon-[material-symbols-light--restaurant-outline]", "Eettafel", "Bekijk het weekmenu en de openingstijden van de eettafel.", "/eettafel", "Naar de eettafel")
+				@components.LinkCard("icon-[material-symbols-light--help-outline]", "Help en FAQ", "Antwoorden op veelgestelde vragen over je account, de site, declaraties en het verenigingsleven.", "/leden/help", "Ga naar help")
+				@components.LinkCard("icon-[material-symbols-light--photo-library-outline]", "Media", "Foto's, video's, muziek en De Bromtol, alleen toegankelijk voor leden.", "/media/fotos", "Bekijk media")
 				@components.LinkCard("icon-[material-symbols-light--download-outline]", "Downloads en documenten", "Handige links, formulieren en documenten die je als lid nodig kunt hebben.", "/leden/downloads", "Bekijk downloads")
 				@components.LinkCard("icon-[material-symbols-light--receipt-long-outline]", "Afschrijfmap", "Bonnetjes en declaraties indienen? Zo werkt het stap voor stap.", "/leden/afschrijfmap", "Naar de afschrijfmap")
-				@components.LinkCard("icon-[material-symbols-light--confirmation-number-outline]", "BEER en pas", "Bekijk je saldo en consumpties op rekening.", "/leden/beer-en-pas", "Bekijk BEER en pas")
 				@components.LinkCard("icon-[material-symbols-light--shopping-bag-outline]", "Webshop", "SJB-shirts, truien, glazen en accessoires: zo bestel je verenigingsmerch.", "/leden/webshop", "Bekijk de webshop")
 				@components.LinkCard("icon-[material-symbols-light--mail-outline]", "Contact met het bestuur", "Vragen over je lidmaatschap, commissie of iets anders? Het bestuur staat klaar.", "/contact", "Neem contact op")
-			</div>
-		}
-
-		@components.PageSection("Vandaag bij de brug", "De vaste momenten en openingstijden op een rij.") {
-			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-				@components.InfoCard("icon-[material-symbols-light--schedule-outline]", "Bestuur") {
-					<p><strong>Ma t/m zo:</strong> 10:00 – 17:00</p>
-					<p>Op maandag tot 13:30 uur niet telefonisch bereikbaar.</p>
-				}
-				@components.InfoCard("icon-[material-symbols-light--restaurant-outline]", "Eettafel") {
-					<p><strong>Ma t/m vr:</strong> 17:45 – 19:30</p>
-					<p>Open voor leden en externen. Op dinsdag en donderdag vaak extra druk.</p>
-				}
-				@components.InfoCard("icon-[material-symbols-light--local-cafe-outline]", "Oele") {
-					<p><strong>Ma t/m vr:</strong> 17:00 – 21:00</p>
-					<p>Koffie, thee en gezelligheid. Op vrijdagavond de weekendbar.</p>
-				}
-				@components.InfoCard("icon-[material-symbols-light--nightlife-outline]", "Sociëteit") {
-					<p><strong>Ma t/m vr:</strong> vanaf 17:00</p>
-					<p>Voor leden en geïntroduceerde gasten. De bar sluit als de sociëteit leeg is.</p>
-				}
 			</div>
 		}
 
