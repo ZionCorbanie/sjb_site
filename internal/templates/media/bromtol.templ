@@ -1,0 +1,186 @@
+package media
+
+import (
+	"fmt"
+
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ BromtolPage(view BromtolPageView) {
+	@templates.ContentLayout("Bromtol", "De uitgaven van het verenigingsblad De Bromtol, gemaakt door de Bromtol-commissie.", "/static/img/soosieteit.jpg") {
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<p class="text-sm text-neutral-600">Alle Bromtols zijn alleen zichtbaar voor ingelogde leden.</p>
+			if view.CanManage {
+				<a href="/media/bromtol/beheer" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Bromtols beheren</a>
+			}
+		</div>
+
+		if len(view.Items) == 0 {
+			@components.Callout("Nog geen Bromtols", "icon-[material-symbols-light--auto-stories-outline]") {
+				<p>Er zijn nog geen uitgaven van De Bromtol geüpload. De Bromtol-commissie vult deze pagina zodra een nieuw nummer klaarstaat.</p>
+			}
+		} else {
+			<div class="flex flex-wrap gap-6">
+				for _, item := range view.Items {
+					<a href={ templ.URL(item.PDFURL) } target="_blank" rel="noopener" class="group flex w-full flex-col overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm transition-all hover:border-red-300 hover:shadow-md sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1rem)]">
+						<div class="relative aspect-[210/297] w-full overflow-hidden bg-stone-100">
+							<img src={ item.ThumbnailURL } alt={ "Cover van " + item.Title } class="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105" loading="lazy"/>
+						</div>
+						<div class="flex flex-1 flex-col gap-1 p-4">
+							<h2 class="text-lg font-semibold text-neutral-900 group-hover:text-red-700">{ item.Title }</h2>
+							<div class="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500">
+								if item.DateLabel != "" {
+									<span>{ item.DateLabel }</span>
+									<span>·</span>
+								}
+								<span class="inline-flex items-center gap-1 font-medium text-red-600">
+									Bekijk PDF
+									<span class="size-4 icon-[material-symbols-light--open-in-new-rounded]"></span>
+								</span>
+							</div>
+						</div>
+					</a>
+				}
+			</div>
+		}
+	}
+}
+
+templ AdminBromtols(view AdminBromtolListView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			@components.AdminPageHeader("Bromtols beheren", "Upload en beheer de uitgaven van het verenigingsblad De Bromtol. De eerste PDF-pagina wordt automatisch de verticale thumbnail.")
+			<div class="flex flex-wrap items-center gap-4 text-sm">
+				<a href="/media/bromtol" class="link">Bekijk Bromtols</a>
+				if view.IsAdmin {
+					<a href="/admin" class="link">Terug naar beheer</a>
+				} else {
+					<a href="/leden" class="link">Terug naar ledenportaal</a>
+				}
+			</div>
+		</div>
+
+		if view.Saved {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Bromtol opgeslagen.</div>
+		}
+		if view.Deleted {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Bromtol verwijderd.</div>
+		}
+
+		<div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-stone-200 pb-2">
+			<h2 class="text-lg font-medium text-neutral-900">Uitgebrachte Bromtols</h2>
+			<a href="/media/bromtol/beheer/nieuw" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Nieuwe Bromtol uploaden</a>
+		</div>
+
+		if len(view.Items) == 0 {
+			@components.AdminEmptyState("Nog geen Bromtols geüpload.")
+		} else {
+			<div class="space-y-4">
+				for _, item := range view.Items {
+					<div class="flex flex-col gap-4 rounded-md border border-stone-200 p-4 sm:flex-row">
+						<div class="aspect-[210/297] w-24 shrink-0 overflow-hidden rounded-md bg-stone-100">
+							<img src={ ThumbnailOrDefault(item.ThumbnailURL) } alt={ fmt.Sprintf("Cover van %s", item.Bromtol.Title) } class="h-full w-full object-contain"/>
+						</div>
+						<div class="min-w-0 flex-1">
+							<h3 class="font-medium text-neutral-900">{ item.Bromtol.Title }</h3>
+							<p class="mt-0.5 break-all text-xs text-neutral-500">PDF: <code>{ item.Bromtol.Filename }</code></p>
+							if item.DateLabel != "" {
+								<p class="mt-1 text-xs text-neutral-500">{ item.DateLabel }</p>
+							}
+						</div>
+						<div class="flex shrink-0 flex-wrap items-start gap-4 text-sm">
+							<a href={ templ.URL(item.PDFURL) } target="_blank" rel="noopener" class="text-neutral-600 hover:text-red-700 hover:underline">Bekijk PDF</a>
+							<a href={ templ.URL(fmt.Sprintf("/media/bromtol/beheer/%d", item.Bromtol.ID)) } class="text-neutral-600 hover:text-red-700 hover:underline">Bewerken</a>
+							<form method="post" action={ fmt.Sprintf("/media/bromtol/beheer/%d/delete", item.Bromtol.ID) } onsubmit="return confirm('Weet je zeker dat je deze Bromtol en de PDF definitief wilt verwijderen?')">
+								<button type="submit" class="cursor-pointer text-red-600 hover:text-red-700 hover:underline">Verwijderen</button>
+							</form>
+						</div>
+					</div>
+				}
+			</div>
+		}
+	</div>
+}
+
+templ AdminBromtolForm(view AdminBromtolFormView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			if view.IsNew {
+				@components.AdminPageHeader("Nieuwe Bromtol uploaden", "Upload de PDF van een nieuw nummer van De Bromtol en geef het een titel.")
+			} else {
+				@components.AdminPageHeader("Bromtol bewerken", "Pas de titel aan of vervang de PDF van deze Bromtol.")
+			}
+			<div class="flex flex-wrap items-center gap-4 text-sm">
+				<a href="/media/bromtol/beheer" class="link">Terug naar Bromtols</a>
+				<a href="/media/bromtol" class="link">Bekijk Bromtols</a>
+			</div>
+		</div>
+
+		if view.Saved {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Bromtol opgeslagen.</div>
+		}
+		if view.ErrorMessage != "" {
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.ErrorMessage }</div>
+		}
+
+		<form method="post" action={ bromtolFormAction(view) } enctype="multipart/form-data" class="space-y-6">
+			<section class="space-y-4 rounded-md border border-stone-200 p-4">
+				<h2 class="text-lg font-medium text-neutral-900">Bromtolgegevens</h2>
+				<div>
+					<label for="bromtol-title" class="block text-sm/6 font-medium text-gray-900">Titel</label>
+					<input id="bromtol-title" name="title" type="text" required maxlength="255" value={ view.Bromtol.Title } placeholder="Bijvoorbeeld: De Bromtol 2026" class={ components.AdminFieldInputClass }/>
+				</div>
+				if !view.IsNew {
+					<div class="flex flex-wrap items-start gap-4">
+						<div class="aspect-[210/297] w-40 shrink-0 overflow-hidden rounded-md border border-stone-200 bg-stone-100">
+							<img src={ ThumbnailOrDefault(view.ThumbnailURL) } alt={ "Huidige cover van " + view.Bromtol.Title } class="h-full w-full object-contain"/>
+						</div>
+						<div class="min-w-0 flex-1 space-y-1">
+							<span class="block text-sm/6 font-medium text-gray-900">Huidige PDF</span>
+							<a href={ templ.URL(view.PDFURL) } target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-sm text-red-600 hover:text-red-700 hover:underline">
+								Bekijk huidige PDF
+								<span class="size-4 icon-[material-symbols-light--open-in-new-rounded]"></span>
+							</a>
+							<p class="break-all text-xs text-neutral-500">{ view.Bromtol.Filename }</p>
+						</div>
+					</div>
+				}
+				<div>
+					<label for="bromtol-pdf" class="block text-sm/6 font-medium text-gray-900">PDF-bestand</label>
+					<input id="bromtol-pdf" name="pdf" type="file" required?={ view.IsNew } accept=".pdf,application/pdf" class={ components.AdminFieldInputClass }/>
+					if view.IsNew {
+						<p class="mt-1 text-xs text-neutral-500">Kies de PDF van het nieuwe nummer (maximaal 512 MB). De eerste pagina wordt automatisch als verticale thumbnail gebruikt.</p>
+					} else {
+						<p class="mt-1 text-xs text-neutral-500">Laat leeg om de huidige PDF te behouden. Kies een nieuw PDF-bestand om de PDF te vervangen; de eerste pagina wordt dan opnieuw als thumbnail gebruikt.</p>
+					}
+				</div>
+			</section>
+
+			<div class="flex flex-wrap items-center gap-4">
+				@components.SubmitButton(bromtolFormSubmitLabel(view.IsNew), templ.Attributes{})
+				<a href="/media/bromtol/beheer" class="text-sm link">Annuleren</a>
+			</div>
+		</form>
+
+		if !view.IsNew {
+			<form method="post" action={ fmt.Sprintf("/media/bromtol/beheer/%d/delete", view.Bromtol.ID) } onsubmit="return confirm('Weet je zeker dat je deze Bromtol en de PDF definitief wilt verwijderen?')">
+				<button type="submit" class="cursor-pointer text-sm text-red-600 hover:text-red-700 hover:underline">Bromtol verwijderen</button>
+			</form>
+		}
+	</div>
+}
+
+func bromtolFormAction(view AdminBromtolFormView) string {
+	if view.IsNew {
+		return "/media/bromtol/beheer"
+	}
+	return fmt.Sprintf("/media/bromtol/beheer/%d", view.Bromtol.ID)
+}
+
+func bromtolFormSubmitLabel(isNew bool) string {
+	if isNew {
+		return "Bromtol uploaden"
+	}
+	return "Bromtol opslaan"
+}

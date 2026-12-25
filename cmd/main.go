@@ -122,17 +122,18 @@ func main() {
 	}
 
 	router := newRouter(routerDeps{
-		stores:            stores,
-		auth:              auth,
-		passwordHash:      passwordHash,
-		sessionCookieName: cfg.SessionCookieName,
-		development:       development,
-		beerEngine:        beerEngine,
-		mailer:            mailer,
-		appBaseURL:        cfg.AppBaseURL,
-		passwordResetTTL:  cfg.PasswordResetTTL,
-		mediaFiles:        mediaService,
-		mediaProcessor:    mediaProcessor,
+		stores:             stores,
+		auth:               auth,
+		passwordHash:       passwordHash,
+		sessionCookieName:  cfg.SessionCookieName,
+		development:        development,
+		beerEngine:         beerEngine,
+		mailer:             mailer,
+		appBaseURL:         cfg.AppBaseURL,
+		passwordResetTTL:   cfg.PasswordResetTTL,
+		mediaFiles:         mediaService,
+		mediaProcessor:     mediaProcessor,
+		bromtolThumbnailer: mediafiles.NewPDPopplerThumbnailer(),
 	})
 
 	runServer(logger, cfg.Port, router)

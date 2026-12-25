@@ -560,7 +560,7 @@ func TestMediaIndexAndMusicPages(t *testing.T) {
 			name:    "index",
 			handler: f.handler.Index,
 			target:  "/media",
-			wants:   []string{"Media", "Foto's (en video's)", "Muziek", `href="/media/fotos"`, `href="/media/muziek"`, "XpoCie"},
+			wants:   []string{"Media", "Foto's (en video's)", "Muziek", "Bromtol", `href="/media/fotos"`, `href="/media/muziek"`, `href="/media/bromtol"`, "XpoCie"},
 		},
 		{
 			name:    "music",

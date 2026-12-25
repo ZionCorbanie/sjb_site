@@ -63,6 +63,8 @@ func TestAdminDashboardIncludesMediaAlbumLink(t *testing.T) {
 	for _, want := range []string{
 		`href="/media/beheer"`,
 		"Media-albums beheren",
+		`href="/media/bromtol/beheer"`,
+		"Bromtols beheren",
 		"mediaopslag",
 	} {
 		if !strings.Contains(body, want) {

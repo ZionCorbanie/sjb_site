@@ -80,6 +80,15 @@ func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
 		"GET /media/bestand/{albumId}/*",
 		"GET /media/thumbnail/{albumId}/{thumbnail}",
 		"GET /media/foto/{albumId}/*",
+		"GET /media/bromtol/",
+		"GET /media/bromtol/{bromtolId}/pdf",
+		"GET /media/bromtol/{bromtolId}/thumbnail",
+		"GET /media/bromtol/beheer/",
+		"GET /media/bromtol/beheer/nieuw",
+		"POST /media/bromtol/beheer/",
+		"GET /media/bromtol/beheer/{bromtolId}",
+		"POST /media/bromtol/beheer/{bromtolId}",
+		"POST /media/bromtol/beheer/{bromtolId}/delete",
 		"GET /media/beheer/",
 		"GET /media/beheer/nieuw",
 		"POST /media/beheer/",
@@ -169,6 +178,13 @@ func TestRouterRequiresLoginForBeerRoutes(t *testing.T) {
 		{method: http.MethodGet, target: "/media/bestand/7/foto.jpg", path: "/media/bestand/7/foto.jpg"},
 		{method: http.MethodGet, target: "/media/thumbnail/7/thumb.jpg", path: "/media/thumbnail/7/thumb.jpg"},
 		{method: http.MethodGet, target: "/media/foto/7/foto.jpg", path: "/media/foto/7/foto.jpg"},
+		{method: http.MethodGet, target: "/media/bromtol", path: "/media/bromtol"},
+		{method: http.MethodGet, target: "/media/bromtol/7/pdf", path: "/media/bromtol/7/pdf"},
+		{method: http.MethodGet, target: "/media/bromtol/7/thumbnail", path: "/media/bromtol/7/thumbnail"},
+		{method: http.MethodGet, target: "/media/bromtol/beheer", path: "/media/bromtol/beheer"},
+		{method: http.MethodGet, target: "/media/bromtol/beheer/nieuw", path: "/media/bromtol/beheer/nieuw"},
+		{method: http.MethodPost, target: "/media/bromtol/beheer", path: "/media/bromtol/beheer"},
+		{method: http.MethodPost, target: "/media/bromtol/beheer/7/delete", path: "/media/bromtol/beheer/7/delete"},
 		{method: http.MethodGet, target: "/media/beheer", path: "/media/beheer"},
 		{method: http.MethodGet, target: "/media/beheer/upload", path: "/media/beheer/upload"},
 		{method: http.MethodPost, target: "/media/beheer/upload", path: "/media/beheer/upload"},
@@ -206,13 +222,19 @@ func TestRouterForbidsMediaManagementWithoutPermission(t *testing.T) {
 		sessionCookieName: "session",
 	})
 
-	req := httptest.NewRequest(http.MethodGet, "/media/beheer", nil)
-	req.AddCookie(routerSessionCookie("sess-1", 7))
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
+	for _, target := range []string{
+		"/media/beheer",
+		"/media/bromtol/beheer",
+		"/media/bromtol/beheer/nieuw",
+	} {
+		req := httptest.NewRequest(http.MethodGet, target, nil)
+		req.AddCookie(routerSessionCookie("sess-1", 7))
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
 
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("status = %d, want 403 for member without media permission", rec.Code)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("%s status = %d, want 403 for member without media permission", target, rec.Code)
+		}
 	}
 }
 

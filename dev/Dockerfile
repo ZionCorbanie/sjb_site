@@ -37,7 +37,7 @@ ARG TEMPL_VERSION=v0.3.1118
 
 WORKDIR /app
 
-RUN apk add --no-cache make gcc g++ curl nodejs npm ca-certificates tzdata ffmpeg \
+RUN apk add --no-cache make gcc g++ curl nodejs npm ca-certificates tzdata ffmpeg poppler-utils \
     && go install github.com/a-h/templ/cmd/templ@${TEMPL_VERSION} \
     && go install github.com/air-verse/air@latest
 
@@ -58,7 +58,7 @@ ENTRYPOINT ["entrypoint.sh"]
 # Minimal runtime image (default target; used by dev/docker-compose.yml).
 FROM alpine:3.22 AS production
 
-RUN apk add --no-cache ca-certificates tzdata ffmpeg
+RUN apk add --no-cache ca-certificates tzdata ffmpeg poppler-utils
 
 ENV ENVIRONMENT=production \
     TZ=Europe/Amsterdam

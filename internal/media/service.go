@@ -329,6 +329,9 @@ func (s *Service) ListDirectories() ([]string, error) {
 		if entry.Name() == ThumbnailsDirectory || strings.HasPrefix(entry.Name(), ".") {
 			return filepath.SkipDir
 		}
+		if filepath.Dir(current) == realRoot && entry.Name() == BromtolsDirectory {
+			return filepath.SkipDir
+		}
 		files, err := listFilesInDir(current)
 		if err != nil {
 			return nil
@@ -700,6 +703,9 @@ func (s *Service) ValidateNewDirectory(raw string) (string, error) {
 	rel, err := s.NormalizeDirectory(raw)
 	if err != nil {
 		return "", err
+	}
+	if rel == BromtolsDirectory || strings.HasPrefix(rel, BromtolsDirectory+"/") {
+		return "", ErrInvalidPath
 	}
 	realRoot, err := s.realRoot()
 	if err != nil {

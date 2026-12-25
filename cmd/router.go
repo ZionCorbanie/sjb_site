@@ -26,17 +26,18 @@ import (
 
 // routerDeps carries everything the route registrations need.
 type routerDeps struct {
-	stores            appStores
-	auth              *m.AuthMiddleware
-	passwordHash      hash.PasswordHash
-	sessionCookieName string
-	development       bool
-	beerEngine        *beerdomain.Engine
-	mailer            mail.Mailer
-	appBaseURL        string
-	passwordResetTTL  time.Duration
-	mediaFiles        *mediafiles.Service
-	mediaProcessor    mediafiles.AlbumEnqueuer
+	stores             appStores
+	auth               *m.AuthMiddleware
+	passwordHash       hash.PasswordHash
+	sessionCookieName  string
+	development        bool
+	beerEngine         *beerdomain.Engine
+	mailer             mail.Mailer
+	appBaseURL         string
+	passwordResetTTL   time.Duration
+	mediaFiles         *mediafiles.Service
+	mediaProcessor     mediafiles.AlbumEnqueuer
+	bromtolThumbnailer mediafiles.PDFThumbnailer
 }
 
 // newRouter builds the full route tree. Routes are grouped by access level:
@@ -227,6 +228,16 @@ func registerMediaRoutes(r chi.Router, d routerDeps) {
 		ActivityStore: d.stores.activity,
 		Processor:     d.mediaProcessor,
 	})
+	bromtolHandler := mediahandler.NewBromtolHandler(mediahandler.BromtolHandlerParams{
+		BromtolStore: d.stores.bromtols,
+		Files:        d.mediaFiles,
+	})
+	bromtolManageHandler := mediahandler.NewBromtolManageHandler(mediahandler.BromtolManageHandlerParams{
+		BromtolStore:  d.stores.bromtols,
+		Files:         d.mediaFiles,
+		ActivityStore: d.stores.activity,
+		Thumbnailer:   d.bromtolThumbnailer,
+	})
 
 	r.Route("/media", func(r chi.Router) {
 		r.Get("/", handler.Index)
@@ -236,6 +247,21 @@ func registerMediaRoutes(r chi.Router, d routerDeps) {
 		r.Get("/bestand/{albumId}/*", handler.File)
 		r.Get("/thumbnail/{albumId}/{thumbnail}", handler.Thumbnail)
 		r.Get("/foto/{albumId}/*", handler.Viewer)
+
+		r.Route("/bromtol", func(r chi.Router) {
+			r.Get("/", bromtolHandler.List)
+			r.Get("/{bromtolId}/pdf", bromtolHandler.PDF)
+			r.Get("/{bromtolId}/thumbnail", bromtolHandler.Thumbnail)
+			r.Route("/beheer", func(r chi.Router) {
+				r.Use(m.RequirePermission(store.PermissionMediaBromtolsManage))
+				r.Get("/", bromtolManageHandler.List)
+				r.Get("/nieuw", bromtolManageHandler.New)
+				r.Post("/", bromtolManageHandler.Create)
+				r.Get("/{bromtolId}", bromtolManageHandler.Edit)
+				r.Post("/{bromtolId}", bromtolManageHandler.Update)
+				r.Post("/{bromtolId}/delete", bromtolManageHandler.Delete)
+			})
+		})
 
 		r.Route("/beheer", func(r chi.Router) {
 			r.Use(m.RequirePermission(store.PermissionMediaAlbumsManage))

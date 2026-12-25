@@ -33,6 +33,11 @@ func AdminPermissionOptions() []AdminPermissionOption {
 			Label:       "Media-albums beheren",
 			Description: "Media-albums aanmaken, aanpassen en verwijderen.",
 		},
+		{
+			Value:       store.PermissionMediaBromtolsManage,
+			Label:       "Bromtols beheren",
+			Description: "De Bromtol-uitgaven uploaden, aanpassen en verwijderen.",
+		},
 	}
 }
 

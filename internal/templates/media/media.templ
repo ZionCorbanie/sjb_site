@@ -8,10 +8,11 @@ import (
 )
 
 templ IndexPage() {
-	@templates.ContentLayout("Media", "De XpoCie legt het verenigingsleven van Sint Jansbrug vast in foto's en video's. Verder kan je hier ook muziek en andere audiobestanden vinden. Deze mediaomgeving is alleen toegankelijk voor leden.", "/static/img/soosieteit.jpg") {
-		<div class="grid gap-4 md:grid-cols-2">
+	@templates.ContentLayout("Media", "De XpoCie legt het verenigingsleven van Sint Jansbrug vast in foto's en video's. Verder kan je hier ook muziek en het verenigingsblad De Bromtol vinden. Deze mediaomgeving is alleen toegankelijk voor leden.", "/static/img/soosieteit.jpg") {
+		<div class="grid gap-4 md:grid-cols-3">
 			@components.LinkCard("icon-[material-symbols-light--photo-library-outline]", "Foto's (en video's)", "Bekijk albums van feesten, borrels en andere activiteiten van de vereniging.", "/media/fotos", "Bekijk foto's en video's")
 			@components.LinkCard("icon-[material-symbols-light--library-music-outline]", "Muziek", "Muziek van de XpoCie en bij verenigingsactiviteiten.", "/media/muziek", "Naar muziek")
+			@components.LinkCard("icon-[material-symbols-light--auto-stories-outline]", "Bromtol", "De uitgaven van het verenigingsblad De Bromtol, gemaakt door de Bromtol-commissie.", "/media/bromtol", "Bekijk Bromtols")
 		</div>
 	}
 }
