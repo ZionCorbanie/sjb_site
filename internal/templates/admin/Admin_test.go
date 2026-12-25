@@ -57,6 +57,22 @@ func TestAdminDashboardIncludesTestMailButton(t *testing.T) {
 	}
 }
 
+func TestAdminDashboardPlacesRolesUnderMembersAndGroups(t *testing.T) {
+	body := templatetest.Render(t, Admin(nil, nil, nil, store.AdminStats{}))
+	membersIndex := strings.Index(body, "Leden en groepen")
+	rolesIndex := strings.Index(body, `href="/admin/rollen"`)
+	systemIndex := strings.Index(body, "Systeem")
+	if membersIndex < 0 || rolesIndex < 0 || systemIndex < 0 {
+		t.Fatalf("expected Leden en groepen, Rollen beheren and Systeem in admin dashboard")
+	}
+	if !(membersIndex < rolesIndex && rolesIndex < systemIndex) {
+		t.Fatalf("Rollen beheren should be in the Leden en groepen section: members=%d roles=%d system=%d", membersIndex, rolesIndex, systemIndex)
+	}
+	if !strings.Contains(body, "Rollen beheren") {
+		t.Fatalf("expected Rollen beheren link label")
+	}
+}
+
 func TestAdminDashboardIncludesMediaAlbumLink(t *testing.T) {
 	body := templatetest.Render(t, Admin(nil, nil, nil, store.AdminStats{}))
 
