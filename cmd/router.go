@@ -192,7 +192,6 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 		r.Route("/leden", func(r chi.Router) {
 			r.Get("/", handlers.StaticPage(pagetemplates.MemberHubPage()))
 			r.Get("/help", handlers.StaticPage(pagetemplates.MemberHelpPage()))
-			r.Get("/tradities", handlers.StaticPage(pagetemplates.MemberTraditiesPage()))
 			r.Get("/downloads", handlers.StaticPage(pagetemplates.MemberDownloadsPage()))
 			r.Get("/afschrijfmap", handlers.StaticPage(pagetemplates.MemberAfschrijfmapPage()))
 			r.Get("/beer-en-pas", beerHandler.Personal)
@@ -200,7 +199,6 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 			r.Get("/beer-en-pas/groep/{groupId}", beerHandler.Group)
 			r.Get("/beer-en-pas/groep/{groupId}/export.csv", beerHandler.ExportGroupCSV)
 			r.Get("/webshop", handlers.StaticPage(pagetemplates.MemberWebshopPage()))
-			r.Get("/bromtol", handlers.StaticPage(pagetemplates.MemberBromtolPage()))
 		})
 
 		r.Route("/agenda", func(r chi.Router) {

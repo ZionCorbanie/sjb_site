@@ -108,6 +108,11 @@ func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
 			t.Errorf("expected route %q to be registered; routes=%v", route, found)
 		}
 	}
+	for _, removed := range []string{"GET /leden/tradities", "GET /leden/bromtol"} {
+		if found[removed] {
+			t.Errorf("removed route %q should no longer be registered", removed)
+		}
+	}
 }
 
 func TestRouterRegistersPublicPasswordResetRoutes(t *testing.T) {

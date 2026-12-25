@@ -9,7 +9,7 @@ import (
 
 templ MemberHubPage() {
 	{{ user := middleware.GetUser(ctx) }}
-	@templates.ContentLayout("Ledenportaal", "Alles wat je als lid van Sint Jansbrug nodig hebt op één plek: van de Webalmanak en de agenda tot de afschrijfmap en de tradities.", "/static/img/soosieteit.jpg") {
+	@templates.ContentLayout("Ledenportaal", "Alles wat je als lid van Sint Jansbrug nodig hebt op één plek: van de Webalmanak en de agenda tot de afschrijfmap en de media.", "/static/img/soosieteit.jpg") {
 		if user != nil {
 			@components.Callout("Welkom terug, "+user.FirstName+"!", "icon-[material-symbols-light--waving-hand-outline]") {
 				<p>
@@ -33,7 +33,6 @@ templ MemberHubPage() {
 				@components.LinkCard("icon-[material-symbols-light--restaurant-outline]", "Eettafel", "Bekijk het weekmenu en de openingstijden van de eettafel.", "/eettafel", "Naar de eettafel")
 				@components.LinkCard("icon-[material-symbols-light--help-outline]", "Help en FAQ", "Antwoorden op veelgestelde vragen over je account, de site, declaraties en het verenigingsleven.", "/leden/help", "Ga naar help")
 				@components.LinkCard("icon-[material-symbols-light--photo-library-outline]", "Media", "Foto's, video's, muziek en De Bromtol, alleen toegankelijk voor leden.", "/media/fotos", "Bekijk media")
-				@components.LinkCard("icon-[material-symbols-light--star-outline]", "Tradities", "Van de kip op de brug tot de Bromtol en Festival Aangeschoten Wild: waar Sint Jansbrug om draait.", "/leden/tradities", "Lees over tradities")
 				if middleware.IsAdmin(ctx) || middleware.HasPermission(ctx, "forms.manage") {
 					@components.LinkCard("icon-[material-symbols-light--edit-document-outline]", "Formulieren beheren", "Maak formulieren, beheer voorwaarden en bekijk of exporteer reacties.", "/formulieren/beheer", "Open formulierbeheer")
 				}
@@ -52,7 +51,6 @@ templ MemberHubPage() {
 				@components.LinkCard("icon-[material-symbols-light--receipt-long-outline]", "Afschrijfmap", "Bonnetjes en declaraties indienen? Zo werkt het stap voor stap.", "/leden/afschrijfmap", "Naar de afschrijfmap")
 				@components.LinkCard("icon-[material-symbols-light--confirmation-number-outline]", "BEER en pas", "Bekijk je saldo en consumpties op rekening.", "/leden/beer-en-pas", "Bekijk BEER en pas")
 				@components.LinkCard("icon-[material-symbols-light--shopping-bag-outline]", "Webshop", "SJB-shirts, truien, glazen en accessoires: zo bestel je verenigingsmerch.", "/leden/webshop", "Bekijk de webshop")
-				@components.LinkCard("icon-[material-symbols-light--sports-motorsports-outline]", "Bromtol", "De jaarlijkse kroegentocht van de brug in het voorjaar: zo doe je mee.", "/leden/bromtol", "Lees over de Bromtol")
 				@components.LinkCard("icon-[material-symbols-light--mail-outline]", "Contact met het bestuur", "Vragen over je lidmaatschap, commissie of iets anders? Het bestuur staat klaar.", "/contact", "Neem contact op")
 			</div>
 		}
