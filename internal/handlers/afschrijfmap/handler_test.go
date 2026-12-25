@@ -648,6 +648,188 @@ func TestDayPageResourcePageAndPopupsShowCalendarDetails(t *testing.T) {
 	}
 }
 
+func withHTMX(req *http.Request) *http.Request {
+	req.Header.Set("HX-Request", "true")
+	return req
+}
+
+func TestDayAndResourceViewsUseHTMXDateUpdatesAndEmptySlotLinks(t *testing.T) {
+	f := newAfschrijfFixture(t)
+	f.addReservation(f.member.ID, "Bezet", "", "2026-12-25", 4, 8, store.ReservationStatusPending, "", 1)
+
+	fullDay := httptest.NewRecorder()
+	f.handler.Day(fullDay, afschrijfRequest(http.MethodGet, "/leden/afschrijfmap?datum=2026-12-25", nil, nil, f.member))
+	if fullDay.Code != http.StatusOK {
+		t.Fatalf("day page status=%d", fullDay.Code)
+	}
+	dayBody := fullDay.Body.String()
+	for _, want := range []string{
+		`id="afschrijfmap-day-content"`,
+		`hx-get="/leden/afschrijfmap"`,
+		`hx-target="#afschrijfmap-day-content"`,
+		`hx-swap="outerHTML"`,
+		`hx-push-url="true"`,
+		`hx-trigger="change"`,
+		`hx-include="#afschrijfmap-day-form"`,
+		`href="/leden/afschrijfmap/nieuw?datum=2026-12-25&amp;start=0&amp;eind=1&amp;object=1"`,
+		`href="/leden/afschrijfmap/nieuw?datum=2026-12-25&amp;start=0&amp;eind=1&amp;object=2"`,
+	} {
+		if !strings.Contains(dayBody, want) {
+			t.Fatalf("day page does not contain %q", want)
+		}
+	}
+	if strings.Contains(dayBody, "start=4&amp;eind=5&amp;object=1") {
+		t.Fatalf("occupied slot should not have an empty-slot reservation link")
+	}
+
+	partialDay := httptest.NewRecorder()
+	f.handler.Day(partialDay, withHTMX(afschrijfRequest(http.MethodGet, "/leden/afschrijfmap?datum=2026-12-25", nil, nil, f.member)))
+	partialBody := partialDay.Body.String()
+	if strings.Contains(partialBody, "<!doctype html>") || strings.Contains(partialBody, "<header") {
+		t.Fatalf("HTMX day response should be a partial without full layout")
+	}
+	if !strings.Contains(partialBody, `id="afschrijfmap-day-content"`) || !strings.Contains(partialBody, "Bezet") {
+		t.Fatalf("HTMX day response should contain the calendar content")
+	}
+
+	fullResource := httptest.NewRecorder()
+	f.handler.Resource(fullResource, afschrijfRequest(http.MethodGet, "/leden/afschrijfmap/object/1?start=2026-12-25", nil, map[string]string{"resourceId": "1"}, f.member))
+	if fullResource.Code != http.StatusOK {
+		t.Fatalf("resource page status=%d", fullResource.Code)
+	}
+	resourceBody := fullResource.Body.String()
+	for _, want := range []string{
+		`id="afschrijfmap-resource-content"`,
+		`hx-target="#afschrijfmap-resource-content"`,
+		`hx-get="/leden/afschrijfmap/object/1"`,
+		`hx-include="#afschrijfmap-resource-form"`,
+		`href="/leden/afschrijfmap/nieuw?datum=2026-12-25&amp;start=0&amp;eind=1&amp;object=1"`,
+		`href="/leden/afschrijfmap/nieuw?datum=2026-12-26&amp;start=0&amp;eind=1&amp;object=1"`,
+	} {
+		if !strings.Contains(resourceBody, want) {
+			t.Fatalf("resource page does not contain %q", want)
+		}
+	}
+	if strings.Contains(resourceBody, "datum=2026-12-25&amp;start=4&amp;eind=5&amp;object=1") {
+		t.Fatalf("occupied resource slot should not have an empty-slot link")
+	}
+
+	partialResource := httptest.NewRecorder()
+	f.handler.Resource(partialResource, withHTMX(afschrijfRequest(http.MethodGet, "/leden/afschrijfmap/object/1?start=2026-12-25", nil, map[string]string{"resourceId": "1"}, f.member)))
+	partialResourceBody := partialResource.Body.String()
+	if strings.Contains(partialResourceBody, "<!doctype html>") || strings.Contains(partialResourceBody, "<header") {
+		t.Fatalf("HTMX resource response should be a partial without full layout")
+	}
+	if !strings.Contains(partialResourceBody, `id="afschrijfmap-resource-content"`) || !strings.Contains(partialResourceBody, "Bezet") {
+		t.Fatalf("HTMX resource response should contain the calendar content")
+	}
+
+	prefill := httptest.NewRecorder()
+	f.handler.NewReservation(prefill, afschrijfRequest(http.MethodGet, "/leden/afschrijfmap/nieuw?datum=2026-12-26&start=24&eind=25&object=2", nil, nil, f.member))
+	if prefill.Code != http.StatusOK {
+		t.Fatalf("new reservation prefill status=%d", prefill.Code)
+	}
+	prefillBody := prefill.Body.String()
+	for _, want := range []string{
+		`value="2026-12-26"`,
+		`<option value="24" selected>22:00</option>`,
+		`<option value="25" selected>22:30</option>`,
+		`name="resources" value="2" checked`,
+		`hx-post="/leden/afschrijfmap/voorbeeld"`,
+		`hx-include="#reservation-form"`,
+		`id="reservation-preview"`,
+		"Jouw afschrijving",
+	} {
+		if !strings.Contains(prefillBody, want) {
+			t.Fatalf("prefilled form does not contain %q", want)
+		}
+	}
+}
+
+func TestReservationPreviewShowsExistingScheduleAndBluePreview(t *testing.T) {
+	f := newAfschrijfFixture(t)
+	existing := f.addReservation(f.member.ID, "Borrel", "", "2026-12-25", 24, 32, store.ReservationStatusApproved, "", 1, 2)
+	f.addBlock(2, "2026-12-26", 0, 48, "Pand dicht", "")
+
+	preview := httptest.NewRecorder()
+	f.handler.ReservationPreview(preview, afschrijfRequest(http.MethodPost, "/leden/afschrijfmap/voorbeeld", url.Values{
+		"datum": {"2026-12-25"}, "start": {"28"}, "eind": {"32"}, "resources": {"1", "2"},
+	}, nil, f.member))
+	if preview.Code != http.StatusOK {
+		t.Fatalf("preview status=%d body=%q", preview.Code, preview.Body.String())
+	}
+	body := preview.Body.String()
+	for _, want := range []string{
+		`id="reservation-preview"`,
+		"Jouw afschrijving in de planning",
+		"vrijdag 25 december 2026",
+		"00:00 – 02:00",
+		"Achterzaal",
+		"Beamer",
+		"Borrel",
+		"Jan Jansen",
+		"border-2 border-dashed border-blue-600",
+		"left: 70.125rem; width: 9.750rem;",
+		"Jouw afschrijving",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("preview does not contain %q", want)
+		}
+	}
+
+	// Editing excludes the reservation itself from the existing schedule.
+	editPreview := httptest.NewRecorder()
+	f.handler.ReservationPreview(editPreview, afschrijfRequest(http.MethodPost, "/leden/afschrijfmap/voorbeeld", url.Values{
+		"datum": {"2026-12-25"}, "start": {"28"}, "eind": {"32"}, "resources": {"1"}, "reservation_id": {strconv.FormatUint(uint64(existing.ID), 10)},
+	}, nil, f.member))
+	if strings.Contains(editPreview.Body.String(), "Borrel") {
+		t.Fatalf("edit preview should exclude the reservation being edited")
+	}
+
+	emptyPreview := httptest.NewRecorder()
+	f.handler.ReservationPreview(emptyPreview, afschrijfRequest(http.MethodPost, "/leden/afschrijfmap/voorbeeld", url.Values{
+		"datum": {"2026-12-25"}, "start": {"4"}, "eind": {"8"},
+	}, nil, f.member))
+	if !strings.Contains(emptyPreview.Body.String(), "Kies minimaal één object om een voorbeeld te zien.") {
+		t.Fatalf("missing resources should show preview instruction")
+	}
+}
+
+func TestCreateWeekdayRecurringReservation(t *testing.T) {
+	f := newAfschrijfFixture(t)
+	values := reservationFormValues("2026-12-25", 15, 19, []uint{1}, "Eettafel", "Eettafel", "")
+	values.Set("herhaling", afschrijfdomain.RecurrenceWeekdays)
+	values.Set("herhalen_tot", "2026-12-29")
+	rec := httptest.NewRecorder()
+	f.handler.CreateReservation(rec, afschrijfRequest(http.MethodPost, "/leden/afschrijfmap/nieuw", values, nil, f.admin))
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("weekday recurring status=%d body=%q", rec.Code, rec.Body.String())
+	}
+	reservations, _ := f.store.ListActiveReservationsBetween("2026-12-24", "2026-12-30")
+	if len(*reservations) != 3 {
+		t.Fatalf("created %d weekday occurrences, want 3: %+v", len(*reservations), *reservations)
+	}
+	wantDates := []string{"2026-12-25", "2026-12-28", "2026-12-29"}
+	seriesID := (*reservations)[0].SeriesID
+	if seriesID == "" {
+		t.Fatalf("weekday series should have a series id")
+	}
+	for index, reservation := range *reservations {
+		if reservation.Date != wantDates[index] || reservation.Status != store.ReservationStatusApproved || reservation.SeriesID != seriesID {
+			t.Fatalf("unexpected weekday reservation %d: %+v", index, reservation)
+		}
+	}
+	if len(f.mailer.messages) != 1 || !strings.Contains(f.mailer.messages[0].TextBody, "3 momenten") {
+		t.Fatalf("weekday series should send one confirmation mail: %+v", f.mailer.messages)
+	}
+
+	form := httptest.NewRecorder()
+	f.handler.NewReservation(form, afschrijfRequest(http.MethodGet, "/leden/afschrijfmap/nieuw", nil, nil, f.member))
+	if !strings.Contains(form.Body.String(), `value="weekdays"`) || !strings.Contains(form.Body.String(), "Op weekdagen (ma–vr)") {
+		t.Fatalf("reservation form should offer weekday recurrence")
+	}
+}
+
 func TestCreateReservationValidationConflictsAndConfirmationEmail(t *testing.T) {
 	f := newAfschrijfFixture(t)
 	inactive := f.addResource("Inactief object", false)

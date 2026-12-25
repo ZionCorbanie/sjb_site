@@ -210,6 +210,7 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 				r.Get("/", afschrijfHandler.Day)
 				r.Get("/nieuw", afschrijfHandler.NewReservation)
 				r.Post("/nieuw", afschrijfHandler.CreateReservation)
+				r.Post("/voorbeeld", afschrijfHandler.ReservationPreview)
 				r.Get("/mijn", afschrijfHandler.MyReservations)
 				r.Get("/mijn/{reservationId}/bewerken", afschrijfHandler.EditReservation)
 				r.Post("/mijn/{reservationId}", afschrijfHandler.UpdateReservation)

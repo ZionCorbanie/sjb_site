@@ -37,13 +37,17 @@ type ScheduleBlockView struct {
 	Style         string
 	Tooltip       string
 	IsBlock       bool
+	StartSlot     int
+	EndSlot       int
 }
 
 type ScheduleRowView struct {
-	Label    string
-	SubLabel string
-	Link     string
-	Blocks   []ScheduleBlockView
+	Label             string
+	SubLabel          string
+	Link              string
+	Blocks            []ScheduleBlockView
+	ReserveDate       string
+	ReserveResourceID uint
 }
 
 type ScheduleView struct {
@@ -91,6 +95,13 @@ type ReservationFormView struct {
 	RecurrenceUntil   string
 	SeriesID          string
 	ErrorMessage      string
+	Preview           ReservationPreviewView
+}
+
+type ReservationPreviewView struct {
+	Summary  string
+	Message  string
+	Schedule ScheduleView
 }
 
 type ReservationItemView struct {
@@ -258,14 +269,16 @@ func StatusBadgeClass(status string) string {
 }
 
 func blockClass(status string) string {
-	base := "absolute top-1 bottom-1 z-10 flex cursor-pointer flex-col justify-center overflow-hidden rounded-md border px-1.5 text-left shadow-sm transition-colors "
+	base := "absolute top-1 bottom-1 flex cursor-pointer flex-col justify-center overflow-hidden rounded-md border px-1.5 text-left shadow-sm transition-colors "
 	switch strings.TrimSpace(status) {
 	case store.ReservationStatusPending:
-		return base + "border-amber-400 bg-amber-100 text-amber-950 hover:bg-amber-200"
+		return base + "z-10 border-amber-400 bg-amber-100 text-amber-950 hover:bg-amber-200"
 	case store.ReservationStatusApproved:
-		return base + "border-red-500 bg-red-100 text-red-950 hover:bg-red-200"
+		return base + "z-10 border-red-500 bg-red-100 text-red-950 hover:bg-red-200"
+	case "preview":
+		return base + "z-20 cursor-default border-2 border-dashed border-blue-600 bg-blue-500/25 text-blue-950"
 	default:
-		return base + "border-stone-400 bg-stone-200 text-stone-800 hover:bg-stone-300"
+		return base + "z-10 border-stone-400 bg-stone-200 text-stone-800 hover:bg-stone-300"
 	}
 }
 
@@ -288,6 +301,23 @@ func ScheduleTimelineWidthStyle() string {
 
 func ScheduleTimelineBackdropStyle() string {
 	return ScheduleTimelineWidthStyle() + " background-color: #ffffff; background-image: repeating-linear-gradient(to right, #e7e5e4 0, #e7e5e4 1px, transparent 1px, transparent 2.5rem), repeating-linear-gradient(to right, #d6d3d1 0, #d6d3d1 1px, transparent 1px, transparent 5rem);"
+}
+
+func SlotIsFree(blocks []ScheduleBlockView, slot int) bool {
+	for _, block := range blocks {
+		if block.StartSlot <= slot && block.EndSlot > slot {
+			return false
+		}
+	}
+	return true
+}
+
+func SlotCellStyle(slot int) string {
+	return fmt.Sprintf("left: %.3frem; width: %.3frem;", float64(slot)*slotWidthRem, slotWidthRem)
+}
+
+func NewReservationURL(date string, slot int, resourceID uint) string {
+	return fmt.Sprintf("/leden/afschrijfmap/nieuw?datum=%s&start=%d&eind=%d&object=%d", date, slot, slot+1, resourceID)
 }
 
 func RequesterName(user store.User) string {

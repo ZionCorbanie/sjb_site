@@ -89,6 +89,19 @@ func TestRecurrenceDates(t *testing.T) {
 	if err != nil || len(single) != 1 || single[0] != "2026-12-25" {
 		t.Fatalf("single dates = %v err=%v", single, err)
 	}
+	weekdays, err := RecurrenceDates("2026-12-25", RecurrenceWeekdays, "2026-12-29")
+	if err != nil {
+		t.Fatalf("weekday recurrence: %v", err)
+	}
+	wantWeekdays := []string{"2026-12-25", "2026-12-28", "2026-12-29"}
+	if len(weekdays) != len(wantWeekdays) {
+		t.Fatalf("weekday dates = %v, want %v", weekdays, wantWeekdays)
+	}
+	for i := range wantWeekdays {
+		if weekdays[i] != wantWeekdays[i] {
+			t.Fatalf("weekday dates = %v, want %v", weekdays, wantWeekdays)
+		}
+	}
 	if _, err := RecurrenceDates("2026-12-25", RecurrenceWeekly, ""); err == nil {
 		t.Fatalf("expected error without until date")
 	}

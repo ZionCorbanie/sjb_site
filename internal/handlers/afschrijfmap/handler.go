@@ -273,6 +273,10 @@ func (h *Handler) reservationFormView(input reservationFormInput, reservationID 
 	if endSlot <= 0 || endSlot > afschrijfdomain.SlotsPerDay {
 		endSlot = 14
 	}
+	preview, err := h.reservationPreviewView(input, reservationID)
+	if err != nil {
+		return afschrijftemplates.ReservationFormView{}, err
+	}
 	return afschrijftemplates.ReservationFormView{
 		IsNew:             isNew,
 		IsAdmin:           isAdmin,
@@ -291,6 +295,7 @@ func (h *Handler) reservationFormView(input reservationFormInput, reservationID 
 		RecurrenceUntil:   input.Until,
 		SeriesID:          seriesID,
 		ErrorMessage:      message,
+		Preview:           preview,
 	}, nil
 }
 
@@ -341,6 +346,8 @@ func reservationScheduleBlock(reservation store.AfschrijfReservation) afschrijft
 		DetailURL:     fmt.Sprintf("/leden/afschrijfmap/reservatie/%d", reservation.ID),
 		Style:         afschrijftemplates.BlockStyle(reservation.StartSlot, reservation.EndSlot, false),
 		Tooltip:       fmt.Sprintf("%s — %s — %s (%s)", title, requester, timeLabel, afschrijftemplates.StatusLabel(reservation.Status)),
+		StartSlot:     reservation.StartSlot,
+		EndSlot:       reservation.EndSlot,
 	}
 }
 
@@ -355,6 +362,21 @@ func blockScheduleBlock(block store.AfschrijfBlock) afschrijftemplates.ScheduleB
 		Style:     afschrijftemplates.BlockStyle(block.StartSlot, block.EndSlot, true),
 		Tooltip:   tooltip,
 		IsBlock:   true,
+		StartSlot: block.StartSlot,
+		EndSlot:   block.EndSlot,
+	}
+}
+
+func previewScheduleBlock(startSlot, endSlot int) afschrijftemplates.ScheduleBlockView {
+	timeLabel := afschrijfdomain.SlotRangeLabel(startSlot, endSlot)
+	return afschrijftemplates.ScheduleBlockView{
+		Title:         "Jouw afschrijving",
+		RequesterName: timeLabel,
+		Status:        "preview",
+		Style:         afschrijftemplates.BlockStyle(startSlot, endSlot, false),
+		Tooltip:       fmt.Sprintf("Jouw afschrijving — %s", timeLabel),
+		StartSlot:     startSlot,
+		EndSlot:       endSlot,
 	}
 }
 
@@ -424,12 +446,17 @@ func buildDaySchedule(resources []store.AfschrijfResource, reservations []store.
 		if !resource.Active {
 			subLabel = "Inactief"
 		}
-		rows = append(rows, afschrijftemplates.ScheduleRowView{
+		row := afschrijftemplates.ScheduleRowView{
 			Label:    resource.Name,
 			SubLabel: subLabel,
 			Link:     fmt.Sprintf("/leden/afschrijfmap/object/%d?start=%s", resource.ID, date),
 			Blocks:   sortScheduleBlocks(timed),
-		})
+		}
+		if resource.Active {
+			row.ReserveDate = date
+			row.ReserveResourceID = resource.ID
+		}
+		rows = append(rows, row)
 	}
 	return afschrijftemplates.ScheduleView{
 		Rows:      rows,
@@ -463,13 +490,128 @@ func buildResourceSchedule(resource store.AfschrijfResource, dates []string, res
 		if date == today {
 			subLabel = "Vandaag"
 		}
-		rows = append(rows, afschrijftemplates.ScheduleRowView{
+		row := afschrijftemplates.ScheduleRowView{
 			Label:    afschrijfdomain.DateShortLabel(date),
 			SubLabel: subLabel,
 			Blocks:   sortScheduleBlocks(timed),
-		})
+		}
+		if resource.Active {
+			row.ReserveDate = date
+			row.ReserveResourceID = resource.ID
+		}
+		rows = append(rows, row)
 	}
 	return afschrijftemplates.ScheduleView{Rows: rows}
+}
+
+func (h *Handler) reservationPreviewView(input reservationFormInput, excludeReservationID uint) (afschrijftemplates.ReservationPreviewView, error) {
+	view := afschrijftemplates.ReservationPreviewView{}
+	if !afschrijfdomain.ValidDate(input.Date) {
+		view.Message = "Kies een datum om een voorbeeld te zien."
+		return view, nil
+	}
+	if err := afschrijfdomain.ValidateSlotRange(input.StartSlot, input.EndSlot); err != nil {
+		view.Message = "Kies een geldige begintijd en eindtijd om een voorbeeld te zien."
+		return view, nil
+	}
+	if len(input.ResourceIDs) == 0 {
+		view.Message = "Kies minimaal één object om een voorbeeld te zien."
+		return view, nil
+	}
+	activeResources, err := h.store.ListActiveResources()
+	if err != nil {
+		return view, err
+	}
+	selected := map[uint]bool{}
+	for _, id := range input.ResourceIDs {
+		selected[id] = true
+	}
+	selectedResources := make([]store.AfschrijfResource, 0, len(input.ResourceIDs))
+	for _, resource := range *activeResources {
+		if selected[resource.ID] {
+			selectedResources = append(selectedResources, resource)
+		}
+	}
+	if len(selectedResources) == 0 {
+		view.Message = "Kies geldige objecten om een voorbeeld te zien."
+		return view, nil
+	}
+	reservations, err := h.store.ListActiveReservationsBetween(input.Date, input.Date)
+	if err != nil {
+		return view, err
+	}
+	blocks, err := h.store.ListBlocksBetween(input.Date, input.Date)
+	if err != nil {
+		return view, err
+	}
+	rows := make([]afschrijftemplates.ScheduleRowView, 0, len(selectedResources))
+	for _, resource := range selectedResources {
+		var timed []timedScheduleBlock
+		for _, reservation := range *reservations {
+			if reservation.ID == excludeReservationID {
+				continue
+			}
+			if reservation.Date == input.Date && hasResource(reservation, resource.ID) {
+				timed = append(timed, timedScheduleBlock{
+					view:      reservationScheduleBlock(reservation),
+					startSlot: reservation.StartSlot,
+					endSlot:   reservation.EndSlot,
+				})
+			}
+		}
+		for _, block := range *blocks {
+			if block.Date == input.Date && block.ResourceID == resource.ID {
+				timed = append(timed, timedScheduleBlock{
+					view:      blockScheduleBlock(block),
+					startSlot: block.StartSlot,
+					endSlot:   block.EndSlot,
+				})
+			}
+		}
+		timed = append(timed, timedScheduleBlock{
+			view:      previewScheduleBlock(input.StartSlot, input.EndSlot),
+			startSlot: input.StartSlot,
+			endSlot:   input.EndSlot,
+		})
+		rows = append(rows, afschrijftemplates.ScheduleRowView{
+			Label:  resource.Name,
+			Blocks: sortScheduleBlocks(timed),
+		})
+	}
+	view.Summary = fmt.Sprintf("%s · %s", afschrijfdomain.DateLongLabel(input.Date), afschrijfdomain.SlotRangeLabel(input.StartSlot, input.EndSlot))
+	view.Schedule = afschrijftemplates.ScheduleView{Rows: rows}
+	return view, nil
+}
+
+func (h *Handler) ReservationPreview(w http.ResponseWriter, r *http.Request) {
+	input := reservationFormInput{StartSlot: -1, EndSlot: -1}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Het formulier kon niet worden gelezen.", http.StatusBadRequest)
+		return
+	}
+	input.Date = strings.TrimSpace(r.FormValue("datum"))
+	if startSlot, err := afschrijfdomain.ParseSlot(r.FormValue("start")); err == nil {
+		input.StartSlot = startSlot
+	}
+	if endSlot, err := afschrijfdomain.ParseSlot(r.FormValue("eind")); err == nil {
+		input.EndSlot = endSlot
+	}
+	if ids, err := parseResourceIDs(r); err == nil {
+		input.ResourceIDs = ids
+	}
+	excludeID := uint(0)
+	if rawID := strings.TrimSpace(r.FormValue("reservation_id")); rawID != "" {
+		if value, err := strconv.ParseUint(rawID, 10, 64); err == nil {
+			excludeID = uint(value)
+		}
+	}
+	preview, err := h.reservationPreviewView(input, excludeID)
+	if err != nil {
+		h.logger.Error("Reserveringsvoorbeeld laden mislukt", slog.Any("err", err))
+		http.Error(w, "Het voorbeeld kon niet worden geladen.", http.StatusInternalServerError)
+		return
+	}
+	handlers.RenderTemplate(w, r, afschrijftemplates.ReservationPreview(preview))
 }
 
 func reservationItemView(reservation store.AfschrijfReservation) afschrijftemplates.ReservationItemView {
@@ -509,7 +651,7 @@ func (h *Handler) Day(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error getting blocks", http.StatusInternalServerError)
 		return
 	}
-	h.renderPage(w, r, http.StatusOK, afschrijftemplates.DayPage(afschrijftemplates.DayPageView{
+	view := afschrijftemplates.DayPageView{
 		Date:      date,
 		DateLabel: afschrijfdomain.DateLongLabel(date),
 		PrevDate:  prevDate,
@@ -517,7 +659,12 @@ func (h *Handler) Day(w http.ResponseWriter, r *http.Request) {
 		TodayDate: h.currentOperationalDate(),
 		Schedule:  buildDaySchedule(*resources, *reservations, *blocks, date),
 		IsAdmin:   middleware.IsAdmin(r.Context()),
-	}))
+	}
+	if handlers.IsHTMX(r) {
+		handlers.RenderTemplate(w, r, afschrijftemplates.DayContent(view))
+		return
+	}
+	h.renderPage(w, r, http.StatusOK, afschrijftemplates.DayPage(view))
 }
 
 func (h *Handler) Resource(w http.ResponseWriter, r *http.Request) {
@@ -565,7 +712,7 @@ func (h *Handler) Resource(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error getting blocks", http.StatusInternalServerError)
 		return
 	}
-	h.renderPage(w, r, http.StatusOK, afschrijftemplates.ResourcePage(afschrijftemplates.ResourcePageView{
+	view := afschrijftemplates.ResourcePageView{
 		Resource:   *resource,
 		StartDate:  startDate,
 		EndDate:    endDate,
@@ -575,7 +722,12 @@ func (h *Handler) Resource(w http.ResponseWriter, r *http.Request) {
 		NewDate:    newDate,
 		Schedule:   buildResourceSchedule(*resource, dates, *reservations, *blocks, today),
 		IsAdmin:    middleware.IsAdmin(r.Context()),
-	}))
+	}
+	if handlers.IsHTMX(r) {
+		handlers.RenderTemplate(w, r, afschrijftemplates.ResourceContent(view))
+		return
+	}
+	h.renderPage(w, r, http.StatusOK, afschrijftemplates.ResourcePage(view))
 }
 
 func (h *Handler) ReservationPopup(w http.ResponseWriter, r *http.Request) {
@@ -700,6 +852,12 @@ func (h *Handler) NewReservation(w http.ResponseWriter, r *http.Request) {
 		Date:      date,
 		StartSlot: 12,
 		EndSlot:   14,
+	}
+	if rawStart := strings.TrimSpace(r.URL.Query().Get("start")); rawStart != "" {
+		if startSlot, err := afschrijfdomain.ParseSlot(rawStart); err == nil && startSlot >= 0 && startSlot < afschrijfdomain.SlotsPerDay {
+			input.StartSlot = startSlot
+			input.EndSlot = startSlot + 1
+		}
 	}
 	if rawObject := strings.TrimSpace(r.URL.Query().Get("object")); rawObject != "" {
 		if id, err := strconv.ParseUint(rawObject, 10, 64); err == nil && id > 0 {

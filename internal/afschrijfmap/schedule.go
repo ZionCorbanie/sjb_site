@@ -33,6 +33,7 @@ const (
 const (
 	RecurrenceNone     = ""
 	RecurrenceDaily    = "daily"
+	RecurrenceWeekdays = "weekdays"
 	RecurrenceWeekly   = "weekly"
 	RecurrenceBiweekly = "biweekly"
 	RecurrenceMonthly  = "monthly"
@@ -161,6 +162,7 @@ func RecurrenceOptions() []RecurrenceOption {
 	return []RecurrenceOption{
 		{Value: RecurrenceNone, Label: "Niet herhalen"},
 		{Value: RecurrenceDaily, Label: "Dagelijks"},
+		{Value: RecurrenceWeekdays, Label: "Op weekdagen (ma–vr)"},
 		{Value: RecurrenceWeekly, Label: "Wekelijks"},
 		{Value: RecurrenceBiweekly, Label: "Om de week"},
 		{Value: RecurrenceMonthly, Label: "Maandelijks"},
@@ -188,7 +190,7 @@ func RecurrenceDates(startDate, recurrence, untilDate string) ([]string, error) 
 		return []string{start.Format("2006-01-02")}, nil
 	}
 	switch recurrence {
-	case RecurrenceDaily, RecurrenceWeekly, RecurrenceBiweekly, RecurrenceMonthly:
+	case RecurrenceDaily, RecurrenceWeekdays, RecurrenceWeekly, RecurrenceBiweekly, RecurrenceMonthly:
 	default:
 		return nil, errors.New("Kies een geldige herhaling.")
 	}
@@ -215,6 +217,8 @@ func RecurrenceDates(startDate, recurrence, untilDate string) ([]string, error) 
 		switch recurrence {
 		case RecurrenceDaily:
 			matches = true
+		case RecurrenceWeekdays:
+			matches = day.Weekday() != time.Saturday && day.Weekday() != time.Sunday
 		case RecurrenceWeekly:
 			matches = diff%7 == 0
 		case RecurrenceBiweekly:

@@ -56,31 +56,55 @@ templ ScheduleGrid(view ScheduleView) {
 							}
 						</div>
 						<div class="relative h-14 shrink-0" style={ ScheduleTimelineBackdropStyle() }>
-							for _, block := range row.Blocks {
-								<button
-									type="button"
-									hx-get={ block.DetailURL }
-									hx-target="body"
-									hx-swap="beforeend"
-									class={ blockClass(block.Status) }
-									style={ block.Style }
-									title={ block.Tooltip }
-								>
-									<span class="block truncate text-[11px] font-semibold leading-tight">{ block.Title }</span>
-									if block.IsBlock {
-										if block.Title != "Geblokkeerd" {
-											<span class="block truncate text-[10px] leading-tight opacity-80">Geblokkeerd</span>
-										}
-									} else {
-										<span class="block truncate text-[10px] leading-tight opacity-80">{ block.RequesterName }</span>
+							if row.ReserveDate != "" && row.ReserveResourceID != 0 {
+								for slot := 0; slot < afschrijfdomain.SlotsPerDay; slot++ {
+									if SlotIsFree(row.Blocks, slot) {
+										<a
+											href={ templ.URL(NewReservationURL(row.ReserveDate, slot, row.ReserveResourceID)) }
+											class="absolute top-0 bottom-0 z-0 cursor-pointer transition-colors hover:bg-red-50/80"
+											style={ SlotCellStyle(slot) }
+											title={ fmt.Sprintf("Reserveer om %s", afschrijfdomain.SlotLabel(slot)) }
+											aria-label={ fmt.Sprintf("Reserveer om %s", afschrijfdomain.SlotLabel(slot)) }
+											tabindex="-1"
+										></a>
 									}
-								</button>
+								}
+							}
+							for _, block := range row.Blocks {
+								if block.DetailURL != "" {
+									<button
+										type="button"
+										hx-get={ block.DetailURL }
+										hx-target="body"
+										hx-swap="beforeend"
+										class={ blockClass(block.Status) }
+										style={ block.Style }
+										title={ block.Tooltip }
+									>
+										@scheduleBlockContent(block)
+									</button>
+								} else {
+									<div class={ blockClass(block.Status) } style={ block.Style } title={ block.Tooltip }>
+										@scheduleBlockContent(block)
+									</div>
+								}
 							}
 						</div>
 					</div>
 				}
 			</div>
 		</div>
+	}
+}
+
+templ scheduleBlockContent(block ScheduleBlockView) {
+	<span class="block truncate text-[11px] font-semibold leading-tight">{ block.Title }</span>
+	if block.IsBlock {
+		if block.Title != "Geblokkeerd" {
+			<span class="block truncate text-[10px] leading-tight opacity-80">Geblokkeerd</span>
+		}
+	} else {
+		<span class="block truncate text-[10px] leading-tight opacity-80">{ block.RequesterName }</span>
 	}
 }
 
@@ -97,55 +121,126 @@ templ DayPage(view DayPageView) {
 		</div>
 
 		@components.PageSection("Dagoverzicht", "") {
-			<div class="flex flex-wrap items-end justify-between gap-4">
-				<div class="flex flex-wrap items-center gap-2">
-					<a href={ templ.URL("/leden/afschrijfmap?datum=" + view.PrevDate) } class="inline-flex size-9 items-center justify-center rounded-md border border-stone-300 text-neutral-600 hover:border-red-300 hover:text-red-700" aria-label="Vorige dag">←</a>
-					<form method="get" action="/leden/afschrijfmap" class="flex items-center gap-2">
-						<label for="afschrijf-datum" class="sr-only">Datum</label>
-						<input id="afschrijf-datum" type="date" name="datum" value={ view.Date } class="rounded-md border border-stone-300 px-2 py-1 text-sm text-neutral-800"/>
-						<button type="submit" class="cursor-pointer rounded-md border border-stone-300 px-3 py-1 text-sm font-medium text-neutral-700 hover:border-red-300 hover:text-red-700">Ga</button>
-					</form>
-					<a href={ templ.URL("/leden/afschrijfmap?datum=" + view.NextDate) } class="inline-flex size-9 items-center justify-center rounded-md border border-stone-300 text-neutral-600 hover:border-red-300 hover:text-red-700" aria-label="Volgende dag">→</a>
-					<a href="/leden/afschrijfmap" class="link text-sm">Vandaag</a>
-				</div>
-				<h3 class="text-lg font-semibold text-neutral-900">{ view.DateLabel }</h3>
-			</div>
-			@CalendarLegend()
-			@ScheduleGrid(view.Schedule)
-			<p class="text-xs text-neutral-500">De tijdlijn loopt van 10:00 tot 10:00 de volgende ochtend. Klik op een blok voor de details.</p>
+			@DayContent(view)
 		}
 	}
+}
+
+templ DayContent(view DayPageView) {
+	<div id="afschrijfmap-day-content" class="space-y-4">
+		<div class="flex flex-wrap items-end justify-between gap-4">
+			<div class="flex flex-wrap items-center gap-2">
+				<a
+					href={ templ.URL("/leden/afschrijfmap?datum=" + view.PrevDate) }
+					hx-get={ "/leden/afschrijfmap?datum=" + view.PrevDate }
+					hx-target="#afschrijfmap-day-content"
+					hx-swap="outerHTML"
+					hx-push-url="true"
+					class="inline-flex size-9 items-center justify-center rounded-md border border-stone-300 text-neutral-600 hover:border-red-300 hover:text-red-700"
+					aria-label="Vorige dag"
+				>←</a>
+				<form id="afschrijfmap-day-form" method="get" action="/leden/afschrijfmap" hx-get="/leden/afschrijfmap" hx-target="#afschrijfmap-day-content" hx-swap="outerHTML" hx-push-url="true" class="flex items-center gap-2">
+					<label for="afschrijf-datum" class="sr-only">Datum</label>
+					<input
+						id="afschrijf-datum"
+						type="date"
+						name="datum"
+						value={ view.Date }
+						hx-get="/leden/afschrijfmap"
+						hx-trigger="change"
+						hx-target="#afschrijfmap-day-content"
+						hx-swap="outerHTML"
+						hx-push-url="true"
+						hx-include="#afschrijfmap-day-form"
+						class="rounded-md border border-stone-300 px-2 py-1 text-sm text-neutral-800"
+					/>
+					<button type="submit" class="cursor-pointer rounded-md border border-stone-300 px-3 py-1 text-sm font-medium text-neutral-700 hover:border-red-300 hover:text-red-700">Ga</button>
+				</form>
+				<a
+					href={ templ.URL("/leden/afschrijfmap?datum=" + view.NextDate) }
+					hx-get={ "/leden/afschrijfmap?datum=" + view.NextDate }
+					hx-target="#afschrijfmap-day-content"
+					hx-swap="outerHTML"
+					hx-push-url="true"
+					class="inline-flex size-9 items-center justify-center rounded-md border border-stone-300 text-neutral-600 hover:border-red-300 hover:text-red-700"
+					aria-label="Volgende dag"
+				>→</a>
+				<a href="/leden/afschrijfmap" hx-get="/leden/afschrijfmap" hx-target="#afschrijfmap-day-content" hx-swap="outerHTML" hx-push-url="true" class="link text-sm">Vandaag</a>
+			</div>
+			<h3 class="text-lg font-semibold text-neutral-900">{ view.DateLabel }</h3>
+		</div>
+		@CalendarLegend()
+		@ScheduleGrid(view.Schedule)
+		<p class="text-xs text-neutral-500">De tijdlijn loopt van 10:00 tot 10:00 de volgende ochtend. Klik op een leeg vakje om direct voor dat object en tijdstip te reserveren; klik op een blok voor de details.</p>
+	</div>
 }
 
 templ ResourcePage(view ResourcePageView) {
 	@templates.ContentLayout(view.Resource.Name, "Bekijk in één oogopslag welke dagen en tijden dit object beschikbaar, gereserveerd of geblokkeerd is.", "/static/img/commissie2.jpg") {
 		<div class="flex flex-wrap items-center justify-between gap-3">
-			<a href={ templ.URL("/leden/afschrijfmap?datum=" + view.StartDate) } class="link text-sm font-medium">Terug naar de afschrijfmap</a>
-			if view.Resource.Active {
-				@components.ButtonLink("Dit object reserveren", fmt.Sprintf("/leden/afschrijfmap/nieuw?datum=%s&object=%d", view.NewDate, view.Resource.ID), templ.Attributes{})
-			} else {
+			<a href="/leden/afschrijfmap" class="link text-sm font-medium">Terug naar de afschrijfmap</a>
+			if !view.Resource.Active {
 				<span class="inline-flex items-center rounded-full bg-stone-200 px-3 py-1 text-sm font-medium text-stone-700">Dit object is momenteel inactief</span>
 			}
 		</div>
 
 		@components.PageSection("Beschikbaarheid", "") {
-			<div class="flex flex-wrap items-end justify-between gap-4">
-				<div class="flex flex-wrap items-center gap-2">
-					<a href={ templ.URL("/leden/afschrijfmap/object/" + fmt.Sprintf("%d", view.Resource.ID) + "?start=" + view.PrevStart) } class="inline-flex size-9 items-center justify-center rounded-md border border-stone-300 text-neutral-600 hover:border-red-300 hover:text-red-700" aria-label="Vorige periode">←</a>
-					<form method="get" action={ fmt.Sprintf("/leden/afschrijfmap/object/%d", view.Resource.ID) } class="flex items-center gap-2">
-						<label for="afschrijf-start" class="sr-only">Startdatum</label>
-						<input id="afschrijf-start" type="date" name="start" value={ view.StartDate } class="rounded-md border border-stone-300 px-2 py-1 text-sm text-neutral-800"/>
-						<button type="submit" class="cursor-pointer rounded-md border border-stone-300 px-3 py-1 text-sm font-medium text-neutral-700 hover:border-red-300 hover:text-red-700">Ga</button>
-					</form>
-					<a href={ templ.URL("/leden/afschrijfmap/object/" + fmt.Sprintf("%d", view.Resource.ID) + "?start=" + view.NextStart) } class="inline-flex size-9 items-center justify-center rounded-md border border-stone-300 text-neutral-600 hover:border-red-300 hover:text-red-700" aria-label="Volgende periode">→</a>
-				</div>
-				<h3 class="text-lg font-semibold text-neutral-900">{ view.RangeLabel }</h3>
-			</div>
-			@CalendarLegend()
-			@ScheduleGrid(view.Schedule)
-			<p class="text-xs text-neutral-500">De tijdlijn loopt per dag van 10:00 tot 10:00 de volgende ochtend.</p>
+			@ResourceContent(view)
 		}
 	}
+}
+
+templ ResourceContent(view ResourcePageView) {
+	<div id="afschrijfmap-resource-content" class="space-y-4">
+		<div class="flex flex-wrap items-end justify-between gap-4">
+			<div class="flex flex-wrap items-center gap-2">
+				<a
+					href={ templ.URL("/leden/afschrijfmap/object/" + fmt.Sprintf("%d", view.Resource.ID) + "?start=" + view.PrevStart) }
+					hx-get={ fmt.Sprintf("/leden/afschrijfmap/object/%d?start=%s", view.Resource.ID, view.PrevStart) }
+					hx-target="#afschrijfmap-resource-content"
+					hx-swap="outerHTML"
+					hx-push-url="true"
+					class="inline-flex size-9 items-center justify-center rounded-md border border-stone-300 text-neutral-600 hover:border-red-300 hover:text-red-700"
+					aria-label="Vorige periode"
+				>←</a>
+				<form id="afschrijfmap-resource-form" method="get" action={ fmt.Sprintf("/leden/afschrijfmap/object/%d", view.Resource.ID) } hx-get={ fmt.Sprintf("/leden/afschrijfmap/object/%d", view.Resource.ID) } hx-target="#afschrijfmap-resource-content" hx-swap="outerHTML" hx-push-url="true" class="flex items-center gap-2">
+					<label for="afschrijf-start" class="sr-only">Startdatum</label>
+					<input
+						id="afschrijf-start"
+						type="date"
+						name="start"
+						value={ view.StartDate }
+						hx-get={ fmt.Sprintf("/leden/afschrijfmap/object/%d", view.Resource.ID) }
+						hx-trigger="change"
+						hx-target="#afschrijfmap-resource-content"
+						hx-swap="outerHTML"
+						hx-push-url="true"
+						hx-include="#afschrijfmap-resource-form"
+						class="rounded-md border border-stone-300 px-2 py-1 text-sm text-neutral-800"
+					/>
+					<button type="submit" class="cursor-pointer rounded-md border border-stone-300 px-3 py-1 text-sm font-medium text-neutral-700 hover:border-red-300 hover:text-red-700">Ga</button>
+				</form>
+				<a
+					href={ templ.URL("/leden/afschrijfmap/object/" + fmt.Sprintf("%d", view.Resource.ID) + "?start=" + view.NextStart) }
+					hx-get={ fmt.Sprintf("/leden/afschrijfmap/object/%d?start=%s", view.Resource.ID, view.NextStart) }
+					hx-target="#afschrijfmap-resource-content"
+					hx-swap="outerHTML"
+					hx-push-url="true"
+					class="inline-flex size-9 items-center justify-center rounded-md border border-stone-300 text-neutral-600 hover:border-red-300 hover:text-red-700"
+					aria-label="Volgende periode"
+				>→</a>
+			</div>
+			<div class="flex flex-wrap items-center gap-3">
+				<h3 class="text-lg font-semibold text-neutral-900">{ view.RangeLabel }</h3>
+				if view.Resource.Active {
+					@components.ButtonLink("Dit object reserveren", fmt.Sprintf("/leden/afschrijfmap/nieuw?datum=%s&object=%d", view.NewDate, view.Resource.ID), templ.Attributes{})
+				}
+			</div>
+		</div>
+		@CalendarLegend()
+		@ScheduleGrid(view.Schedule)
+		<p class="text-xs text-neutral-500">De tijdlijn loopt per dag van 10:00 tot 10:00 de volgende ochtend. Klik op een leeg vakje om voor die dag en tijd direct te reserveren.</p>
+	</div>
 }
 
 templ MyReservationsPage(view MyReservationsView) {
@@ -235,16 +330,41 @@ templ ReservationFormPage(view ReservationFormView) {
 			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.ErrorMessage }</div>
 		}
 
-		<form method="post" action={ reservationFormAction(view) } class="space-y-8">
+		<form id="reservation-form" method="post" action={ reservationFormAction(view) } class="space-y-8">
+			if !view.IsNew {
+				<input type="hidden" name="reservation_id" value={ fmt.Sprintf("%d", view.ReservationID) }/>
+			}
 			@components.PageSection("Wanneer", "De afschrijfmap-dag loopt van 10:00 tot 10:00 de volgende ochtend.") {
 				<div class="grid gap-4 md:grid-cols-3">
 					<div>
 						<label for="reservation-date" class="block text-sm/6 font-medium text-gray-900">Datum</label>
-						<input id="reservation-date" name="datum" type="date" required value={ view.Date } class={ components.AdminFieldInputClass }/>
+						<input
+							id="reservation-date"
+							name="datum"
+							type="date"
+							required
+							value={ view.Date }
+							hx-post="/leden/afschrijfmap/voorbeeld"
+							hx-trigger="change"
+							hx-target="#reservation-preview"
+							hx-swap="outerHTML"
+							hx-include="#reservation-form"
+							class={ components.AdminFieldInputClass }
+						/>
 					</div>
 					<div>
 						<label for="reservation-start" class="block text-sm/6 font-medium text-gray-900">Van</label>
-						<select id="reservation-start" name="start" required class={ components.AdminFieldInputClass }>
+						<select
+							id="reservation-start"
+							name="start"
+							required
+							hx-post="/leden/afschrijfmap/voorbeeld"
+							hx-trigger="change"
+							hx-target="#reservation-preview"
+							hx-swap="outerHTML"
+							hx-include="#reservation-form"
+							class={ components.AdminFieldInputClass }
+						>
 							for _, option := range view.StartOptions {
 								<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
 							}
@@ -252,7 +372,17 @@ templ ReservationFormPage(view ReservationFormView) {
 					</div>
 					<div>
 						<label for="reservation-end" class="block text-sm/6 font-medium text-gray-900">Tot</label>
-						<select id="reservation-end" name="eind" required class={ components.AdminFieldInputClass }>
+						<select
+							id="reservation-end"
+							name="eind"
+							required
+							hx-post="/leden/afschrijfmap/voorbeeld"
+							hx-trigger="change"
+							hx-target="#reservation-preview"
+							hx-swap="outerHTML"
+							hx-include="#reservation-form"
+							class={ components.AdminFieldInputClass }
+						>
 							for _, option := range view.EndOptions {
 								<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
 							}
@@ -284,11 +414,26 @@ templ ReservationFormPage(view ReservationFormView) {
 				<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
 					for _, resource := range view.Resources {
 						<label class="flex cursor-pointer items-center gap-2 rounded-md border border-stone-200 px-3 py-2 text-sm text-neutral-800 hover:border-red-300">
-							<input type="checkbox" name="resources" value={ fmt.Sprintf("%d", resource.ID) } checked?={ resource.Checked } class="size-4 rounded border-stone-300 text-red-600 focus:ring-red-600"/>
+							<input
+								type="checkbox"
+								name="resources"
+								value={ fmt.Sprintf("%d", resource.ID) }
+								checked?={ resource.Checked }
+								hx-post="/leden/afschrijfmap/voorbeeld"
+								hx-trigger="change"
+								hx-target="#reservation-preview"
+								hx-swap="outerHTML"
+								hx-include="#reservation-form"
+								class="size-4 rounded border-stone-300 text-red-600 focus:ring-red-600"
+							/>
 							<span>{ resource.Name }</span>
 						</label>
 					}
 				</div>
+			}
+
+			@components.PageSection("Voorbeeld", "Zo past jouw afschrijving in het blokkenschema.") {
+				@ReservationPreview(view.Preview)
 			}
 
 			@components.PageSection("Aanvraaggegevens", "") {
@@ -321,6 +466,41 @@ templ ReservationFormPage(view ReservationFormView) {
 			</div>
 		</form>
 	}
+}
+
+templ ReservationPreview(view ReservationPreviewView) {
+	<div id="reservation-preview" class="space-y-3 rounded-md border border-stone-200 bg-stone-50 p-4">
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<h3 class="text-base font-semibold text-neutral-900">Jouw afschrijving in de planning</h3>
+			if view.Summary != "" {
+				<span class="text-sm text-neutral-600">{ view.Summary }</span>
+			}
+		</div>
+		if view.Message != "" {
+			<p class="text-sm text-neutral-600">{ view.Message }</p>
+		} else {
+			<div class="flex flex-wrap items-center gap-4 text-xs text-neutral-600">
+				<span class="inline-flex items-center gap-1.5">
+					<span class="size-3 rounded-sm border border-red-500 bg-red-100"></span>
+					Goedgekeurd
+				</span>
+				<span class="inline-flex items-center gap-1.5">
+					<span class="size-3 rounded-sm border border-amber-400 bg-amber-100"></span>
+					Aangevraagd
+				</span>
+				<span class="inline-flex items-center gap-1.5">
+					<span class="size-3 rounded-sm border border-stone-400 bg-stone-200"></span>
+					Geblokkeerd
+				</span>
+				<span class="inline-flex items-center gap-1.5">
+					<span class="size-3 rounded-sm border-2 border-dashed border-blue-600 bg-blue-500/25"></span>
+					Jouw afschrijving
+				</span>
+			</div>
+			@ScheduleGrid(view.Schedule)
+			<p class="text-xs text-neutral-500">De blauwe blokken tonen waar jouw reservering in het schema komt te staan.</p>
+		}
+	</div>
 }
 
 templ ReservationPopup(view ReservationDetailView) {
