@@ -20,6 +20,9 @@ templ MemberHubPage() {
 				if middleware.IsAdmin(ctx) || middleware.HasPermission(ctx, "media.bromtols.manage") {
 					@components.LinkCard("icon-[material-symbols-light--auto-stories-outline]", "Bromtols beheren", "Upload en beheer de uitgaven van het verenigingsblad De Bromtol.", "/media/bromtol/beheer", "Open Bromtol-beheer")
 				}
+				if middleware.IsAdmin(ctx) {
+					@components.LinkCard("icon-[material-symbols-light--description-outline]", "Downloads beheren", "Beheer koppen, subkoppen en de laatste versie van documenten voor leden.", "/admin/downloads", "Open downloadbeheer")
+				}
 			</div>
 		}
 		@components.PageSection("Links voor leden", "") {

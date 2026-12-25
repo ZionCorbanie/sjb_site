@@ -288,13 +288,14 @@ func TestEnsureLayoutCreatesSubdirectoriesAndMigratesLegacyAlbums(t *testing.T) 
 	writeTestFile(t, filepath.Join(root, "oud", "foto.jpg"), "oud")
 	writeTestFile(t, filepath.Join(root, "2025", "gala", "foto.jpg"), "gala")
 	writeTestFile(t, filepath.Join(root, BromtolsDirectory, "bromtol.pdf"), "%PDF-1.4")
+	writeTestFile(t, filepath.Join(root, DownloadsDirectory, "document.pdf"), "%PDF-1.4")
 	writeTestFile(t, filepath.Join(root, MusicDirectory, "nummer.mp3"), "muziek")
 	writeTestFile(t, filepath.Join(root, UploadsDirectory, "user", "profiel.png"), "upload")
 
 	if err := service.EnsureLayout(); err != nil {
 		t.Fatalf("EnsureLayout: %v", err)
 	}
-	for _, name := range []string{AlbumsDirectory, BromtolsDirectory, MusicDirectory, UploadsDirectory} {
+	for _, name := range []string{AlbumsDirectory, BromtolsDirectory, DownloadsDirectory, MusicDirectory, UploadsDirectory} {
 		info, err := os.Stat(filepath.Join(root, name))
 		if err != nil || !info.IsDir() {
 			t.Fatalf("media root directory %q missing: %v", name, err)
@@ -307,6 +308,7 @@ func TestEnsureLayoutCreatesSubdirectoriesAndMigratesLegacyAlbums(t *testing.T) 
 		"albums/oud/foto.jpg",
 		"albums/2025/gala/foto.jpg",
 		"bromtols/bromtol.pdf",
+		"downloads/document.pdf",
 		"muziek/nummer.mp3",
 		"uploads/user/profiel.png",
 	} {

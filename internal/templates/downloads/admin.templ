@@ -1,0 +1,308 @@
+package downloads
+
+import (
+	"fmt"
+
+	"sjb_site/internal/templates/components"
+)
+
+templ AdminIndex(view AdminIndexView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			@components.AdminPageHeader("Downloads beheren", "Beheer koppen, subkoppen en de laatste versie van downloadbare documenten voor leden.")
+			<div class="flex flex-wrap items-center gap-4 text-sm">
+				<a href="/leden/downloads" class="link">Bekijk downloads</a>
+				<a href="/admin" class="link">Terug naar beheer</a>
+			</div>
+		</div>
+
+		if view.Saved {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Downloads opgeslagen.</div>
+		}
+		if view.Deleted {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Download(s) verwijderd.</div>
+		}
+
+		<div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-stone-200 pb-2">
+			<h2 class="text-lg font-medium text-neutral-900">Koppen en documenten</h2>
+			<a href="/admin/downloads/koppen/nieuw" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Nieuwe kop</a>
+		</div>
+
+		if len(view.Sections) == 0 {
+			@components.AdminEmptyState("Nog geen downloadkoppen aangemaakt.")
+		} else {
+			<div class="space-y-5">
+				for _, section := range view.Sections {
+					<div class="space-y-4 rounded-md border border-stone-200 p-4">
+						<div class="flex flex-wrap items-start justify-between gap-3">
+							<div class="min-w-0">
+								<h3 class="text-lg font-medium text-neutral-900">{ section.Section.Title }</h3>
+								if section.Section.Description != "" {
+									<p class="mt-0.5 text-sm text-neutral-500">{ section.Section.Description }</p>
+								}
+								<p class="mt-1 text-xs text-neutral-400">Volgorde: { section.Section.Position }</p>
+							</div>
+							<div class="flex shrink-0 flex-wrap items-center gap-4 text-sm">
+								<a href={ templ.URL(fmt.Sprintf("/admin/downloads/koppen/%d", section.Section.ID)) } class="text-neutral-600 hover:text-red-700 hover:underline">Bewerken</a>
+								<form method="post" action={ fmt.Sprintf("/admin/downloads/koppen/%d/delete", section.Section.ID) } onsubmit="return confirm('Weet je zeker dat je deze kop met alle subkoppen en downloads wilt verwijderen? De bestanden worden ook verwijderd.')">
+									<button type="submit" class="cursor-pointer text-red-600 hover:text-red-700 hover:underline">Verwijderen</button>
+								</form>
+							</div>
+						</div>
+
+						if len(section.Subsections) == 0 {
+							<p class="text-sm text-neutral-500">Nog geen subkoppen in deze kop.</p>
+						}
+						for _, subsection := range section.Subsections {
+							<div class="space-y-3 rounded-md bg-stone-50 p-3">
+								<div class="flex flex-wrap items-start justify-between gap-3">
+									<div>
+										<h4 class="font-medium text-neutral-900">{ subsection.Subsection.Title }</h4>
+										<p class="text-xs text-neutral-400">Volgorde: { subsection.Subsection.Position }</p>
+									</div>
+									<div class="flex flex-wrap items-center gap-4 text-sm">
+										<a href={ templ.URL(fmt.Sprintf("/admin/downloads/subkoppen/%d/downloads/nieuw", subsection.Subsection.ID)) } class="font-medium text-red-600 hover:text-red-700 hover:underline">Document toevoegen</a>
+										<a href={ templ.URL(fmt.Sprintf("/admin/downloads/subkoppen/%d", subsection.Subsection.ID)) } class="text-neutral-600 hover:text-red-700 hover:underline">Bewerken</a>
+										<form method="post" action={ fmt.Sprintf("/admin/downloads/subkoppen/%d/delete", subsection.Subsection.ID) } onsubmit="return confirm('Weet je zeker dat je deze subkop met alle downloads wilt verwijderen? De bestanden worden ook verwijderd.')">
+											<button type="submit" class="cursor-pointer text-red-600 hover:text-red-700 hover:underline">Verwijderen</button>
+										</form>
+									</div>
+								</div>
+
+								if len(subsection.Downloads) == 0 {
+									<p class="text-sm text-neutral-500">Nog geen documenten in deze subkop.</p>
+								} else {
+									<div class="divide-y divide-stone-200 border-t border-stone-200">
+										for _, item := range subsection.Downloads {
+											<div class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+												<div class="min-w-0">
+													<p class="font-medium text-neutral-900">{ item.Download.Title }</p>
+													if item.Download.Description != "" {
+														<p class="mt-0.5 text-sm text-neutral-500">{ item.Download.Description }</p>
+													}
+													<p class="mt-0.5 break-all text-xs text-neutral-500">
+														{ item.KindLabel } · { item.SizeLabel } · { item.Download.OriginalName }
+														if item.UpdatedLabel != "" {
+															<span> · bijgewerkt { item.UpdatedLabel }</span>
+														}
+													</p>
+												</div>
+												<div class="flex shrink-0 flex-wrap items-center gap-4 text-sm">
+													<a href={ templ.URL(item.DownloadURL) } target="_blank" rel="noopener" class="text-neutral-600 hover:text-red-700 hover:underline">Download</a>
+													<a href={ templ.URL(fmt.Sprintf("/admin/downloads/documenten/%d", item.Download.ID)) } class="text-neutral-600 hover:text-red-700 hover:underline">Bewerken</a>
+													<form method="post" action={ fmt.Sprintf("/admin/downloads/documenten/%d/delete", item.Download.ID) } onsubmit="return confirm('Weet je zeker dat je dit document wilt verwijderen? Het bestand wordt ook verwijderd.')">
+														<button type="submit" class="cursor-pointer text-red-600 hover:text-red-700 hover:underline">Verwijderen</button>
+													</form>
+												</div>
+											</div>
+										}
+									</div>
+								}
+							</div>
+						}
+						<a href={ templ.URL(fmt.Sprintf("/admin/downloads/koppen/%d/subkoppen/nieuw", section.Section.ID)) } class="inline-flex text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Subkop toevoegen</a>
+					</div>
+				}
+			</div>
+		}
+	</div>
+}
+
+templ AdminSectionForm(view AdminSectionFormView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			if view.IsNew {
+				@components.AdminPageHeader("Nieuwe downloadkop", "Maak een hoofdkop voor documenten, bijvoorbeeld statuten en reglementen of handleidingen.")
+			} else {
+				@components.AdminPageHeader("Downloadkop bewerken", "Pas de titel, omschrijving of volgorde van deze kop aan.")
+			}
+			<a href="/admin/downloads" class="text-sm link">Terug naar downloads</a>
+		</div>
+
+		if view.ErrorMessage != "" {
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.ErrorMessage }</div>
+		}
+
+		<form method="post" action={ downloadSectionAction(view) } class="space-y-6">
+			<section class="space-y-4 rounded-md border border-stone-200 p-4">
+				<h2 class="text-lg font-medium text-neutral-900">Kopgegevens</h2>
+				<div>
+					<label for="download-section-title" class="block text-sm/6 font-medium text-gray-900">Titel</label>
+					<input id="download-section-title" name="title" type="text" required maxlength="255" value={ view.Section.Title } placeholder="Bijvoorbeeld: Statuten en reglementen" class={ components.AdminFieldInputClass }/>
+				</div>
+				<div>
+					<label for="download-section-description" class="block text-sm/6 font-medium text-gray-900">Omschrijving</label>
+					<textarea id="download-section-description" name="description" rows="2" maxlength="512" placeholder="Optionele toelichting onder de kop" class={ components.AdminFieldInputClass }>{ view.Section.Description }</textarea>
+				</div>
+				<div>
+					<label for="download-section-position" class="block text-sm/6 font-medium text-gray-900">Volgorde</label>
+					<input id="download-section-position" name="position" type="number" min="0" max="99999" value={ view.Position } class={ components.AdminFieldInputClass }/>
+					<p class="mt-1 text-xs text-neutral-500">Lagere nummers staan bovenaan.</p>
+				</div>
+			</section>
+
+			<div class="flex flex-wrap items-center gap-4">
+				@components.SubmitButton(sectionFormSubmitLabel(view.IsNew), templ.Attributes{})
+				<a href="/admin/downloads" class="text-sm link">Annuleren</a>
+			</div>
+		</form>
+
+		if !view.IsNew {
+			<form method="post" action={ fmt.Sprintf("/admin/downloads/koppen/%d/delete", view.Section.ID) } onsubmit="return confirm('Weet je zeker dat je deze kop met alle subkoppen en downloads wilt verwijderen? De bestanden worden ook verwijderd.')">
+				<button type="submit" class="cursor-pointer text-sm text-red-600 hover:text-red-700 hover:underline">Kop verwijderen</button>
+			</form>
+		}
+	</div>
+}
+
+templ AdminSubsectionForm(view AdminSubsectionFormView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			if view.IsNew {
+				@components.AdminPageHeader("Nieuwe subkop", "Maak een subkop onder een bestaande downloadkop.")
+			} else {
+				@components.AdminPageHeader("Subkop bewerken", "Pas de titel of volgorde van deze subkop aan.")
+			}
+			<a href="/admin/downloads" class="text-sm link">Terug naar downloads</a>
+		</div>
+
+		if view.ErrorMessage != "" {
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.ErrorMessage }</div>
+		}
+
+		<form method="post" action={ downloadSubsectionAction(view) } class="space-y-6">
+			<section class="space-y-4 rounded-md border border-stone-200 p-4">
+				<h2 class="text-lg font-medium text-neutral-900">Subkopgegevens</h2>
+				<p class="text-sm text-neutral-500">Onder kop: <strong class="text-neutral-900">{ view.Section.Title }</strong></p>
+				<div>
+					<label for="download-subsection-title" class="block text-sm/6 font-medium text-gray-900">Titel</label>
+					<input id="download-subsection-title" name="title" type="text" required maxlength="255" value={ view.Subsection.Title } placeholder="Bijvoorbeeld: Privacy en gedrag" class={ components.AdminFieldInputClass }/>
+				</div>
+				<div>
+					<label for="download-subsection-position" class="block text-sm/6 font-medium text-gray-900">Volgorde</label>
+					<input id="download-subsection-position" name="position" type="number" min="0" max="99999" value={ view.Position } class={ components.AdminFieldInputClass }/>
+					<p class="mt-1 text-xs text-neutral-500">Lagere nummers staan bovenaan binnen de kop.</p>
+				</div>
+			</section>
+
+			<div class="flex flex-wrap items-center gap-4">
+				@components.SubmitButton(subsectionFormSubmitLabel(view.IsNew), templ.Attributes{})
+				<a href="/admin/downloads" class="text-sm link">Annuleren</a>
+			</div>
+		</form>
+
+		if !view.IsNew {
+			<form method="post" action={ fmt.Sprintf("/admin/downloads/subkoppen/%d/delete", view.Subsection.ID) } onsubmit="return confirm('Weet je zeker dat je deze subkop met alle downloads wilt verwijderen? De bestanden worden ook verwijderd.')">
+				<button type="submit" class="cursor-pointer text-sm text-red-600 hover:text-red-700 hover:underline">Subkop verwijderen</button>
+			</form>
+		}
+	</div>
+}
+
+templ AdminDownloadForm(view AdminDownloadFormView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			if view.IsNew {
+				@components.AdminPageHeader("Document toevoegen", "Voeg een downloadbaar document toe aan een subkop.")
+			} else {
+				@components.AdminPageHeader("Document bewerken", "Pas de titel, omschrijving of volgorde aan en vervang indien nodig het bestand.")
+			}
+			<a href="/admin/downloads" class="text-sm link">Terug naar downloads</a>
+		</div>
+
+		if view.ErrorMessage != "" {
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.ErrorMessage }</div>
+		}
+
+		<form method="post" action={ downloadFormAction(view) } enctype="multipart/form-data" class="space-y-6">
+			<section class="space-y-4 rounded-md border border-stone-200 p-4">
+				<h2 class="text-lg font-medium text-neutral-900">Documentgegevens</h2>
+				<p class="text-sm text-neutral-500">Kop: <strong class="text-neutral-900">{ view.Section.Title }</strong> · Subkop: <strong class="text-neutral-900">{ view.Subsection.Title }</strong></p>
+				<div>
+					<label for="download-title" class="block text-sm/6 font-medium text-gray-900">Titel</label>
+					<input id="download-title" name="title" type="text" required maxlength="255" value={ view.Download.Title } placeholder="Bijvoorbeeld: Privacyverklaring" class={ components.AdminFieldInputClass }/>
+				</div>
+				<div>
+					<label for="download-description" class="block text-sm/6 font-medium text-gray-900">Omschrijving</label>
+					<textarea id="download-description" name="description" rows="2" maxlength="512" placeholder="Optionele toelichting bij het document" class={ components.AdminFieldInputClass }>{ view.Download.Description }</textarea>
+				</div>
+				<div>
+					<label for="download-position" class="block text-sm/6 font-medium text-gray-900">Volgorde</label>
+					<input id="download-position" name="position" type="number" min="0" max="99999" value={ view.Position } class={ components.AdminFieldInputClass }/>
+					<p class="mt-1 text-xs text-neutral-500">Lagere nummers staan bovenaan binnen de subkop.</p>
+				</div>
+				if !view.IsNew {
+					<div class="rounded-md bg-stone-50 p-3">
+						<span class="block text-sm/6 font-medium text-gray-900">Huidig bestand</span>
+						<p class="break-all text-sm text-neutral-700">{ view.Download.OriginalName }</p>
+						<p class="mt-0.5 text-xs text-neutral-500">
+							{ view.CurrentKindLabel } · { view.CurrentSizeLabel }
+							if view.CurrentUpdatedLabel != "" {
+								<span> · bijgewerkt { view.CurrentUpdatedLabel }</span>
+							}
+						</p>
+						<a href={ templ.URL(view.CurrentDownloadURL) } target="_blank" rel="noopener" class="mt-2 inline-flex items-center gap-1 text-sm text-red-600 hover:text-red-700 hover:underline">
+							Bekijk huidig bestand
+							<span class="size-4 icon-[material-symbols-light--open-in-new-rounded]"></span>
+						</a>
+					</div>
+				}
+				<div>
+					<label for="download-file" class="block text-sm/6 font-medium text-gray-900">Bestand</label>
+					<input id="download-file" name="file" type="file" required?={ view.IsNew } accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt,.csv" class={ components.AdminFieldInputClass }/>
+					if view.IsNew {
+						<p class="mt-1 text-xs text-neutral-500">Maximaal 512 MB. Ondersteunde documenten: PDF, Word, Excel, PowerPoint, OpenDocument, RTF, TXT en CSV.</p>
+					} else {
+						<p class="mt-1 text-xs text-neutral-500">Laat leeg om het huidige bestand te behouden. Kies een nieuw bestand om de download te vervangen; het oude bestand wordt dan verwijderd.</p>
+					}
+				</div>
+			</section>
+
+			<div class="flex flex-wrap items-center gap-4">
+				@components.SubmitButton(downloadFormSubmitLabel(view.IsNew), templ.Attributes{})
+				<a href="/admin/downloads" class="text-sm link">Annuleren</a>
+			</div>
+		</form>
+
+		if !view.IsNew {
+			<form method="post" action={ fmt.Sprintf("/admin/downloads/documenten/%d/delete", view.Download.ID) } onsubmit="return confirm('Weet je zeker dat je dit document wilt verwijderen? Het bestand wordt ook verwijderd.')">
+				<button type="submit" class="cursor-pointer text-sm text-red-600 hover:text-red-700 hover:underline">Document verwijderen</button>
+			</form>
+		}
+	</div>
+}
+
+func downloadSectionAction(view AdminSectionFormView) string {
+	if view.IsNew {
+		return "/admin/downloads/koppen"
+	}
+	return fmt.Sprintf("/admin/downloads/koppen/%d", view.Section.ID)
+}
+
+func downloadSubsectionAction(view AdminSubsectionFormView) string {
+	if view.IsNew {
+		return fmt.Sprintf("/admin/downloads/koppen/%d/subkoppen", view.Section.ID)
+	}
+	return fmt.Sprintf("/admin/downloads/subkoppen/%d", view.Subsection.ID)
+}
+
+func sectionFormSubmitLabel(isNew bool) string {
+	if isNew {
+		return "Kop aanmaken"
+	}
+	return "Kop opslaan"
+}
+
+func subsectionFormSubmitLabel(isNew bool) string {
+	if isNew {
+		return "Subkop aanmaken"
+	}
+	return "Subkop opslaan"
+}
+
+func downloadFormSubmitLabel(isNew bool) string {
+	if isNew {
+		return "Document toevoegen"
+	}
+	return "Document opslaan"
+}

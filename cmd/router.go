@@ -10,6 +10,7 @@ import (
 	"sjb_site/internal/handlers/auth"
 	beerhandler "sjb_site/internal/handlers/beer"
 	"sjb_site/internal/handlers/content"
+	downloadhandler "sjb_site/internal/handlers/downloads"
 	"sjb_site/internal/handlers/forms"
 	mediahandler "sjb_site/internal/handlers/media"
 	"sjb_site/internal/handlers/pages"
@@ -188,11 +189,16 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 			GroupStore:     s.groups,
 			GroupUserStore: s.groupUsers,
 		})
+		downloadMemberHandler := downloadhandler.NewHandler(downloadhandler.HandlerParams{
+			DownloadStore: s.downloads,
+			Files:         d.mediaFiles,
+		})
 
 		r.Route("/leden", func(r chi.Router) {
 			r.Get("/", handlers.StaticPage(pagetemplates.MemberHubPage()))
 			r.Get("/help", handlers.StaticPage(pagetemplates.MemberHelpPage()))
-			r.Get("/downloads", handlers.StaticPage(pagetemplates.MemberDownloadsPage()))
+			r.Get("/downloads", downloadMemberHandler.Index)
+			r.Get("/downloads/bestand/{downloadId}", downloadMemberHandler.File)
 			r.Get("/afschrijfmap", handlers.StaticPage(pagetemplates.MemberAfschrijfmapPage()))
 			r.Get("/beer-en-pas", beerHandler.Personal)
 			r.Get("/beer-en-pas/export.csv", beerHandler.ExportPersonalCSV)
@@ -482,6 +488,30 @@ func registerAdminContentRoutes(r chi.Router, d routerDeps) {
 			r.Delete("/", handler.Delete)
 			r.Post("/activate", handler.Activate)
 		})
+	})
+
+	r.Route("/downloads", func(r chi.Router) {
+		handler := downloadhandler.NewManageHandler(downloadhandler.ManageHandlerParams{
+			DownloadStore: s.downloads,
+			Files:         d.mediaFiles,
+			ActivityStore: s.activity,
+		})
+		r.Get("/", handler.Index)
+		r.Get("/koppen/nieuw", handler.NewSection)
+		r.Post("/koppen", handler.CreateSection)
+		r.Get("/koppen/{sectionId}", handler.EditSection)
+		r.Post("/koppen/{sectionId}", handler.UpdateSection)
+		r.Post("/koppen/{sectionId}/delete", handler.DeleteSection)
+		r.Get("/koppen/{sectionId}/subkoppen/nieuw", handler.NewSubsection)
+		r.Post("/koppen/{sectionId}/subkoppen", handler.CreateSubsection)
+		r.Get("/subkoppen/{subsectionId}", handler.EditSubsection)
+		r.Post("/subkoppen/{subsectionId}", handler.UpdateSubsection)
+		r.Post("/subkoppen/{subsectionId}/delete", handler.DeleteSubsection)
+		r.Get("/subkoppen/{subsectionId}/downloads/nieuw", handler.NewDownload)
+		r.Post("/subkoppen/{subsectionId}/downloads", handler.CreateDownload)
+		r.Get("/documenten/{downloadId}", handler.EditDownload)
+		r.Post("/documenten/{downloadId}", handler.UpdateDownload)
+		r.Post("/documenten/{downloadId}/delete", handler.DeleteDownload)
 	})
 }
 

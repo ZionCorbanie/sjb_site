@@ -63,7 +63,7 @@ func MustOpen(dbName string) *gorm.DB {
 		panic(err)
 	}
 
-	err = db.AutoMigrate(&store.User{}, &store.Session{}, &store.PasswordResetToken{}, &store.Group{}, &store.GroupUser{}, &store.Parent{}, &store.ParentGroup{}, &store.Post{}, &store.Menu{}, &store.Comment{}, &store.Poll{}, &store.PollOption{}, &store.PollVote{}, &store.CalendarItem{}, &store.Promo{}, &store.ActivityLog{}, &store.SjaarschState{}, &store.Form{}, &store.FormSubmission{}, &store.Role{}, &store.RolePermission{}, &store.UserRole{}, &store.GroupRole{}, &store.BeerAccount{}, &store.BeerArticle{}, &store.BeerTransaction{}, &store.BeerSyncJob{}, &store.BeerSyncState{}, &store.MediaAlbum{}, &store.Bromtol{})
+	err = db.AutoMigrate(&store.User{}, &store.Session{}, &store.PasswordResetToken{}, &store.Group{}, &store.GroupUser{}, &store.Parent{}, &store.ParentGroup{}, &store.Post{}, &store.Menu{}, &store.Comment{}, &store.Poll{}, &store.PollOption{}, &store.PollVote{}, &store.CalendarItem{}, &store.Promo{}, &store.ActivityLog{}, &store.SjaarschState{}, &store.Form{}, &store.FormSubmission{}, &store.Role{}, &store.RolePermission{}, &store.UserRole{}, &store.GroupRole{}, &store.BeerAccount{}, &store.BeerArticle{}, &store.BeerTransaction{}, &store.BeerSyncJob{}, &store.BeerSyncState{}, &store.MediaAlbum{}, &store.Bromtol{}, &store.DownloadSection{}, &store.DownloadSubsection{}, &store.DownloadItem{})
 
 	if err != nil {
 		panic(err)

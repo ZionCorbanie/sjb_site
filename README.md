@@ -98,6 +98,7 @@ Media staan op een gemounte mediaopslag (mass storage). Zet `MEDIA_ROOT` op het 
 
 * `albums/` - albummappen met foto's en video's. De albummap in de database is relatief ten opzichte van deze map.
 * `bromtols/` - de PDF's van De Bromtol en hun gegenereerde thumbnails in `bromtols/thumbnails/`.
+* `downloads/` - de documenten voor de ledenpagina Downloads en documenten.
 * `muziek/` - gereserveerd voor muziekbestanden.
 * `uploads/` - geüploade afbeeldingen voor profielen, groepen, posts en promo's.
 
@@ -110,6 +111,14 @@ In de productie-compose (`dev/docker-compose.yml`) wordt `${MEDIA_HOST_PATH:-../
 De uitgaven van De Bromtol worden als PDF opgeslagen in `<MEDIA_ROOT>/bromtols/`. De eerste pagina wordt met `pdftoppm` (uit `poppler-utils`) omgezet naar een verticale JPEG-cover in `<MEDIA_ROOT>/bromtols/thumbnails/`; zowel de Docker development- als productie-image installeren hiervoor `poppler-utils`. Op `/media/bromtol/beheer` kunnen bevoegde leden een nieuwe Bromtol uploaden (titel en PDF, maximaal 512 MB), de titel en uitbrengdatum aanpassen, de PDF vervangen of een Bromtol met PDF en thumbnail verwijderen. Bij vervangen wordt de oude PDF/thumbnail opgeruimd.
 
 Het beheer staat achter het recht **Bromtols beheren** (`media.bromtols.manage`). Maak in `/admin/rollen` bijvoorbeeld een rol **Bromtol** met dit recht aan en koppel die rol aan de groep van de huidige Bromtol-commissie. Alleen leden met groepsstatus `lid` van die groep krijgen het recht; zo kan elk jaar een nieuwe commissiegroep worden gebruikt. Beheerders hebben altijd toegang.
+
+### Downloads en documenten
+
+De ledenpagina `/leden/downloads` is alleen voor ingelogde leden bereikbaar en wordt volledig vanuit de database gevuld. Documenten staan in een hiërarchie van **koppen → subkoppen → downloads**, elk met een eigen volgordenummer. De pagina toont per kop de subkoppen en documenten, met bestandstype, grootte en datum van de laatste wijziging. Een document wordt via `/leden/downloads/bestand/{downloadId}` als download (`Content-Disposition: attachment`) aangeboden; de downloadlink blijft gelijk wanneer het bestand later wordt vervangen.
+
+Bestuurders en beheerders beheren de pagina via **Beheer → Downloads beheren** (`/admin/downloads`, ook bereikbaar vanaf de downloads-pagina). Dit beheer valt onder het admin-gedeelte (`admin.access`), dat standaard voor beheerders en de rol **Bestuur** geldt. In het beheer kunnen koppen, subkoppen en documenten worden aangemaakt, aangepast, herordend en verwijderd. Bij het bewerken van een document kan een nieuw bestand worden gekozen; het nieuwe bestand neemt dezelfde downloadlink over en het oude bestand wordt na een geslaagde opslag verwijderd. Bij het verwijderen van een kop of subkop worden alle onderliggende downloads en bestanden opgeruimd.
+
+Bestanden worden zonder overschrijven opgeslagen in `<MEDIA_ROOT>/downloads/`. Toegestaan zijn `.pdf`, `.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt`, `.pptx`, `.odt`, `.ods`, `.odp`, `.rtf`, `.txt` en `.csv`, met een maximum van 512 MB per bestand. De oorspronkelijke bestandsnaam wordt in de database bewaard en bij het downloaden gebruikt.
 
 ### Thumbnails, JSON-manifest en achtergrondverwerking
 

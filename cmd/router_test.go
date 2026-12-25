@@ -102,6 +102,24 @@ func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
 		"POST /media/beheer/{albumId}/thumbnail",
 		"POST /media/beheer/{albumId}/publication",
 		"POST /media/beheer/{albumId}/delete",
+		"GET /leden/downloads",
+		"GET /leden/downloads/bestand/{downloadId}",
+		"GET /admin/downloads/",
+		"GET /admin/downloads/koppen/nieuw",
+		"POST /admin/downloads/koppen",
+		"GET /admin/downloads/koppen/{sectionId}",
+		"POST /admin/downloads/koppen/{sectionId}",
+		"POST /admin/downloads/koppen/{sectionId}/delete",
+		"GET /admin/downloads/koppen/{sectionId}/subkoppen/nieuw",
+		"POST /admin/downloads/koppen/{sectionId}/subkoppen",
+		"GET /admin/downloads/subkoppen/{subsectionId}",
+		"POST /admin/downloads/subkoppen/{subsectionId}",
+		"POST /admin/downloads/subkoppen/{subsectionId}/delete",
+		"GET /admin/downloads/subkoppen/{subsectionId}/downloads/nieuw",
+		"POST /admin/downloads/subkoppen/{subsectionId}/downloads",
+		"GET /admin/downloads/documenten/{downloadId}",
+		"POST /admin/downloads/documenten/{downloadId}",
+		"POST /admin/downloads/documenten/{downloadId}/delete",
 	}
 	for _, route := range want {
 		if !found[route] {
@@ -198,6 +216,11 @@ func TestRouterRequiresLoginForBeerRoutes(t *testing.T) {
 		{method: http.MethodPost, target: "/media/beheer/7/bestanden/verwijderen", path: "/media/beheer/7/bestanden/verwijderen"},
 		{method: http.MethodPost, target: "/media/beheer/7/thumbnail", path: "/media/beheer/7/thumbnail"},
 		{method: http.MethodPost, target: "/media/beheer/7/publication", path: "/media/beheer/7/publication"},
+		{method: http.MethodGet, target: "/leden/downloads", path: "/leden/downloads"},
+		{method: http.MethodGet, target: "/leden/downloads/bestand/5", path: "/leden/downloads/bestand/5"},
+		{method: http.MethodGet, target: "/admin/downloads", path: "/admin/downloads"},
+		{method: http.MethodGet, target: "/admin/downloads/koppen/nieuw", path: "/admin/downloads/koppen/nieuw"},
+		{method: http.MethodPost, target: "/admin/downloads/koppen", path: "/admin/downloads/koppen"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.method+" "+tc.target, func(t *testing.T) {
@@ -263,6 +286,9 @@ func TestRouterRedirectsNonAdminAwayFromAdminBeerActions(t *testing.T) {
 		{method: http.MethodPost, target: "/admin/pas/sync"},
 		{method: http.MethodPost, target: "/admin/pas/sync-day"},
 		{method: http.MethodPost, target: "/admin/testmail"},
+		{method: http.MethodGet, target: "/admin/downloads"},
+		{method: http.MethodGet, target: "/admin/downloads/koppen/nieuw"},
+		{method: http.MethodPost, target: "/admin/downloads/koppen"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.method+" "+tc.target, func(t *testing.T) {

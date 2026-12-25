@@ -16,6 +16,10 @@ const (
 	// BromtolsDirectory contains the Bromtol PDFs and their thumbnails.
 	BromtolsDirectory = "bromtols"
 
+	// DownloadsDirectory contains downloadable documents for the member
+	// downloads page.
+	DownloadsDirectory = "downloads"
+
 	// MusicDirectory is reserved below MEDIA_ROOT for music files.
 	MusicDirectory = "muziek"
 
@@ -25,12 +29,12 @@ const (
 )
 
 func reservedLayoutDirectories() []string {
-	return []string{AlbumsDirectory, BromtolsDirectory, MusicDirectory, UploadsDirectory}
+	return []string{AlbumsDirectory, BromtolsDirectory, DownloadsDirectory, MusicDirectory, UploadsDirectory}
 }
 
 func isReservedLayoutName(name string) bool {
 	switch name {
-	case AlbumsDirectory, BromtolsDirectory, MusicDirectory, UploadsDirectory:
+	case AlbumsDirectory, BromtolsDirectory, DownloadsDirectory, MusicDirectory, UploadsDirectory:
 		return true
 	default:
 		return false

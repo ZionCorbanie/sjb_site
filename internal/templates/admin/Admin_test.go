@@ -73,6 +73,15 @@ func TestAdminDashboardPlacesRolesUnderMembersAndGroups(t *testing.T) {
 	}
 }
 
+func TestAdminDashboardIncludesDownloadManagementLink(t *testing.T) {
+	body := templatetest.Render(t, Admin(nil, nil, nil, store.AdminStats{}))
+	for _, want := range []string{`href="/admin/downloads"`, "Downloads beheren", "laatste versie"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in rendered admin dashboard", want)
+		}
+	}
+}
+
 func TestAdminDashboardIncludesMediaAlbumLink(t *testing.T) {
 	body := templatetest.Render(t, Admin(nil, nil, nil, store.AdminStats{}))
 
