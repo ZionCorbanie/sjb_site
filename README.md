@@ -85,7 +85,7 @@ De mediaomgeving is **alleen voor ingelogde leden** en staat niet openbaar. In d
 
 * `/media` - overzicht van de mediaomgeving.
 * `/media/fotos` - albums in een flex-grid, gesorteerd van nieuw naar oud. Elk album heeft een thumbnail en naam.
-* `/media/fotos/{id}` - alle foto's en video's in het album als thumbnails. Klik op een item voor de HTMX-viewer: eerst verschijnt de snelle thumbnail, daarna wordt een verkleinde weergaveversie (maximaal 2560 px) op de achtergrond ingeladen en overgezet. Video's krijgen een thumbnail als poster.
+* `/media/fotos/{id}` - alle foto's en video's in het album als schone thumbnails zonder bestandsnamen eronder. Klik op een item voor de HTMX-viewer: daar is de bestandsnaam wel zichtbaar, verschijnt eerst de snelle thumbnail en wordt daarna een verkleinde weergaveversie (maximaal 2560 px) op de achtergrond ingeladen en overgezet. Video's krijgen een thumbnail als poster.
 * `/media/muziek` - muziekpagina.
 * `/media/bestand/{albumId}/{pad}` - beveiligde weergave van het originele mediabestand voor ingelogde leden, ook voor mediabestanden in submappen. "Open origineel" in de viewer opent dit origineel in een nieuw tabblad.
 * `/media/thumbnail/{albumId}/{thumbnail}` - beveiligde weergave van een gegenereerde JPEG-thumbnail of weergaveversie.

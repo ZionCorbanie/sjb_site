@@ -350,6 +350,9 @@ func TestAlbumPageShowsPhotosAndVideosWithInternalFileURLs(t *testing.T) {
 	if strings.Contains(body, "<source src=") {
 		t.Fatalf("album grid should not embed full videos; opening the viewer should load them")
 	}
+	if strings.Contains(body, `class="truncate px-3 py-2 text-xs text-neutral-500"`) {
+		t.Fatalf("album grid should show clean thumbnails without filenames underneath")
+	}
 	if strings.Contains(body, "Album aanpassen") || strings.Contains(body, `href="/media/beheer/`) {
 		t.Fatalf("regular member should not see album edit button")
 	}
@@ -374,6 +377,7 @@ func TestAlbumPageShowsPhotosAndVideosWithInternalFileURLs(t *testing.T) {
 	photoViewerBody := photoViewerRec.Body.String()
 	for _, want := range []string{
 		`src="/media/bestand/7/foto.jpg"`,
+		`<span class="truncate">foto.jpg</span>`,
 		"Open origineel",
 	} {
 		if !strings.Contains(photoViewerBody, want) {
@@ -1786,6 +1790,7 @@ func TestManifestAndThumbnailsDriveFastAlbumRenderingAndViewer(t *testing.T) {
 		`data-media-next`,
 		`hx-get="/media/foto/7/sub/clip.mp4"`,
 		"2 / 2",
+		`<span class="truncate">foto.jpg</span>`,
 	} {
 		if !strings.Contains(viewerBody, want) {
 			t.Fatalf("photo viewer does not contain %q", want)
