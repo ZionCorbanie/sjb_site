@@ -123,10 +123,25 @@ func mediaKindLabel(kind string) string {
 	return "Foto"
 }
 
+func moveThumbnailFirst(views []mediatemplates.AdminAlbumFileView) []mediatemplates.AdminAlbumFileView {
+	for index, view := range views {
+		if !view.IsThumbnail {
+			continue
+		}
+		if index == 0 {
+			return views
+		}
+		selected := views[index]
+		copy(views[1:index+1], views[0:index])
+		views[0] = selected
+		break
+	}
+	return views
+}
+
 func (h *ManageHandler) adminFileViews(album store.MediaAlbum, manifest *mediafiles.Manifest, files []mediafiles.File) []mediatemplates.AdminAlbumFileView {
-	views := make([]mediatemplates.AdminAlbumFileView, 0, len(files))
 	if manifest != nil {
-		views = make([]mediatemplates.AdminAlbumFileView, 0, len(manifest.Items))
+		views := make([]mediatemplates.AdminAlbumFileView, 0, len(manifest.Items))
 		for _, item := range manifest.Items {
 			thumbnailURL := ""
 			if item.Thumbnail != "" {
@@ -137,18 +152,23 @@ func (h *ManageHandler) adminFileViews(album store.MediaAlbum, manifest *mediafi
 				KindLabel:    mediaKindLabel(item.Kind),
 				SizeLabel:    fileSizeLabel(item.Size),
 				ThumbnailURL: thumbnailURL,
+				IsThumbnail:  item.Filename == album.Thumbnail,
+				IsVideo:      item.Kind == mediafiles.FileKindVideo,
 			})
 		}
-		return views
+		return moveThumbnailFirst(views)
 	}
+	views := make([]mediatemplates.AdminAlbumFileView, 0, len(files))
 	for _, file := range files {
 		views = append(views, mediatemplates.AdminAlbumFileView{
-			Name:      file.Name,
-			KindLabel: mediaKindLabel(file.Kind),
-			SizeLabel: fileSizeLabel(file.Size),
+			Name:        file.Name,
+			KindLabel:   mediaKindLabel(file.Kind),
+			SizeLabel:   fileSizeLabel(file.Size),
+			IsThumbnail: file.Name == album.Thumbnail,
+			IsVideo:     file.Kind == mediafiles.FileKindVideo,
 		})
 	}
-	return views
+	return moveThumbnailFirst(views)
 }
 
 func (h *ManageHandler) buildEditView(r *http.Request, album store.MediaAlbum, thumbnail string) mediatemplates.AdminAlbumFormView {
@@ -474,6 +494,8 @@ func (h *ManageHandler) Edit(w http.ResponseWriter, r *http.Request) {
 	view := h.buildEditView(r, *album, album.Thumbnail)
 	view.Saved = r.URL.Query().Get("saved") == "1"
 	view.FileDeleted = r.URL.Query().Get("file_deleted") == "1"
+	view.FileRenamed = r.URL.Query().Get("renamed") == "1"
+	view.ThumbnailUpdated = r.URL.Query().Get("thumbnail") == "1"
 	if uploadedRaw := r.URL.Query().Get("uploaded"); uploadedRaw != "" {
 		if uploaded, err := strconv.Atoi(uploadedRaw); err == nil && uploaded > 0 {
 			view.Uploaded = uploaded
@@ -1002,4 +1024,119 @@ func (h *ManageHandler) DeleteFile(w http.ResponseWriter, r *http.Request) {
 	handlers.RecordActivity(h.activityStore, r, "media", "file_deleted", album.ID,
 		fmt.Sprintf("Bestand “%s” verwijderd uit Media-album “%s”", clean, album.Name))
 	http.Redirect(w, r, fmt.Sprintf("/media/beheer/%d?file_deleted=1", album.ID), http.StatusSeeOther)
+}
+
+// SetThumbnail selects an existing photo in the album as its thumbnail.
+func (h *ManageHandler) SetThumbnail(w http.ResponseWriter, r *http.Request) {
+	albumID, err := parseAlbumID(r)
+	if err != nil {
+		h.renderNotFound(w, r)
+		return
+	}
+	album, err := h.albumStore.GetAlbum(albumID)
+	if err != nil {
+		http.Error(w, "Error getting media album", http.StatusInternalServerError)
+		return
+	}
+	if album == nil {
+		h.renderNotFound(w, r)
+		return
+	}
+	clean, err := mediafiles.NormalizeMediaFilename(r.FormValue("filename"))
+	if err != nil {
+		h.renderEditMessage(w, r, *album, http.StatusBadRequest, "Kies een geldige foto uit dit album als thumbnail.")
+		return
+	}
+	if err := h.files.ValidateThumbnail(album.Directory, clean); err != nil {
+		if errors.Is(err, mediafiles.ErrInvalidThumbnail) {
+			h.renderEditMessage(w, r, *album, http.StatusBadRequest, "Kies een geldige foto uit dit album als thumbnail.")
+			return
+		}
+		slog.Warn("Thumbnail controleren mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
+		h.renderEditMessage(w, r, *album, http.StatusInternalServerError, "De thumbnail kon niet worden ingesteld.")
+		return
+	}
+	if album.Thumbnail == clean {
+		http.Redirect(w, r, fmt.Sprintf("/media/beheer/%d?thumbnail=1", album.ID), http.StatusSeeOther)
+		return
+	}
+	album.Thumbnail = clean
+	if err := h.albumStore.UpdateAlbum(album); err != nil {
+		http.Error(w, "Error saving media album", http.StatusInternalServerError)
+		return
+	}
+	handlers.RecordActivity(h.activityStore, r, "media", "thumbnail_updated", album.ID,
+		fmt.Sprintf("Thumbnail van Media-album “%s” ingesteld op “%s”", album.Name, clean))
+	http.Redirect(w, r, fmt.Sprintf("/media/beheer/%d?thumbnail=1", album.ID), http.StatusSeeOther)
+}
+
+// RenameFile renames a media file inside the album directory.
+func (h *ManageHandler) RenameFile(w http.ResponseWriter, r *http.Request) {
+	albumID, err := parseAlbumID(r)
+	if err != nil {
+		h.renderNotFound(w, r)
+		return
+	}
+	album, err := h.albumStore.GetAlbum(albumID)
+	if err != nil {
+		http.Error(w, "Error getting media album", http.StatusInternalServerError)
+		return
+	}
+	if album == nil {
+		h.renderNotFound(w, r)
+		return
+	}
+	oldClean, err := mediafiles.NormalizeMediaFilename(strings.TrimSpace(r.FormValue("filename")))
+	if err != nil {
+		h.renderEditMessage(w, r, *album, http.StatusBadRequest, "Kies een geldig mediabestand uit dit album.")
+		return
+	}
+	newInput := strings.TrimSpace(r.FormValue("new_name"))
+	if newInput == "" {
+		h.renderEditMessage(w, r, *album, http.StatusBadRequest, "Vul een nieuwe bestandsnaam in.")
+		return
+	}
+	newName, err := mediafiles.UploadFilename(newInput)
+	if err != nil {
+		h.renderEditMessage(w, r, *album, http.StatusBadRequest, "Kies een geldige nieuwe bestandsnaam zonder mappad.")
+		return
+	}
+	oldExt := path.Ext(oldClean)
+	if !strings.EqualFold(path.Ext(newName), oldExt) {
+		h.renderEditMessage(w, r, *album, http.StatusBadRequest,
+			fmt.Sprintf("Behoud dezelfde bestandsextensie (%s).", oldExt))
+		return
+	}
+	if newName == path.Base(oldClean) {
+		h.renderEditMessage(w, r, *album, http.StatusBadRequest, "Kies een andere bestandsnaam.")
+		return
+	}
+
+	newClean, err := h.files.RenameMediaFile(album.Directory, oldClean, newName)
+	if err != nil {
+		switch {
+		case errors.Is(err, mediafiles.ErrFileExists):
+			h.renderEditMessage(w, r, *album, http.StatusBadRequest,
+				fmt.Sprintf("Bestand %q bestaat al in dit album.", newName))
+		case errors.Is(err, mediafiles.ErrInvalidFile):
+			h.renderEditMessage(w, r, *album, http.StatusBadRequest, "Kies een geldige nieuwe bestandsnaam zonder mappad.")
+		case errors.Is(err, fs.ErrNotExist):
+			h.renderEditMessage(w, r, *album, http.StatusBadRequest, "Het gekozen bestand bestaat niet (meer) in dit album.")
+		case errors.Is(err, fs.ErrPermission), errors.Is(err, mediafiles.ErrInvalidPath):
+			h.renderEditMessage(w, r, *album, http.StatusInternalServerError, "De mediaopslag is niet schrijfbaar. Controleer de rechten van MEDIA_ROOT.")
+		default:
+			slog.Error("Mediabestand hernoemen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
+			h.renderEditMessage(w, r, *album, http.StatusInternalServerError, "Het mediabestand kon niet worden hernoemd.")
+		}
+		return
+	}
+	if album.Thumbnail == oldClean {
+		album.Thumbnail = newClean
+	}
+	h.refreshAlbumFileMetadata(album)
+	h.invalidateAndEnqueue(album.Directory)
+
+	handlers.RecordActivity(h.activityStore, r, "media", "file_renamed", album.ID,
+		fmt.Sprintf("Bestand “%s” hernoemd naar “%s” in Media-album “%s”", oldClean, newClean, album.Name))
+	http.Redirect(w, r, fmt.Sprintf("/media/beheer/%d?renamed=1", album.ID), http.StatusSeeOther)
 }

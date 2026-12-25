@@ -181,6 +181,21 @@
   });
 
   document.addEventListener("change", function (event) {
+    var uploadInput = closest(event.target, "[data-media-upload-input]");
+    if (uploadInput) {
+      if (uploadInput.files && uploadInput.files.length > 0) {
+        var uploadForm = uploadInput.form || closest(uploadInput, "form");
+        if (uploadForm) {
+          if (uploadForm.requestSubmit) {
+            uploadForm.requestSubmit();
+          } else {
+            uploadForm.submit();
+          }
+        }
+      }
+      return;
+    }
+
     var previewInput = closest(event.target, "[data-image-preview-input]");
     if (previewInput && previewInput.files && previewInput.files.length) {
       var preview = document.getElementById(previewInput.getAttribute("data-image-preview-input"));
@@ -211,6 +226,30 @@
         }
       }
     }
+  });
+
+  document.addEventListener("submit", function (event) {
+    var renameForm = closest(event.target, "[data-media-rename-form]");
+    if (!renameForm) {
+      return;
+    }
+    var currentName = renameForm.getAttribute("data-current-name") || "";
+    var nextName = window.prompt("Nieuwe bestandsnaam:", currentName);
+    if (nextName === null) {
+      event.preventDefault();
+      return;
+    }
+    nextName = nextName.trim();
+    if (!nextName || nextName === currentName) {
+      event.preventDefault();
+      return;
+    }
+    var input = renameForm.querySelector('input[name="new_name"]');
+    if (!input) {
+      event.preventDefault();
+      return;
+    }
+    input.value = nextName;
   });
 
   document.addEventListener("mouseover", function (event) {

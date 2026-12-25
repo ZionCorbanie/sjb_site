@@ -106,3 +106,59 @@ func TestSaveUploadedFileDeleteMediaFileAndManifestInvalidation(t *testing.T) {
 		t.Fatalf("symlink target must not be deleted: %v", err)
 	}
 }
+
+func TestRenameMediaFileKeepsSubdirectoryAndNeverOverwrites(t *testing.T) {
+	service, root := newMediaTestService(t)
+	albumDir := filepath.Join(root, "feest")
+	writeTestFile(t, filepath.Join(albumDir, "foto.jpg"), "foto-inhoud")
+	writeTestFile(t, filepath.Join(albumDir, "bezet.jpg"), "bezet-inhoud")
+	writeTestFile(t, filepath.Join(albumDir, "sub", "genest.png"), "png-inhoud")
+
+	clean, err := service.RenameMediaFile("feest", "foto.jpg", "nieuwe foto.jpg")
+	if err != nil || clean != "nieuwe foto.jpg" {
+		t.Fatalf("RenameMediaFile = %q, %v", clean, err)
+	}
+	content, err := os.ReadFile(filepath.Join(albumDir, "nieuwe foto.jpg"))
+	if err != nil || string(content) != "foto-inhoud" {
+		t.Fatalf("renamed content = %q err=%v", content, err)
+	}
+	if _, err := os.Stat(filepath.Join(albumDir, "foto.jpg")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("old filename should be gone after rename")
+	}
+
+	if _, err := service.RenameMediaFile("feest", "nieuwe foto.jpg", "bezet.jpg"); !errors.Is(err, ErrFileExists) {
+		t.Fatalf("rename to existing file error = %v, want ErrFileExists", err)
+	}
+	content, _ = os.ReadFile(filepath.Join(albumDir, "bezet.jpg"))
+	if string(content) != "bezet-inhoud" {
+		t.Fatalf("rename must not overwrite existing file")
+	}
+
+	clean, err = service.RenameMediaFile("feest", "sub/genest.png", "ander.png")
+	if err != nil || clean != "sub/ander.png" {
+		t.Fatalf("nested rename = %q, %v", clean, err)
+	}
+	if _, err := os.Stat(filepath.Join(albumDir, "sub", "ander.png")); err != nil {
+		t.Fatalf("nested renamed file missing: %v", err)
+	}
+
+	for _, tc := range []struct {
+		oldName string
+		newName string
+	}{
+		{oldName: "nieuwe foto.jpg", newName: "verkeerd.png"},
+		{oldName: "../buiten.jpg", newName: "x.jpg"},
+		{oldName: "nieuwe foto.jpg", newName: "../x.jpg"},
+		{oldName: "nieuwe foto.jpg", newName: ".verborgen.jpg"},
+		{oldName: "notitie.txt", newName: "x.txt"},
+		{oldName: ThumbnailsDirectory + "/x.jpg", newName: "y.jpg"},
+		{oldName: "bestaat-niet.jpg", newName: "y.jpg"},
+	} {
+		if _, err := service.RenameMediaFile("feest", tc.oldName, tc.newName); err == nil {
+			t.Fatalf("RenameMediaFile(%q, %q) should fail", tc.oldName, tc.newName)
+		}
+	}
+	if _, err := service.RenameMediaFile("feest", "nieuwe foto.jpg", "nieuwe foto.jpg"); err != nil {
+		t.Fatalf("same-name rename should be a safe no-op: %v", err)
+	}
+}

@@ -548,6 +548,84 @@ func (s *Service) SaveUploadedFile(directory string, filename string, src io.Rea
 	return written, nil
 }
 
+// NormalizeMediaFilename cleans and validates a relative media filename
+// inside an album directory.
+func NormalizeMediaFilename(raw string) (string, error) {
+	return normalizeRelativeFilename(raw)
+}
+
+// RenameMediaFile renames a supported media file inside an album directory
+// without overwriting another file. Nested files keep their subdirectory and
+// the file extension must remain the same.
+func (s *Service) RenameMediaFile(directory string, filename string, newFilename string) (string, error) {
+	oldClean, err := normalizeRelativeFilename(filename)
+	if err != nil {
+		return "", ErrInvalidFile
+	}
+	if _, ok := FileKind(oldClean); !ok {
+		return "", ErrInvalidFile
+	}
+	if oldClean == ThumbnailsDirectory || strings.HasPrefix(oldClean, ThumbnailsDirectory+"/") {
+		return "", ErrInvalidFile
+	}
+	newName, err := UploadFilename(newFilename)
+	if err != nil {
+		return "", ErrInvalidFile
+	}
+	if !strings.EqualFold(path.Ext(oldClean), path.Ext(newName)) {
+		return "", ErrInvalidFile
+	}
+	if newName == path.Base(oldClean) {
+		return oldClean, nil
+	}
+	realDir, _, err := s.safeDirectory(directory)
+	if err != nil {
+		return "", err
+	}
+	oldPath := filepath.Join(realDir, filepath.FromSlash(oldClean))
+	if !withinRoot(realDir, oldPath) || oldPath == realDir {
+		return "", ErrInvalidFile
+	}
+	realFile, err := filepath.EvalSymlinks(oldPath)
+	if err != nil {
+		return "", err
+	}
+	if realFile != oldPath {
+		return "", ErrInvalidFile
+	}
+	info, err := os.Lstat(oldPath)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() {
+		return "", ErrInvalidFile
+	}
+	destination := filepath.Join(filepath.Dir(oldPath), newName)
+	if !withinRoot(realDir, destination) || destination == realDir {
+		return "", ErrInvalidFile
+	}
+	placeholder, err := os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if errors.Is(err, os.ErrExist) {
+		return "", ErrFileExists
+	}
+	if err != nil {
+		return "", err
+	}
+	if err := placeholder.Close(); err != nil {
+		_ = os.Remove(destination)
+		return "", err
+	}
+	if err := os.Rename(oldPath, destination); err != nil {
+		_ = os.Remove(destination)
+		return "", err
+	}
+	newClean := newName
+	if dir := path.Dir(oldClean); dir != "." {
+		newClean = path.Join(dir, newName)
+	}
+	return newClean, nil
+}
+
 // DeleteMediaFile removes one supported media file (including files in nested
 // album subdirectories) from the media storage. Symlinks, generated files and
 // paths outside the album directory are rejected.

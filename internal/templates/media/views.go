@@ -58,6 +58,8 @@ type AdminAlbumFileView struct {
 	KindLabel    string
 	SizeLabel    string
 	ThumbnailURL string
+	IsThumbnail  bool
+	IsVideo      bool
 }
 
 type AdminAlbumItemView struct {
@@ -87,6 +89,8 @@ type AdminAlbumFormView struct {
 	Files                []AdminAlbumFileView
 	Uploaded             int
 	FileDeleted          bool
+	FileRenamed          bool
+	ThumbnailUpdated     bool
 	ErrorMessage         string
 	Saved                bool
 	RootError            string

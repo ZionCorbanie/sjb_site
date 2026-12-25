@@ -118,6 +118,12 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 		if view.FileDeleted {
 			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Bestand verwijderd. Thumbnails en manifest worden op de achtergrond bijgewerkt.</div>
 		}
+		if view.FileRenamed {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Bestand hernoemd. Thumbnails en manifest worden op de achtergrond bijgewerkt.</div>
+		}
+		if view.ThumbnailUpdated {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Thumbnail ingesteld.</div>
+		}
 		if view.ErrorMessage != "" {
 			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.ErrorMessage }</div>
 		}
@@ -162,23 +168,28 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 						@components.CheckboxField("Gepubliceerd (zichtbaar voor leden)", "published", "album-published", view.Album.Published, templ.Attributes{"value": "1"})
 						<p class="mt-1 text-xs text-neutral-500">Uit = concept. Een concept is alleen zichtbaar voor albumbeheerders.</p>
 					</div>
-					<div>
-						<label for="album-thumbnail" class="block text-sm/6 font-medium text-gray-900">Thumbnail</label>
-						<select id="album-thumbnail" name="thumbnail" class={ components.AdminFieldSelectClass }>
-							<option value="" selected?={ view.Thumbnail == "" }>Automatisch (willekeurige foto)</option>
-							for _, filename := range view.ThumbnailOptions {
-								<option value={ filename } selected?={ filename == view.Thumbnail }>{ filename }</option>
+					if view.IsNew {
+						<div>
+							<label for="album-thumbnail" class="block text-sm/6 font-medium text-gray-900">Thumbnail</label>
+							<select id="album-thumbnail" name="thumbnail" class={ components.AdminFieldSelectClass }>
+								<option value="" selected?={ view.Thumbnail == "" }>Automatisch (willekeurige foto)</option>
+								for _, filename := range view.ThumbnailOptions {
+									<option value={ filename } selected?={ filename == view.Thumbnail }>{ filename }</option>
+								}
+							</select>
+							if len(view.ThumbnailOptions) == 0 {
+								<p class="mt-1 text-xs text-neutral-500">Er staan nog geen foto's in deze map. Laat leeg om later automatisch een foto te kiezen.</p>
+							} else {
+								<p class="mt-1 text-xs text-neutral-500">Laat leeg om automatisch een willekeurige foto uit de map te kiezen.</p>
 							}
-						</select>
-						if len(view.ThumbnailOptions) == 0 {
-							<p class="mt-1 text-xs text-neutral-500">Er staan nog geen foto's in deze map. Laat leeg om later automatisch een foto te kiezen.</p>
-						} else {
-							<p class="mt-1 text-xs text-neutral-500">Laat leeg om automatisch een willekeurige foto uit de map te kiezen.</p>
-						}
-						if view.ThumbnailURL != "" {
-							<img src={ view.ThumbnailURL } alt="Huidige thumbnail" class="mt-3 aspect-video w-48 rounded-md border border-stone-200 object-cover"/>
-						}
-					</div>
+							if view.ThumbnailURL != "" {
+								<img src={ view.ThumbnailURL } alt="Huidige thumbnail" class="mt-3 aspect-video w-48 rounded-md border border-stone-200 object-cover"/>
+							}
+						</div>
+					} else {
+						<input type="hidden" name="thumbnail" value={ view.Thumbnail }/>
+						<p class="text-xs text-neutral-500">Kies de thumbnail via het ster-icoon bij een foto in het mediaoverzicht hieronder.</p>
+					}
 				</section>
 
 				<div class="flex flex-wrap items-center gap-4">
@@ -192,49 +203,69 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 			<section class="space-y-4 rounded-md border border-stone-200 p-4">
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<div>
-						<h2 class="text-lg font-medium text-neutral-900">Bestanden in dit album</h2>
-						<p class="mt-1 text-xs text-neutral-500">Verwijderen haalt het bestand definitief van de mediaopslag.</p>
+						<h2 class="text-lg font-medium text-neutral-900">Media in dit album</h2>
+						<p class="mt-1 text-xs text-neutral-500">Klik op de lege tegel om foto's of video's te uploaden (meerdere bestanden, maximaal 2 GB per keer). Beweeg over een mediabestand voor de acties; verwijderen haalt het bestand definitief van de mediaopslag.</p>
 					</div>
 					<span class="rounded bg-stone-100 px-2 py-0.5 text-xs font-medium text-neutral-600">{ adminFileCountLabel(len(view.Files)) }</span>
 				</div>
-				if len(view.Files) == 0 {
-					<p class="text-sm text-neutral-500">Er staan nog geen mediabestanden in de map van dit album.</p>
-				} else {
-					<ul class="divide-y divide-stone-200 border-t border-stone-200">
-						for _, file := range view.Files {
-							<li class="flex flex-wrap items-center gap-3 py-3">
-								<div class="h-14 w-20 shrink-0 overflow-hidden rounded-md bg-stone-100">
-									<img src={ ThumbnailOrDefault(file.ThumbnailURL) } alt={ file.Name } class="h-full w-full object-cover" loading="lazy"/>
-								</div>
-								<div class="min-w-0 flex-1">
-									<p class="break-all text-sm font-medium text-neutral-900">{ file.Name }</p>
-									<p class="mt-0.5 text-xs text-neutral-500">{ file.KindLabel } · { file.SizeLabel }</p>
-								</div>
-								<form method="post" action={ fmt.Sprintf("/media/beheer/%d/bestanden/verwijderen", view.Album.ID) } onsubmit="return confirm('Weet je zeker dat je dit bestand uit het album wilt verwijderen? Het bestand wordt van de mediaopslag verwijderd.')">
-									<input type="hidden" name="filename" value={ file.Name }/>
-									<button type="submit" class="cursor-pointer rounded-md border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50">Verwijderen</button>
-								</form>
-							</li>
-						}
-					</ul>
-				}
-			</section>
 
-			<section class="space-y-4 rounded-md border border-stone-200 p-4">
-				<div>
-					<h2 class="text-lg font-medium text-neutral-900">Extra bestanden uploaden</h2>
-					<p class="mt-1 text-xs text-neutral-500">Voeg foto's of video's toe aan de bestaande albummap. Bestaande bestanden worden niet overschreven.</p>
+				<div class="flex flex-wrap gap-4">
+					<form method="post" action={ fmt.Sprintf("/media/beheer/%d/bestanden", view.Album.ID) } enctype="multipart/form-data" class="w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)]">
+						<label for="album-files-upload" class="group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-dashed border-stone-300 bg-white shadow-sm transition-all hover:border-red-400 hover:shadow-md focus-within:border-red-400">
+							<div class="flex aspect-video w-full items-center justify-center bg-stone-100 text-neutral-400 transition-colors group-hover:bg-red-50 group-hover:text-red-600">
+								<span class="size-12 icon-[material-symbols-light--add-rounded]"></span>
+							</div>
+							<span class="block truncate px-3 py-2 text-xs font-medium text-neutral-500 group-hover:text-red-700">Uploaden</span>
+						</label>
+						<input id="album-files-upload" name="files" type="file" multiple required accept=".jpg,.jpeg,.png,.gif,.webp,.avif,.mp4,.webm,.mov,.m4v,.ogv,image/*,video/*" class="sr-only" data-media-upload-input/>
+					</form>
+
+					for _, file := range view.Files {
+						<div class={ "group relative overflow-hidden rounded-xl border bg-white shadow-sm transition-shadow w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)]", templ.KV("border-red-500 shadow-md ring-2 ring-red-200", file.IsThumbnail), templ.KV("border-stone-200", !file.IsThumbnail) }>
+							<div class="relative aspect-video w-full overflow-hidden bg-stone-100">
+								<img src={ ThumbnailOrDefault(file.ThumbnailURL) } alt={ file.Name } class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy"/>
+								if file.IsVideo {
+									<span class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20">
+										<span class="flex size-10 items-center justify-center rounded-full bg-black/60 text-white">
+											<span class="size-6 icon-[material-symbols-light--play-arrow-rounded]"></span>
+										</span>
+									</span>
+								}
+								if file.IsThumbnail {
+									<span class="absolute left-2 top-2 z-10 rounded bg-red-600 px-2 py-0.5 text-xs font-medium text-white shadow">Thumbnail</span>
+								}
+								<div class="absolute right-2 top-2 z-10 flex items-center gap-1.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+									if file.IsThumbnail {
+										<span class="flex size-8 items-center justify-center rounded-full bg-amber-500 text-white shadow" title="Huidige thumbnail" aria-label="Huidige thumbnail">
+											<span class="size-5 icon-[material-symbols-light--star-rounded]"></span>
+										</span>
+									} else {
+										<form method="post" action={ fmt.Sprintf("/media/beheer/%d/thumbnail", view.Album.ID) }>
+											<input type="hidden" name="filename" value={ file.Name }/>
+											<button type="submit" title="Als thumbnail instellen" aria-label={ fmt.Sprintf("Stel %s in als thumbnail", file.Name) } class="flex size-8 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white shadow transition-colors hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-white">
+												<span class="size-5 icon-[material-symbols-light--star-outline]"></span>
+											</button>
+										</form>
+									}
+									<form method="post" action={ fmt.Sprintf("/media/beheer/%d/bestanden/hernoemen", view.Album.ID) } data-media-rename-form data-current-name={ file.Name }>
+										<input type="hidden" name="filename" value={ file.Name }/>
+										<input type="hidden" name="new_name" value=""/>
+										<button type="submit" title="Hernoemen" aria-label={ fmt.Sprintf("Hernoem %s", file.Name) } class="flex size-8 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white shadow transition-colors hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-white">
+											<span class="size-5 icon-[material-symbols-light--edit-outline]"></span>
+										</button>
+									</form>
+									<form method="post" action={ fmt.Sprintf("/media/beheer/%d/bestanden/verwijderen", view.Album.ID) } onsubmit="return confirm('Weet je zeker dat je dit bestand uit het album wilt verwijderen? Het bestand wordt van de mediaopslag verwijderd.')">
+										<input type="hidden" name="filename" value={ file.Name }/>
+										<button type="submit" title="Verwijderen" aria-label={ fmt.Sprintf("Verwijder %s", file.Name) } class="flex size-8 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white shadow transition-colors hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-white">
+											<span class="size-5 icon-[material-symbols-light--delete-outline]"></span>
+										</button>
+									</form>
+								</div>
+							</div>
+							<p class="truncate px-3 py-2 text-xs text-neutral-500" title={ file.Name }>{ file.Name }</p>
+						</div>
+					}
 				</div>
-				<form method="post" action={ fmt.Sprintf("/media/beheer/%d/bestanden", view.Album.ID) } enctype="multipart/form-data" class="space-y-4">
-					<div>
-						<label for="album-files" class="block text-sm/6 font-medium text-gray-900">Bestanden</label>
-						<input id="album-files" name="files" type="file" multiple required accept=".jpg,.jpeg,.png,.gif,.webp,.avif,.mp4,.webm,.mov,.m4v,.ogv,image/*,video/*" class={ components.AdminFieldInputClass }/>
-						<p class="mt-1 text-xs text-neutral-500">Maximaal 2 GB per upload. Alleen ondersteunde foto's en video's worden geaccepteerd.</p>
-					</div>
-					<div class="flex flex-wrap items-center gap-4">
-						@components.SubmitButton("Bestanden uploaden", templ.Attributes{})
-					</div>
-				</form>
 			</section>
 		}
 	</div>

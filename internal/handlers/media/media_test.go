@@ -782,14 +782,26 @@ func TestManageListEditUpdateDeleteAndActivity(t *testing.T) {
 		"Media-album bewerken",
 		`value="Feest"`,
 		`<code class="mt-1 block break-all text-sm text-neutral-700">feest</code>`,
-		`value="a.jpg" selected`,
-		`value="b.png"`,
+		`name="thumbnail" value="a.jpg"`,
+		"Media in dit album",
+		`id="album-files-upload"`,
+		`action="/media/beheer/1/bestanden"`,
+		`action="/media/beheer/1/thumbnail"`,
+		`action="/media/beheer/1/bestanden/hernoemen"`,
+		`data-media-rename-form`,
+		`action="/media/beheer/1/bestanden/verwijderen"`,
+		`name="filename" value="a.jpg"`,
+		`name="filename" value="b.png"`,
+		`name="filename" value="clip.mp4"`,
 		"Album opslaan",
-		`src="/media/bestand/1/a.jpg"`,
+		"Thumbnail",
 	} {
 		if !strings.Contains(editBody, want) {
 			t.Fatalf("edit page does not contain %q", want)
 		}
+	}
+	if strings.Contains(editBody, `id="album-thumbnail"`) {
+		t.Fatalf("edit page should not render a thumbnail dropdown")
 	}
 
 	missingEditRec := httptest.NewRecorder()
@@ -1135,15 +1147,20 @@ func TestManageUploadFilesAndDeleteFilesInExistingAlbum(t *testing.T) {
 	editBody := html.UnescapeString(editRec.Body.String())
 	for _, want := range []string{
 		"2 bestanden geüpload",
-		"Bestanden in dit album",
-		"Extra bestanden uploaden",
+		"Media in dit album",
+		"Uploaden",
 		`action="/media/beheer/1/bestanden"`,
+		`id="album-files-upload"`,
 		`name="files"`,
 		"multiple",
+		`data-media-upload-input`,
+		`action="/media/beheer/1/thumbnail"`,
+		`action="/media/beheer/1/bestanden/hernoemen"`,
+		`data-media-rename-form`,
 		`action="/media/beheer/1/bestanden/verwijderen"`,
 		`name="filename" value="extra foto.jpg"`,
 		`name="filename" value="clip.mp4"`,
-		"Bestanden uploaden",
+		"Thumbnail",
 	} {
 		if !strings.Contains(editBody, want) {
 			t.Fatalf("edit page does not contain %q", want)
@@ -1157,6 +1174,182 @@ func TestManageUploadFilesAndDeleteFilesInExistingAlbum(t *testing.T) {
 	f.manage.Edit(deletedEditRec, mediaRequest(http.MethodGet, "/media/beheer/1?file_deleted=1", nil, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil))
 	if !strings.Contains(deletedEditRec.Body.String(), "Bestand verwijderd") {
 		t.Fatalf("edit page should show file deletion notice")
+	}
+}
+
+func TestManageEditMediaGridThumbnailFirstSetAndRename(t *testing.T) {
+	oldDate := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+	f := newMediaTestFixture(t, store.MediaAlbum{
+		ID: 1, Name: "Feest", Directory: "feest", Thumbnail: "midden.jpg", Date: oldDate, Published: true,
+	})
+	writeMediaFile(t, filepath.Join(f.root, "feest", "a.jpg"), "a-inhoud", time.Date(2025, 3, 1, 12, 0, 0, 0, time.UTC))
+	writeMediaFile(t, filepath.Join(f.root, "feest", "midden.jpg"), "midden-inhoud", time.Date(2025, 1, 1, 12, 0, 0, 0, time.UTC))
+	writeMediaFile(t, filepath.Join(f.root, "feest", "clip.mp4"), "clip-inhoud", time.Date(2025, 2, 1, 12, 0, 0, 0, time.UTC))
+
+	editReq := mediaRequest(http.MethodGet, "/media/beheer/1", nil, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil)
+	editRec := httptest.NewRecorder()
+	f.manage.Edit(editRec, editReq)
+	if editRec.Code != http.StatusOK {
+		t.Fatalf("edit status=%d body=%q", editRec.Code, editRec.Body.String())
+	}
+	body := html.UnescapeString(editRec.Body.String())
+	if strings.Contains(body, `id="album-thumbnail"`) || strings.Contains(body, "Automatisch (willekeurige foto)") {
+		t.Fatalf("edit page should not render thumbnail dropdown options")
+	}
+	uploadIndex := strings.Index(body, `id="album-files-upload"`)
+	thumbIndex := strings.Index(body, "Thumbnail</span>")
+	middenIndex := strings.Index(body, `title="midden.jpg"`)
+	aIndex := strings.Index(body, `title="a.jpg"`)
+	clipIndex := strings.Index(body, `title="clip.mp4"`)
+	if uploadIndex < 0 || thumbIndex < 0 || middenIndex < 0 || aIndex < 0 || clipIndex < 0 {
+		t.Fatalf("media grid elements missing: upload=%d thumb=%d midden=%d a=%d clip=%d", uploadIndex, thumbIndex, middenIndex, aIndex, clipIndex)
+	}
+	if !(uploadIndex < thumbIndex && thumbIndex < middenIndex && middenIndex < aIndex && middenIndex < clipIndex) {
+		t.Fatalf("expected upload tile, then highlighted thumbnail, then other media: upload=%d thumb=%d midden=%d a=%d clip=%d", uploadIndex, thumbIndex, middenIndex, aIndex, clipIndex)
+	}
+	for _, want := range []string{
+		`ring-2 ring-red-200`,
+		`title="Huidige thumbnail"`,
+		`title="Als thumbnail instellen"`,
+		`title="Hernoemen"`,
+		`title="Verwijderen"`,
+		`icon-[material-symbols-light--star-outline]`,
+		`icon-[material-symbols-light--edit-outline]`,
+		`icon-[material-symbols-light--delete-outline]`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("media card does not contain %q", want)
+		}
+	}
+	if got := strings.Count(body, `title="Als thumbnail instellen"`); got != 2 {
+		t.Fatalf("thumbnail action count = %d, want 2 (all except current thumbnail)", got)
+	}
+
+	setRec := httptest.NewRecorder()
+	f.manage.SetThumbnail(setRec, mediaRequest(http.MethodPost, "/media/beheer/1/thumbnail",
+		url.Values{"filename": {"a.jpg"}}, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil))
+	if setRec.Code != http.StatusSeeOther || setRec.Header().Get("Location") != "/media/beheer/1?thumbnail=1" {
+		t.Fatalf("set thumbnail status=%d location=%q body=%q", setRec.Code, setRec.Header().Get("Location"), setRec.Body.String())
+	}
+	if f.albums.albums[1].Thumbnail != "a.jpg" {
+		t.Fatalf("thumbnail not saved: %+v", f.albums.albums[1])
+	}
+	if len(f.activity.entries) != 1 || f.activity.entries[0].Action != "thumbnail_updated" || !strings.Contains(f.activity.entries[0].Summary, "a.jpg") {
+		t.Fatalf("unexpected thumbnail activity: %+v", f.activity.entries)
+	}
+	for _, tc := range []struct {
+		filename string
+		wantMsg  string
+	}{
+		{filename: "clip.mp4", wantMsg: "geldige foto"},
+		{filename: "bestaat-niet.jpg", wantMsg: "geldige foto"},
+		{filename: "../buiten.jpg", wantMsg: "geldige foto"},
+	} {
+		rec := httptest.NewRecorder()
+		f.manage.SetThumbnail(rec, mediaRequest(http.MethodPost, "/media/beheer/1/thumbnail",
+			url.Values{"filename": {tc.filename}}, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil))
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tc.wantMsg) {
+			t.Fatalf("set thumbnail %q status=%d body=%q", tc.filename, rec.Code, rec.Body.String())
+		}
+	}
+
+	// Prepare a stale manifest to verify rename invalidation.
+	writeMediaFile(t, filepath.Join(f.root, "feest", mediafiles.ThumbnailsDirectory, "manifest.json"), "{}", time.Now())
+	renameRec := httptest.NewRecorder()
+	f.manage.RenameFile(renameRec, mediaRequest(http.MethodPost, "/media/beheer/1/bestanden/hernoemen",
+		url.Values{"filename": {"a.jpg"}, "new_name": {"cover.jpg"}}, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil))
+	if renameRec.Code != http.StatusSeeOther || renameRec.Header().Get("Location") != "/media/beheer/1?renamed=1" {
+		t.Fatalf("rename status=%d location=%q body=%q", renameRec.Code, renameRec.Header().Get("Location"), renameRec.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(f.root, "feest", "a.jpg")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("old file should be removed after rename")
+	}
+	content, err := os.ReadFile(filepath.Join(f.root, "feest", "cover.jpg"))
+	if err != nil || string(content) != "a-inhoud" {
+		t.Fatalf("renamed file content = %q err=%v", content, err)
+	}
+	if f.albums.albums[1].Thumbnail != "cover.jpg" {
+		t.Fatalf("renaming the thumbnail should update album thumbnail, got %q", f.albums.albums[1].Thumbnail)
+	}
+	lastActivity := f.activity.entries[len(f.activity.entries)-1]
+	if lastActivity.Action != "file_renamed" || !strings.Contains(lastActivity.Summary, "a.jpg") || !strings.Contains(lastActivity.Summary, "cover.jpg") {
+		t.Fatalf("unexpected rename activity: %+v", lastActivity)
+	}
+	if _, err := os.Stat(filepath.Join(f.root, "feest", mediafiles.ThumbnailsDirectory, "manifest.json")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("rename should invalidate old manifest")
+	}
+	if !f.enqueuer.has("feest") {
+		t.Fatalf("rename should enqueue background processing")
+	}
+
+	for _, tc := range []struct {
+		name     string
+		filename string
+		newName  string
+		wantMsg  string
+	}{
+		{name: "duplicate", filename: "midden.jpg", newName: "cover.jpg", wantMsg: "bestaat al"},
+		{name: "different extension", filename: "midden.jpg", newName: "midden.png", wantMsg: "dezelfde bestandsextensie"},
+		{name: "same name", filename: "midden.jpg", newName: "midden.jpg", wantMsg: "andere bestandsnaam"},
+		{name: "missing", filename: "bestaat-niet.jpg", newName: "nieuw.jpg", wantMsg: "bestaat niet"},
+		{name: "invalid path", filename: "midden.jpg", newName: "../nieuw.jpg", wantMsg: "zonder mappad"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			f.manage.RenameFile(rec, mediaRequest(http.MethodPost, "/media/beheer/1/bestanden/hernoemen",
+				url.Values{"filename": {tc.filename}, "new_name": {tc.newName}}, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil))
+			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tc.wantMsg) {
+				t.Fatalf("rename %s status=%d body=%q, want 400 with %q", tc.name, rec.Code, rec.Body.String(), tc.wantMsg)
+			}
+		})
+	}
+	if _, err := os.Stat(filepath.Join(f.root, "feest", "midden.jpg")); err != nil {
+		t.Fatalf("failed renames must preserve existing files: %v", err)
+	}
+
+	renamedEditRec := httptest.NewRecorder()
+	f.manage.Edit(renamedEditRec, mediaRequest(http.MethodGet, "/media/beheer/1?renamed=1&thumbnail=1", nil, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil))
+	renamedBody := html.UnescapeString(renamedEditRec.Body.String())
+	for _, want := range []string{"Bestand hernoemd", "Thumbnail ingesteld", `name="thumbnail" value="cover.jpg"`, `title="cover.jpg"`} {
+		if !strings.Contains(renamedBody, want) {
+			t.Fatalf("edit page after rename does not contain %q", want)
+		}
+	}
+	if strings.Contains(renamedBody, `name="filename" value="a.jpg"`) {
+		t.Fatalf("old filename should no longer be listed")
+	}
+	uploadIndex = strings.Index(renamedBody, `id="album-files-upload"`)
+	thumbIndex = strings.Index(renamedBody, "Thumbnail</span>")
+	coverIndex := strings.Index(renamedBody, `title="cover.jpg"`)
+	middenIndex = strings.Index(renamedBody, `title="midden.jpg"`)
+	clipIndex = strings.Index(renamedBody, `title="clip.mp4"`)
+	if uploadIndex < 0 || thumbIndex < 0 || coverIndex < 0 || middenIndex < 0 || clipIndex < 0 {
+		t.Fatalf("renamed media grid elements missing: upload=%d thumb=%d cover=%d midden=%d clip=%d", uploadIndex, thumbIndex, coverIndex, middenIndex, clipIndex)
+	}
+	if !(uploadIndex < thumbIndex && thumbIndex < coverIndex && coverIndex < middenIndex && coverIndex < clipIndex) {
+		t.Fatalf("renamed current thumbnail should be first and highlighted: upload=%d thumb=%d cover=%d midden=%d clip=%d", uploadIndex, thumbIndex, coverIndex, middenIndex, clipIndex)
+	}
+}
+
+func TestManageRenameAndSetThumbnailRejectMissingAlbum(t *testing.T) {
+	f := newMediaTestFixture(t)
+	for _, tc := range []struct {
+		name    string
+		handler http.HandlerFunc
+		values  url.Values
+		target  string
+		albumID string
+	}{
+		{name: "rename", handler: f.manage.RenameFile, values: url.Values{"filename": {"a.jpg"}, "new_name": {"b.jpg"}}, target: "/media/beheer/99/bestanden/hernoemen", albumID: "99"},
+		{name: "thumbnail", handler: f.manage.SetThumbnail, values: url.Values{"filename": {"a.jpg"}}, target: "/media/beheer/99/thumbnail", albumID: "99"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			tc.handler(rec, mediaRequest(http.MethodPost, tc.target, tc.values, map[string]string{"albumId": tc.albumID}, &store.User{ID: 1, UserType: "admin"}, nil))
+			if rec.Code != http.StatusNotFound {
+				t.Fatalf("status=%d, want 404", rec.Code)
+			}
+		})
 	}
 }
 
