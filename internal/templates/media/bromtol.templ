@@ -8,11 +8,11 @@ import (
 )
 
 templ BromtolPage(view BromtolPageView) {
-	@templates.ContentLayout("Bromtol", "De uitgaven van het verenigingsblad De Bromtol, gemaakt door de Bromtol-commissie.", "/static/img/soosieteit.jpg") {
-		<div class="flex flex-wrap items-center justify-between gap-3">
-			<p class="text-sm text-neutral-600">Alle Bromtols zijn alleen zichtbaar voor ingelogde leden.</p>
+	@templates.ContentLayout("Bromtol", "De uitgaven van het verenigingsblad De Bromtol", "/static/img/soosieteit.jpg") {
+		<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-6">
+			<p class="flex-1 min-w-0 text-sm text-neutral-600 text-justify">De Bromtol is het verenigingsblad, geschreven en uitgegeven door de Bromtol-commissie. Het uitbrengen van dit blad is een van de oudste tradities van onze vereniging en gaat zelfs terug tot de allereerste beginjaren.</p>
 			if view.CanManage {
-				<a href="/media/bromtol/beheer" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Bromtols beheren</a>
+				<a href="/media/bromtol/beheer" class="shrink-0 whitespace-nowrap self-start text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Bromtols beheren</a>
 			}
 		</div>
 
