@@ -253,7 +253,7 @@ func (h *GroupHandler) saveGroup(w http.ResponseWriter, r *http.Request, groupID
 	if existing != nil && existing.Image != "" {
 		image = existing.Image
 	}
-	newImage, uploaded, err := handlers.SaveUploadedImage(r, "image", "static/uploads/group", image)
+	newImage, uploaded, err := handlers.SaveUploadedImage(r, "image", "group", image)
 	if err != nil {
 		http.Error(w, "Unable to save image", http.StatusInternalServerError)
 		return
@@ -335,7 +335,7 @@ func (h *GroupHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error deleting group", http.StatusInternalServerError)
 		return
 	}
-	handlers.RemoveUploadedImage(group.Image, "static/uploads/group")
+	handlers.RemoveUploadedImage(group.Image, "group")
 
 	groups, err := h.groupStore.GetAllGroups()
 	if err != nil {

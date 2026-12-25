@@ -30,7 +30,7 @@ func TestUploadFilenameValidatesPlainSupportedMediaNames(t *testing.T) {
 
 func TestSaveUploadedFileDeleteMediaFileAndManifestInvalidation(t *testing.T) {
 	service, root := newMediaTestService(t)
-	albumDir := filepath.Join(root, "feest")
+	albumDir := filepath.Join(root, AlbumsDirectory, "feest")
 	writeTestFile(t, filepath.Join(albumDir, "thumbnails", manifestFilename), `{}`)
 
 	written, err := service.SaveUploadedFile("feest", "nieuw bestand.jpg", strings.NewReader("foto-inhoud"), 100)
@@ -109,7 +109,7 @@ func TestSaveUploadedFileDeleteMediaFileAndManifestInvalidation(t *testing.T) {
 
 func TestRenameMediaFileKeepsSubdirectoryAndNeverOverwrites(t *testing.T) {
 	service, root := newMediaTestService(t)
-	albumDir := filepath.Join(root, "feest")
+	albumDir := filepath.Join(root, AlbumsDirectory, "feest")
 	writeTestFile(t, filepath.Join(albumDir, "foto.jpg"), "foto-inhoud")
 	writeTestFile(t, filepath.Join(albumDir, "bezet.jpg"), "bezet-inhoud")
 	writeTestFile(t, filepath.Join(albumDir, "sub", "genest.png"), "png-inhoud")

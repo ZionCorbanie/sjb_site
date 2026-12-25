@@ -175,8 +175,12 @@ type mediaTestFixture struct {
 
 func newMediaTestFixture(t *testing.T, albums ...store.MediaAlbum) *mediaTestFixture {
 	t.Helper()
-	root := t.TempDir()
-	service, err := mediafiles.NewService(root)
+	mediaRoot := t.TempDir()
+	root := filepath.Join(mediaRoot, mediafiles.AlbumsDirectory)
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatalf("mkdir albums root: %v", err)
+	}
+	service, err := mediafiles.NewService(mediaRoot)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}

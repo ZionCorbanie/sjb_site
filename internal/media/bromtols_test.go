@@ -130,7 +130,7 @@ func TestBromtolPDFStorageAndThumbnailLifecycle(t *testing.T) {
 	}
 
 	// Generated thumbnails are not exposed as media albums.
-	writeTestFile(t, filepath.Join(root, "feest", "foto.jpg"), "foto")
+	writeTestFile(t, filepath.Join(root, AlbumsDirectory, "feest", "foto.jpg"), "foto")
 	directories, err := service.ListDirectories()
 	if err != nil {
 		t.Fatalf("ListDirectories: %v", err)

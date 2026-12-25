@@ -298,7 +298,7 @@ func (h *GroupHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if image == "" {
 		image = "/static/img/placeholder-group.png"
 	}
-	newImage, uploaded, err := handlers.SaveUploadedImage(r, "image", "static/uploads/group", image)
+	newImage, uploaded, err := handlers.SaveUploadedImage(r, "image", "group", image)
 	if err != nil {
 		http.Error(w, "Unable to save image", http.StatusInternalServerError)
 		return

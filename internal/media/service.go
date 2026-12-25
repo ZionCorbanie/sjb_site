@@ -125,8 +125,9 @@ func FileKind(filename string) (string, bool) {
 	return "", false
 }
 
-// NormalizeDirectory converts a relative or absolute path under the media
-// root to a clean slash-separated path relative to that root.
+// NormalizeDirectory converts a relative (or legacy absolute) path to a clean
+// slash-separated directory path relative to the albums directory below
+// MEDIA_ROOT.
 func (s *Service) NormalizeDirectory(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -134,11 +135,18 @@ func (s *Service) NormalizeDirectory(raw string) (string, error) {
 	}
 	raw = strings.ReplaceAll(raw, "\\", "/")
 	if filepath.IsAbs(raw) {
-		rel, err := filepath.Rel(s.root, filepath.Clean(raw))
-		if err != nil {
+		abs := filepath.Clean(raw)
+		albumsBase := filepath.Join(s.root, AlbumsDirectory)
+		if rel, err := filepath.Rel(albumsBase, abs); err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			raw = filepath.ToSlash(rel)
+		} else if rel, err := filepath.Rel(s.root, abs); err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			raw = filepath.ToSlash(rel)
+			if isReservedLayoutName(strings.SplitN(raw, "/", 2)[0]) {
+				return "", ErrInvalidPath
+			}
+		} else {
 			return "", ErrInvalidPath
 		}
-		raw = filepath.ToSlash(rel)
 	}
 	clean := path.Clean(raw)
 	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") || strings.HasPrefix(clean, "/") {
@@ -175,16 +183,16 @@ func (s *Service) safeDirectory(raw string) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	realRoot, err := s.realRoot()
+	_, albumsDir, err := s.albumsBaseDirectory(false)
 	if err != nil {
 		return "", "", err
 	}
-	abs := filepath.Join(s.root, filepath.FromSlash(rel))
+	abs := filepath.Join(albumsDir, filepath.FromSlash(rel))
 	realDir, err := filepath.EvalSymlinks(abs)
 	if err != nil {
 		return "", "", fmt.Errorf("mediamap %q: %w", rel, err)
 	}
-	if !withinRoot(realRoot, realDir) {
+	if !withinRoot(albumsDir, realDir) {
 		return "", "", ErrInvalidPath
 	}
 	info, err := os.Stat(realDir)
@@ -302,17 +310,17 @@ func (s *Service) ListFiles(directory string) ([]File, error) {
 	return files, nil
 }
 
-// ListDirectories recursively finds non-hidden directories under the media
-// root that contain at least one supported photo or video.
+// ListDirectories recursively finds non-hidden directories under the albums
+// directory that contain at least one supported photo or video.
 func (s *Service) ListDirectories() ([]string, error) {
-	realRoot, err := s.realRoot()
+	_, albumsDir, err := s.albumsBaseDirectory(false)
 	if err != nil {
 		return nil, err
 	}
 	directories := []string{}
-	err = filepath.WalkDir(realRoot, func(current string, entry fs.DirEntry, walkErr error) error {
+	err = filepath.WalkDir(albumsDir, func(current string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
-			if current == realRoot {
+			if current == albumsDir {
 				return walkErr
 			}
 			if entry != nil && entry.IsDir() {
@@ -323,13 +331,10 @@ func (s *Service) ListDirectories() ([]string, error) {
 		if !entry.IsDir() {
 			return nil
 		}
-		if current == realRoot {
+		if current == albumsDir {
 			return nil
 		}
 		if entry.Name() == ThumbnailsDirectory || strings.HasPrefix(entry.Name(), ".") {
-			return filepath.SkipDir
-		}
-		if filepath.Dir(current) == realRoot && entry.Name() == BromtolsDirectory {
 			return filepath.SkipDir
 		}
 		files, err := listFilesInDir(current)
@@ -339,7 +344,7 @@ func (s *Service) ListDirectories() ([]string, error) {
 		if len(files) == 0 {
 			return nil
 		}
-		rel, err := filepath.Rel(realRoot, current)
+		rel, err := filepath.Rel(albumsDir, current)
 		if err != nil {
 			return nil
 		}
@@ -698,20 +703,20 @@ func (s *Service) checkNewDirectoryTarget(realRoot string, rel string) error {
 }
 
 // ValidateNewDirectory checks that the directory is a valid relative path
-// under the media root and does not exist yet.
+// under the albums directory and does not exist yet.
 func (s *Service) ValidateNewDirectory(raw string) (string, error) {
 	rel, err := s.NormalizeDirectory(raw)
 	if err != nil {
 		return "", err
 	}
-	if rel == BromtolsDirectory || strings.HasPrefix(rel, BromtolsDirectory+"/") {
+	if isReservedLayoutName(strings.SplitN(rel, "/", 2)[0]) {
 		return "", ErrInvalidPath
 	}
-	realRoot, err := s.realRoot()
+	_, albumsDir, err := s.albumsBaseDirectory(true)
 	if err != nil {
 		return "", err
 	}
-	if err := s.checkNewDirectoryTarget(realRoot, rel); err != nil {
+	if err := s.checkNewDirectoryTarget(albumsDir, rel); err != nil {
 		return "", err
 	}
 	return rel, nil
@@ -815,7 +820,7 @@ func (s *Service) ExtractZipAlbum(rawDirectory string, archive io.ReaderAt, arch
 		}
 		return "", 0, ErrInvalidArchive
 	}
-	realRoot, err := s.realRoot()
+	_, albumsDir, err := s.albumsBaseDirectory(true)
 	if err != nil {
 		return "", 0, err
 	}
@@ -827,7 +832,7 @@ func (s *Service) ExtractZipAlbum(rawDirectory string, archive io.ReaderAt, arch
 		return "", 0, ErrArchiveTooLarge
 	}
 
-	tempDir, err := os.MkdirTemp(realRoot, ".upload-*")
+	tempDir, err := os.MkdirTemp(albumsDir, ".upload-*")
 	if err != nil {
 		return "", 0, err
 	}
@@ -893,10 +898,10 @@ func (s *Service) ExtractZipAlbum(rawDirectory string, archive io.ReaderAt, arch
 		return "", 0, ErrArchiveNoMedia
 	}
 
-	if err := s.createSafeParentDirs(realRoot, rel); err != nil {
+	if err := s.createSafeParentDirs(albumsDir, rel); err != nil {
 		return "", 0, err
 	}
-	target := filepath.Join(realRoot, filepath.FromSlash(rel))
+	target := filepath.Join(albumsDir, filepath.FromSlash(rel))
 	if _, err := os.Lstat(target); err == nil {
 		return "", 0, ErrDirectoryExists
 	} else if !errors.Is(err, os.ErrNotExist) {

@@ -284,7 +284,7 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		ClearDebtorNumber: clearDebtorNumber,
 	}
 
-	newImage, uploaded, err := handlers.SaveUploadedImage(r, "image", "static/uploads/user", oldUser.Image)
+	newImage, uploaded, err := handlers.SaveUploadedImage(r, "image", "user", oldUser.Image)
 	if err != nil {
 		handlers.RenderStatusTemplate(w, r, http.StatusInternalServerError, components.StatusMessage(errors.New("Afbeelding opslaan mislukt"), ""))
 		return
@@ -320,7 +320,7 @@ func (h *UserHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	oldUser, _ := h.userStore.GetUserById(userID)
 	if oldUser != nil {
-		handlers.RemoveUploadedImage(oldUser.Image, "static/uploads/user")
+		handlers.RemoveUploadedImage(oldUser.Image, "user")
 	}
 
 	if err := h.userStore.DeleteUser(userID); err != nil {

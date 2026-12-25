@@ -70,7 +70,7 @@ func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
 		External:  external,
 	}
 
-	imagePath, uploaded, err := handlers.SaveUploadedImage(r, "image", "static/uploads/posts", "")
+	imagePath, uploaded, err := handlers.SaveUploadedImage(r, "image", "posts", "")
 	if err != nil {
 		http.Error(w, "Unable to save image", http.StatusInternalServerError)
 		return
@@ -106,7 +106,7 @@ func (h *PostHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RemoveUploadedImage(post.Image, "static/uploads/posts")
+	handlers.RemoveUploadedImage(post.Image, "posts")
 
 	if err := h.postStore.DeletePost(postID); err != nil {
 		http.Error(w, "Error deleting post", http.StatusInternalServerError)
@@ -173,7 +173,7 @@ func (h *PostHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		External:  external,
 	}
 
-	imagePath, uploaded, err := handlers.SaveUploadedImage(r, "image", "static/uploads/posts", oldPost.Image)
+	imagePath, uploaded, err := handlers.SaveUploadedImage(r, "image", "posts", oldPost.Image)
 	if err != nil {
 		http.Error(w, "Unable to save image", http.StatusInternalServerError)
 		return

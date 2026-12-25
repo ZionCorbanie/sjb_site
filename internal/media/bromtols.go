@@ -19,10 +19,6 @@ import (
 )
 
 const (
-	// BromtolsDirectory is the reserved top-level directory below MEDIA_ROOT
-	// containing the published Bromtol PDFs and their generated thumbnails.
-	BromtolsDirectory = "bromtols"
-
 	// MaxBromtolPDFBytes is the maximum accepted Bromtol PDF upload size.
 	MaxBromtolPDFBytes int64 = 512 << 20
 )

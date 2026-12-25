@@ -154,7 +154,7 @@ func (h *PostHandler) DeleteFromList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RemoveUploadedImage(post.Image, "static/uploads/posts")
+	handlers.RemoveUploadedImage(post.Image, "posts")
 	if err := h.postStore.DeletePost(postID); err != nil {
 		http.Error(w, "Error deleting post", http.StatusInternalServerError)
 		return

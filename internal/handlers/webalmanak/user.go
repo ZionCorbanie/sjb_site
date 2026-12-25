@@ -176,7 +176,7 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		DebtorNumber: oldUser.DebtorNumber,
 	}
 
-	newImage, uploaded, err := handlers.SaveUploadedImage(r, "image", "static/uploads/user", oldUser.Image)
+	newImage, uploaded, err := handlers.SaveUploadedImage(r, "image", "user", oldUser.Image)
 	if err != nil {
 		handlers.RenderStatusTemplate(w, r, http.StatusInternalServerError, components.StatusMessage(errors.New("Afbeelding opslaan mislukt"), ""))
 		return

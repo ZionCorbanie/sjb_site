@@ -94,9 +94,16 @@ De mediaomgeving is **alleen voor ingelogde leden** en staat niet openbaar. In d
 * `/media/thumbnail/{albumId}/{thumbnail}` - beveiligde weergave van een gegenereerde JPEG-thumbnail of weergaveversie.
 * `/media/foto/{albumId}/{pad}` - HTMX-fragment voor de fotoviewer. Via de pijltjesknoppen of toetsenbordpijltjes ga je naar de vorige/volgende media in het album; Escape of de sluitknop sluit de viewer.
 
-Media staan op een gemounte mediaopslag (mass storage). Zet `MEDIA_ROOT` op het pad van de mount (standaard `./media`). Elke albummap staat onder deze root; ondersteunde bestanden in de map en submappen worden automatisch herkend en getoond. Ondersteunde fotoformaten zijn `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` en `.avif`; videoformaten zijn `.mp4`, `.webm`, `.mov`, `.m4v` en `.ogv`. Bestaande albummappen blijven compatibel op hun huidige plek onder `MEDIA_ROOT`; de top-level map `bromtols` is gereserveerd en kan niet als albummap worden gebruikt.
+Media staan op een gemounte mediaopslag (mass storage). Zet `MEDIA_ROOT` op het pad van de mount (standaard `./media`). De mediaopslag gebruikt vaste submappen:
 
-In de productie-compose (`dev/docker-compose.yml`) wordt `${MEDIA_HOST_PATH:-../media}` schrijfbaar gemount op `/media` en is `MEDIA_ROOT=/media` ingesteld. Zet op de server `MEDIA_HOST_PATH` in de omgeving of `dev/.env` op het pad van de mediaopslag en zorg dat de container schrijfrechten heeft op de mount. Een album verwijderen laat de mediabestanden op de mediaopslag staan; losse mediabestanden verwijder je expliciet via de album-bewerkpagina.
+* `albums/` - albummappen met foto's en video's. De albummap in de database is relatief ten opzichte van deze map.
+* `bromtols/` - de PDF's van De Bromtol en hun gegenereerde thumbnails in `bromtols/thumbnails/`.
+* `muziek/` - gereserveerd voor muziekbestanden.
+* `uploads/` - geüploade afbeeldingen voor profielen, groepen, posts en promo's.
+
+Bij het starten worden ontbrekende submappen automatisch aangemaakt. Bestaande albummappen die nog direct onder `MEDIA_ROOT` staan, worden bij de eerste start automatisch naar `albums/` verplaatst. Bestanden uit de oude map `static/uploads/` worden gekopieerd naar `<MEDIA_ROOT>/uploads/`; de publieke URL blijft `/static/uploads/...` en de oude map blijft als fallback bestaan voor nog niet gemigreerde bestanden. Ondersteunde fotoformaten zijn `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` en `.avif`; videoformaten zijn `.mp4`, `.webm`, `.mov`, `.m4v` en `.ogv`.
+
+In de productie-compose (`dev/docker-compose.yml`) wordt `${MEDIA_HOST_PATH:-../media}` schrijfbaar gemount op `/media` en is `MEDIA_ROOT=/media` ingesteld. Zet op de server `MEDIA_HOST_PATH` in de omgeving of `dev/.env` op het pad van de mediaopslag en zorg dat de container schrijfrechten heeft op de mount. De oude mount `../static/uploads` blijft aanwezig voor de eenmalige migratie en fallback van oude uploads. Een album verwijderen laat de mediabestanden op de mediaopslag staan; losse mediabestanden verwijder je expliciet via de album-bewerkpagina.
 
 ### Bromtol
 
@@ -118,8 +125,8 @@ Albumbeheer staat op `/media/beheer` en is gekoppeld aan het recht **Media-album
 
 Albums aanmaken kan op twee manieren:
 
-* **Bestaande map koppelen** (`/media/beheer/nieuw`): kies een map met mediabestanden. Laat je de naam leeg, dan gebruikt het systeem de mapnaam. Laat je de thumbnail leeg, dan kiest het systeem een willekeurige foto uit de map.
-* **Album uploaden als zip** (`/media/beheer/upload`): maak een nieuwe map op de mediaopslag en pak daarin een zipbestand met foto's en video's uit. De nieuwe mapnaam is optioneel (standaard de zipnaam), net als de albumnaam (standaard de mapnaam). De zip mag mediabestanden direct of in submappen bevatten en mag maximaal 2 GB zijn. Bestaande mappen worden nooit overschreven. Onveilige paden (`..`, absolute paden), symlinks, dubbele bestanden en zipbestanden zonder ondersteunde media worden geweigerd; uitpakken gebeurt eerst in een verborgen tijdelijke map en wordt pas daarna atomair naar de albummap verplaatst. Na upload kiest het systeem automatisch een willekeurige foto als thumbnail.
+* **Bestaande map koppelen** (`/media/beheer/nieuw`): kies een map in `<MEDIA_ROOT>/albums/`. Laat je de naam leeg, dan gebruikt het systeem de mapnaam. Laat je de thumbnail leeg, dan kiest het systeem een willekeurige foto uit de map.
+* **Album uploaden als zip** (`/media/beheer/upload`): maak een nieuwe map in `<MEDIA_ROOT>/albums/` en pak daarin een zipbestand met foto's en video's uit. De nieuwe mapnaam is optioneel (standaard de zipnaam), net als de albumnaam (standaard de mapnaam). De zip mag mediabestanden direct of in submappen bevatten en mag maximaal 2 GB zijn. Bestaande mappen worden nooit overschreven. Onveilige paden (`..`, absolute paden), symlinks, dubbele bestanden en zipbestanden zonder ondersteunde media worden geweigerd; uitpakken gebeurt eerst in een verborgen tijdelijke map en wordt pas daarna atomair naar de albummap verplaatst. Na upload kiest het systeem automatisch een willekeurige foto als thumbnail.
 
 Op de bewerkpagina van een bestaand album (`/media/beheer/{id}`) staan alle mediabestanden in de albummap en submappen als flex-grid met de bestandsnaam onder elke tegel. De huidige thumbnail staat vooraan en is gehighlight. Klik op een mediakaart om de vergrote viewer/preview te openen. Beweeg over een mediabestand om met icoonknoppen de thumbnail in te stellen (ster), het bestand te hernoemen (potlood; behoud dezelfde extensie) of te verwijderen (prullenbak). De lege tegel vooraan is de uploadknop: kies daar een of meer extra foto's en video's (maximaal 2 GB per upload); bestaande bestanden worden niet overschreven. Verwijderen haalt het bestand definitief van de mediaopslag; als de albumthumbnail wordt verwijderd, kiest het systeem automatisch een andere foto. De thumbnailkeuze-dropdown is alleen nog beschikbaar bij het aanmaken van een nieuw album.
 

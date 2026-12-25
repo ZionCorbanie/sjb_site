@@ -44,6 +44,7 @@ type routerDeps struct {
 // public (extern), authentication, member (lid) and admin.
 func newRouter(d routerDeps) chi.Router {
 	r := chi.NewRouter()
+	r.Handle("/static/uploads/*", handlers.UploadedFileHandler())
 	r.Handle("/static/*", http.StripPrefix("/static/", http.FileServer(http.Dir("./static"))))
 
 	r.Group(func(r chi.Router) {

@@ -4,10 +4,12 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 
 	beerdomain "sjb_site/internal/beer"
 	"sjb_site/internal/config"
+	sitehandlers "sjb_site/internal/handlers"
 	"sjb_site/internal/hash/passwordhash"
 	"sjb_site/internal/mail"
 	mediafiles "sjb_site/internal/media"
@@ -56,6 +58,18 @@ func main() {
 	if err != nil {
 		logger.Error("Mediacatalogus-configuratie is ongeldig", slog.Any("err", err))
 		os.Exit(1)
+	}
+	if err := mediaService.EnsureLayout(); err != nil {
+		logger.Error("Mediacatalogus-indeling voorbereiden mislukt", slog.Any("err", err))
+		os.Exit(1)
+	}
+	uploadsRoot := filepath.Join(cfg.MediaRoot, mediafiles.UploadsDirectory)
+	if err := sitehandlers.ConfigureUploadsRoot(uploadsRoot); err != nil {
+		logger.Error("Uploadmap in de mediaopslag voorbereiden mislukt", slog.Any("err", err))
+		os.Exit(1)
+	}
+	if err := sitehandlers.MigrateLegacyUploads("static/uploads"); err != nil {
+		logger.Warn("Bestaande uploads migreren naar de mediaopslag mislukt", slog.Any("err", err))
 	}
 
 	if development {

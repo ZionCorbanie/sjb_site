@@ -114,7 +114,7 @@ func (h *PromoHandler) Put(w http.ResponseWriter, r *http.Request) {
 		Image:       image,
 	}
 
-	newImage, uploaded, err := handlers.SaveUploadedImage(r, "image", "static/uploads/promo", image)
+	newImage, uploaded, err := handlers.SaveUploadedImage(r, "image", "promo", image)
 	if err != nil {
 		http.Error(w, "Unable to save image", http.StatusInternalServerError)
 		return
@@ -153,7 +153,7 @@ func (h *PromoHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RemoveUploadedImage(promo.Image, "static/uploads/promo")
+	handlers.RemoveUploadedImage(promo.Image, "promo")
 	if err := h.promoStore.DeletePromo(promoID); err != nil {
 		http.Error(w, "Error deleting promo", http.StatusInternalServerError)
 		return
@@ -186,7 +186,7 @@ func (h *PromoHandler) DeleteInactive(w http.ResponseWriter, r *http.Request) {
 	if existing != nil {
 		for _, promo := range *existing {
 			if now.After(promo.EndDate) {
-				handlers.RemoveUploadedImage(promo.Image, "static/uploads/promo")
+				handlers.RemoveUploadedImage(promo.Image, "promo")
 			}
 		}
 	}

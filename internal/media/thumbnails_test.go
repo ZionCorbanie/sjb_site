@@ -87,7 +87,7 @@ func (f *fakeThumbnailer) countMethod(method string) int {
 
 func TestProcessAlbumIndexCreatesThumbnailsManifestAndCleansOrphans(t *testing.T) {
 	service, root := newMediaTestService(t)
-	dir := filepath.Join(root, "feest")
+	dir := filepath.Join(root, AlbumsDirectory, "feest")
 	writeTestFile(t, filepath.Join(dir, "foto.jpg"), "foto")
 	writeTestFile(t, filepath.Join(dir, "clip.mp4"), "video")
 	writeTestFile(t, filepath.Join(dir, "sub", "ander.png"), "png")
@@ -239,7 +239,7 @@ func TestProcessAlbumIndexCreatesThumbnailsManifestAndCleansOrphans(t *testing.T
 
 func TestIncrementalManifestUpdatesOnlyProcessChangedItems(t *testing.T) {
 	service, root := newMediaTestService(t)
-	dir := filepath.Join(root, "feest")
+	dir := filepath.Join(root, AlbumsDirectory, "feest")
 	writeTestFile(t, filepath.Join(dir, "a.jpg"), "a")
 	writeTestFile(t, filepath.Join(dir, "b.jpg"), "b")
 	writeTestFile(t, filepath.Join(dir, "clip.mp4"), "clip")
@@ -382,7 +382,7 @@ func TestIncrementalManifestUpdatesOnlyProcessChangedItems(t *testing.T) {
 
 func TestManifestFileOperationsWithoutManifest(t *testing.T) {
 	service, root := newMediaTestService(t)
-	writeTestFile(t, filepath.Join(root, "feest", "a.jpg"), "a")
+	writeTestFile(t, filepath.Join(root, AlbumsDirectory, "feest", "a.jpg"), "a")
 	if err := service.AddManifestFiles("feest", []string{"a.jpg"}); err != nil {
 		t.Fatalf("AddManifestFiles without manifest: %v", err)
 	}
@@ -393,14 +393,14 @@ func TestManifestFileOperationsWithoutManifest(t *testing.T) {
 	if err != nil || !needs {
 		t.Fatalf("RenameManifestEntry without manifest = needs %v err %v, want true nil", needs, err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "feest", ThumbnailsDirectory, manifestFilename)); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(root, AlbumsDirectory, "feest", ThumbnailsDirectory, manifestFilename)); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("manifest operations must not create a partial manifest without renditions")
 	}
 }
 
 func TestProcessAlbumIndexHandlesThumbnailErrorsAndRetries(t *testing.T) {
 	service, root := newMediaTestService(t)
-	dir := filepath.Join(root, "feest")
+	dir := filepath.Join(root, AlbumsDirectory, "feest")
 	writeTestFile(t, filepath.Join(dir, "goed.jpg"), "goed")
 	writeTestFile(t, filepath.Join(dir, "kapot.jpg"), "kapot")
 	writeTestFile(t, filepath.Join(dir, "clip.mp4"), "video")
@@ -453,7 +453,7 @@ func TestProcessAlbumIndexHandlesThumbnailErrorsAndRetries(t *testing.T) {
 
 func TestProcessorRunsIndexingInBackgroundAndDeduplicates(t *testing.T) {
 	service, root := newMediaTestService(t)
-	writeTestFile(t, filepath.Join(root, "feest", "foto.jpg"), "foto")
+	writeTestFile(t, filepath.Join(root, AlbumsDirectory, "feest", "foto.jpg"), "foto")
 	block := make(chan struct{})
 	started := make(chan string, 1)
 	thumbnails := &fakeThumbnailer{block: block, started: started}
@@ -471,7 +471,7 @@ func TestProcessorRunsIndexingInBackgroundAndDeduplicates(t *testing.T) {
 	processor.Enqueue("feest")
 	close(block)
 
-	manifestPath := filepath.Join(root, "feest", ThumbnailsDirectory, manifestFilename)
+	manifestPath := filepath.Join(root, AlbumsDirectory, "feest", ThumbnailsDirectory, manifestFilename)
 	deadline := time.Now().Add(2 * time.Second)
 	for {
 		if _, err := os.Stat(manifestPath); err == nil {

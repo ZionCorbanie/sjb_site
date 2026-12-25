@@ -19,7 +19,7 @@ func (h *PostUploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	path, uploaded, err := handlers.SaveUploadedImage(r, "image", "static/uploads/posts", "")
+	path, uploaded, err := handlers.SaveUploadedImage(r, "image", "posts", "")
 	if err != nil {
 		http.Error(w, "Unable to save file", http.StatusInternalServerError)
 		return
