@@ -58,6 +58,7 @@ type AdminAlbumFileView struct {
 	KindLabel    string
 	SizeLabel    string
 	ThumbnailURL string
+	ViewerURL    string
 	IsThumbnail  bool
 	IsVideo      bool
 }

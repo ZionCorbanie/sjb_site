@@ -152,6 +152,7 @@ func (h *ManageHandler) adminFileViews(album store.MediaAlbum, manifest *mediafi
 				KindLabel:    mediaKindLabel(item.Kind),
 				SizeLabel:    fileSizeLabel(item.Size),
 				ThumbnailURL: thumbnailURL,
+				ViewerURL:    mediaViewerURL(album.ID, item.Filename),
 				IsThumbnail:  item.Filename == album.Thumbnail,
 				IsVideo:      item.Kind == mediafiles.FileKindVideo,
 			})
@@ -164,6 +165,7 @@ func (h *ManageHandler) adminFileViews(album store.MediaAlbum, manifest *mediafi
 			Name:        file.Name,
 			KindLabel:   mediaKindLabel(file.Kind),
 			SizeLabel:   fileSizeLabel(file.Size),
+			ViewerURL:   mediaViewerURL(album.ID, file.Name),
 			IsThumbnail: file.Name == album.Thumbnail,
 			IsVideo:     file.Kind == mediafiles.FileKindVideo,
 		})
@@ -199,13 +201,6 @@ func (h *ManageHandler) buildEditView(r *http.Request, album store.MediaAlbum, t
 	view.ThumbnailURL = albumThumbnailURL(album, nil, files)
 	view.Files = h.adminFileViews(album, nil, files)
 	return view
-}
-
-func (h *ManageHandler) invalidateAndEnqueue(directory string) {
-	if err := h.files.InvalidateManifest(directory); err != nil {
-		slog.Warn("Verouderd media-manifest ongeldig maken mislukt", slog.String("directory", directory), slog.Any("err", err))
-	}
-	h.enqueue(directory)
 }
 
 func (h *ManageHandler) refreshAlbumFileMetadata(album *store.MediaAlbum) {
@@ -589,7 +584,6 @@ func (h *ManageHandler) Update(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error saving media album", http.StatusInternalServerError)
 		return
 	}
-	h.enqueue(updated.Directory)
 
 	handlers.RecordActivity(h.activityStore, r, "media", "updated", updated.ID, fmt.Sprintf("Media-album “%s” aangepast", updated.Name))
 	http.Redirect(w, r, fmt.Sprintf("/media/beheer/%d?saved=1", updated.ID), http.StatusSeeOther)
@@ -615,7 +609,6 @@ func (h *ManageHandler) TogglePublication(w http.ResponseWriter, r *http.Request
 		http.Error(w, "Error saving media album", http.StatusInternalServerError)
 		return
 	}
-	h.enqueue(album.Directory)
 	action := "published"
 	summary := fmt.Sprintf("Media-album “%s” gepubliceerd", album.Name)
 	if !album.Published {
@@ -970,7 +963,10 @@ func (h *ManageHandler) UploadFiles(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.refreshAlbumFileMetadata(album)
-	h.invalidateAndEnqueue(album.Directory)
+	if err := h.files.AddManifestFiles(album.Directory, written); err != nil {
+		slog.Warn("Manifest bijwerken na upload mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
+	}
+	h.enqueue(album.Directory)
 
 	word := "bestand"
 	if len(written) != 1 {
@@ -1019,7 +1015,10 @@ func (h *ManageHandler) DeleteFile(w http.ResponseWriter, r *http.Request) {
 		album.Thumbnail = ""
 	}
 	h.refreshAlbumFileMetadata(album)
-	h.invalidateAndEnqueue(album.Directory)
+	if err := h.files.RemoveManifestFiles(album.Directory, []string{clean}); err != nil {
+		slog.Warn("Manifest bijwerken na verwijderen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
+		h.enqueue(album.Directory)
+	}
 
 	handlers.RecordActivity(h.activityStore, r, "media", "file_deleted", album.ID,
 		fmt.Sprintf("Bestand “%s” verwijderd uit Media-album “%s”", clean, album.Name))
@@ -1134,7 +1133,14 @@ func (h *ManageHandler) RenameFile(w http.ResponseWriter, r *http.Request) {
 		album.Thumbnail = newClean
 	}
 	h.refreshAlbumFileMetadata(album)
-	h.invalidateAndEnqueue(album.Directory)
+	needsProcessing, indexErr := h.files.RenameManifestEntry(album.Directory, oldClean, newClean)
+	if indexErr != nil {
+		slog.Warn("Manifest bijwerken na hernoemen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", indexErr))
+		needsProcessing = true
+	}
+	if needsProcessing {
+		h.enqueue(album.Directory)
+	}
 
 	handlers.RecordActivity(h.activityStore, r, "media", "file_renamed", album.ID,
 		fmt.Sprintf("Bestand “%s” hernoemd naar “%s” in Media-album “%s”", oldClean, newClean, album.Name))

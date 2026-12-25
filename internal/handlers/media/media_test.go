@@ -1025,7 +1025,9 @@ func TestManageUploadFilesAndDeleteFilesInExistingAlbum(t *testing.T) {
 	})
 	writeMediaFile(t, filepath.Join(f.root, "feest", "cover.jpg"), "cover", time.Date(2025, 1, 1, 12, 0, 0, 0, time.UTC))
 	writeMediaFile(t, filepath.Join(f.root, "feest", "oud.jpg"), "oud", time.Date(2025, 1, 2, 12, 0, 0, 0, time.UTC))
-	writeMediaFile(t, filepath.Join(f.root, "feest", mediafiles.ThumbnailsDirectory, "manifest.json"), "{}", time.Now())
+	if err := f.service.ProcessAlbumIndex(context.Background(), "feest", handlerTestThumbnailer{}); err != nil {
+		t.Fatalf("initial ProcessAlbumIndex: %v", err)
+	}
 
 	uploadReq := mediaFilesUploadRequest(t, "1", []handlerUploadFile{
 		{name: "extra foto.jpg", content: "extra-foto"},
@@ -1045,11 +1047,26 @@ func TestManageUploadFilesAndDeleteFilesInExistingAlbum(t *testing.T) {
 			t.Fatalf("uploaded file %q = %q err=%v", relative, content, err)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(f.root, "feest", mediafiles.ThumbnailsDirectory, "manifest.json")); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("upload should invalidate the old manifest")
+	manifest, err := f.service.LoadManifest("feest")
+	if err != nil {
+		t.Fatalf("upload should keep the manifest and add new entries: %v", err)
+	}
+	if len(manifest.Items) != 4 {
+		t.Fatalf("manifest items after upload = %d, want 4: %+v", len(manifest.Items), manifest.Items)
+	}
+	coverItem, ok := manifest.Item("cover.jpg")
+	if !ok || coverItem.Thumbnail == "" || coverItem.Preview == "" {
+		t.Fatalf("existing manifest item should be preserved after upload: %+v", coverItem)
+	}
+	newItem, ok := manifest.Item("extra foto.jpg")
+	if !ok || newItem.Thumbnail != "" || newItem.Preview != "" || newItem.Size == 0 {
+		t.Fatalf("new upload should be added as pending manifest item: %+v", newItem)
+	}
+	if _, err := os.Stat(filepath.Join(f.root, "feest", mediafiles.ThumbnailsDirectory, coverItem.Thumbnail)); err != nil {
+		t.Fatalf("existing thumbnail should not be removed by an upload: %v", err)
 	}
 	if !f.enqueuer.has("feest") {
-		t.Fatalf("upload should enqueue background processing")
+		t.Fatalf("upload should enqueue background processing for new files")
 	}
 	if got := f.albums.albums[1]; got.Thumbnail != "cover.jpg" || !got.Date.After(oldDate) {
 		t.Fatalf("album metadata not refreshed after upload: %+v", got)
@@ -1095,7 +1112,18 @@ func TestManageUploadFilesAndDeleteFilesInExistingAlbum(t *testing.T) {
 	}
 
 	writeMediaFile(t, filepath.Join(f.root, "feest", "sub", "weg.jpg"), "weg", time.Date(2025, 2, 1, 12, 0, 0, 0, time.UTC))
-	writeMediaFile(t, filepath.Join(f.root, "feest", mediafiles.ThumbnailsDirectory, "manifest.json"), "{}", time.Now())
+	if err := f.service.ProcessAlbumIndex(context.Background(), "feest", handlerTestThumbnailer{}); err != nil {
+		t.Fatalf("ProcessAlbumIndex before delete: %v", err)
+	}
+	beforeDelete, err := f.service.LoadManifest("feest")
+	if err != nil {
+		t.Fatalf("LoadManifest before delete: %v", err)
+	}
+	nestedItem, ok := beforeDelete.Item("sub/weg.jpg")
+	if !ok || nestedItem.Thumbnail == "" || nestedItem.Preview == "" {
+		t.Fatalf("nested file should be indexed before delete: %+v", nestedItem)
+	}
+	f.enqueuer.directories = nil
 	deleteReq := mediaRequest(http.MethodPost, "/media/beheer/1/bestanden/verwijderen",
 		url.Values{"filename": {"sub/weg.jpg"}}, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil)
 	deleteRec := httptest.NewRecorder()
@@ -1106,8 +1134,23 @@ func TestManageUploadFilesAndDeleteFilesInExistingAlbum(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(f.root, "feest", "sub", "weg.jpg")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("deleted nested file should be removed")
 	}
-	if _, err := os.Stat(filepath.Join(f.root, "feest", mediafiles.ThumbnailsDirectory, "manifest.json")); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("delete should invalidate the old manifest")
+	afterDelete, err := f.service.LoadManifest("feest")
+	if err != nil {
+		t.Fatalf("delete should update the manifest in place: %v", err)
+	}
+	if _, ok := afterDelete.Item("sub/weg.jpg"); ok {
+		t.Fatalf("deleted file should be removed from manifest")
+	}
+	if _, ok := afterDelete.Item("cover.jpg"); !ok {
+		t.Fatalf("other manifest items should remain after delete")
+	}
+	for _, rendition := range []string{nestedItem.Thumbnail, nestedItem.Preview} {
+		if _, err := os.Stat(filepath.Join(f.root, "feest", mediafiles.ThumbnailsDirectory, rendition)); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("deleted file rendition %q should be removed", rendition)
+		}
+	}
+	if f.enqueuer.has("feest") {
+		t.Fatalf("delete should not enqueue full album processing")
 	}
 	lastActivity := f.activity.entries[len(f.activity.entries)-1]
 	if lastActivity.Action != "file_deleted" || !strings.Contains(lastActivity.Summary, "sub/weg.jpg") {
@@ -1128,6 +1171,16 @@ func TestManageUploadFilesAndDeleteFilesInExistingAlbum(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(f.root, "feest", updated.Thumbnail)); err != nil {
 		t.Fatalf("replacement thumbnail should be an existing photo: %v", err)
+	}
+	manifestAfterCoverDelete, err := f.service.LoadManifest("feest")
+	if err != nil {
+		t.Fatalf("LoadManifest after cover delete: %v", err)
+	}
+	if _, ok := manifestAfterCoverDelete.Item("cover.jpg"); ok {
+		t.Fatalf("deleted cover should be removed from manifest")
+	}
+	if f.enqueuer.has("feest") {
+		t.Fatalf("cover delete should not enqueue full album processing")
 	}
 
 	for _, filename := range []string{"../buiten.jpg", "bestaat-niet.jpg"} {
@@ -1161,6 +1214,9 @@ func TestManageUploadFilesAndDeleteFilesInExistingAlbum(t *testing.T) {
 		`name="filename" value="extra foto.jpg"`,
 		`name="filename" value="clip.mp4"`,
 		"Thumbnail",
+		`hx-get="/media/foto/1/extra%20foto.jpg"`,
+		`hx-target="#media-viewer"`,
+		`id="media-viewer"`,
 	} {
 		if !strings.Contains(editBody, want) {
 			t.Fatalf("edit page does not contain %q", want)
@@ -1216,6 +1272,11 @@ func TestManageEditMediaGridThumbnailFirstSetAndRename(t *testing.T) {
 		`icon-[material-symbols-light--star-outline]`,
 		`icon-[material-symbols-light--edit-outline]`,
 		`icon-[material-symbols-light--delete-outline]`,
+		`hx-get="/media/foto/1/midden.jpg"`,
+		`hx-get="/media/foto/1/a.jpg"`,
+		`hx-target="#media-viewer"`,
+		`hx-swap="innerHTML"`,
+		`id="media-viewer"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("media card does not contain %q", want)
@@ -1253,8 +1314,11 @@ func TestManageEditMediaGridThumbnailFirstSetAndRename(t *testing.T) {
 		}
 	}
 
-	// Prepare a stale manifest to verify rename invalidation.
-	writeMediaFile(t, filepath.Join(f.root, "feest", mediafiles.ThumbnailsDirectory, "manifest.json"), "{}", time.Now())
+	// Build a complete manifest so renaming can reuse the existing renditions.
+	if err := f.service.ProcessAlbumIndex(context.Background(), "feest", handlerTestThumbnailer{}); err != nil {
+		t.Fatalf("ProcessAlbumIndex before rename: %v", err)
+	}
+	f.enqueuer.directories = nil
 	renameRec := httptest.NewRecorder()
 	f.manage.RenameFile(renameRec, mediaRequest(http.MethodPost, "/media/beheer/1/bestanden/hernoemen",
 		url.Values{"filename": {"a.jpg"}, "new_name": {"cover.jpg"}}, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil))
@@ -1275,11 +1339,29 @@ func TestManageEditMediaGridThumbnailFirstSetAndRename(t *testing.T) {
 	if lastActivity.Action != "file_renamed" || !strings.Contains(lastActivity.Summary, "a.jpg") || !strings.Contains(lastActivity.Summary, "cover.jpg") {
 		t.Fatalf("unexpected rename activity: %+v", lastActivity)
 	}
-	if _, err := os.Stat(filepath.Join(f.root, "feest", mediafiles.ThumbnailsDirectory, "manifest.json")); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("rename should invalidate old manifest")
+	manifest, err := f.service.LoadManifest("feest")
+	if err != nil {
+		t.Fatalf("rename should keep the manifest: %v", err)
 	}
-	if !f.enqueuer.has("feest") {
-		t.Fatalf("rename should enqueue background processing")
+	if _, ok := manifest.Item("a.jpg"); ok {
+		t.Fatalf("old filename should be removed from manifest")
+	}
+	renamedItem, ok := manifest.Item("cover.jpg")
+	if !ok || renamedItem.Thumbnail != mediafiles.ThumbnailName("cover.jpg") || renamedItem.Preview != mediafiles.PreviewName("cover.jpg") {
+		t.Fatalf("renamed manifest entry should reference moved renditions: %+v", renamedItem)
+	}
+	for _, rendition := range []string{renamedItem.Thumbnail, renamedItem.Preview} {
+		if _, err := os.Stat(filepath.Join(f.root, "feest", mediafiles.ThumbnailsDirectory, rendition)); err != nil {
+			t.Fatalf("renamed rendition %q missing: %v", rendition, err)
+		}
+	}
+	for _, rendition := range []string{mediafiles.ThumbnailName("a.jpg"), mediafiles.PreviewName("a.jpg")} {
+		if _, err := os.Stat(filepath.Join(f.root, "feest", mediafiles.ThumbnailsDirectory, rendition)); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("old rendition %q should be removed after rename", rendition)
+		}
+	}
+	if f.enqueuer.has("feest") {
+		t.Fatalf("rename with complete renditions should not enqueue processing")
 	}
 
 	for _, tc := range []struct {
@@ -1310,7 +1392,15 @@ func TestManageEditMediaGridThumbnailFirstSetAndRename(t *testing.T) {
 	renamedEditRec := httptest.NewRecorder()
 	f.manage.Edit(renamedEditRec, mediaRequest(http.MethodGet, "/media/beheer/1?renamed=1&thumbnail=1", nil, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil))
 	renamedBody := html.UnescapeString(renamedEditRec.Body.String())
-	for _, want := range []string{"Bestand hernoemd", "Thumbnail ingesteld", `name="thumbnail" value="cover.jpg"`, `title="cover.jpg"`} {
+	for _, want := range []string{
+		"Bestand hernoemd",
+		"Thumbnail ingesteld",
+		`name="thumbnail" value="cover.jpg"`,
+		`title="cover.jpg"`,
+		`hx-get="/media/foto/1/cover.jpg"`,
+		`hx-get="/media/foto/1/midden.jpg"`,
+		`id="media-viewer"`,
+	} {
 		if !strings.Contains(renamedBody, want) {
 			t.Fatalf("edit page after rename does not contain %q", want)
 		}
@@ -1854,6 +1944,7 @@ func TestPublicationStatusControlsVisibilityAndToggle(t *testing.T) {
 		t.Fatalf("manager viewer of draft album status=%d", managerViewerRec.Code)
 	}
 
+	f.enqueuer.directories = nil
 	toggleReq := mediaRequest(http.MethodPost, "/media/beheer/2/publication",
 		url.Values{"published": {"1"}, "return": {"edit"}}, map[string]string{"albumId": "2"},
 		&store.User{ID: 1, UserType: "admin"}, nil)
@@ -1868,8 +1959,8 @@ func TestPublicationStatusControlsVisibilityAndToggle(t *testing.T) {
 	if len(f.activity.entries) != 1 || f.activity.entries[0].Action != "published" || !strings.Contains(f.activity.entries[0].Summary, "gepubliceerd") {
 		t.Fatalf("unexpected publish activity: %+v", f.activity.entries)
 	}
-	if !f.enqueuer.has("draft") {
-		t.Fatalf("publication toggle should enqueue background processing")
+	if f.enqueuer.has("draft") {
+		t.Fatalf("publication toggle should not reprocess media")
 	}
 
 	unpublishRec := httptest.NewRecorder()
@@ -1881,6 +1972,9 @@ func TestPublicationStatusControlsVisibilityAndToggle(t *testing.T) {
 	}
 	if f.albums.albums[2].Published || f.activity.entries[1].Action != "unpublished" {
 		t.Fatalf("album should be draft after toggle: album=%+v activity=%+v", f.albums.albums[2], f.activity.entries)
+	}
+	if f.enqueuer.has("draft") {
+		t.Fatalf("unpublishing should not reprocess media")
 	}
 }
 
@@ -1914,8 +2008,8 @@ func TestManageCreateUpdatePersistPublicationAndEnqueueProcessing(t *testing.T) 
 	if f.albums.albums[1].Published {
 		t.Fatalf("update without published checkbox should set concept")
 	}
-	if !f.enqueuer.has("feest") {
-		t.Fatalf("update should enqueue background processing")
+	if f.enqueuer.has("feest") {
+		t.Fatalf("metadata-only album update should not reprocess thumbnails")
 	}
 
 	editRec := httptest.NewRecorder()
@@ -1931,7 +2025,7 @@ func TestManageCreateUpdatePersistPublicationAndEnqueueProcessing(t *testing.T) 
 	listRec := httptest.NewRecorder()
 	f.manage.List(listRec, mediaRequest(http.MethodGet, "/media/beheer?saved=1", nil, nil, &store.User{ID: 1, UserType: "admin"}, nil))
 	listBody := html.UnescapeString(listRec.Body.String())
-	for _, want := range []string{"Gepubliceerd", "Naar concept zetten", "op de achtergrond bijgewerkt"} {
+	for _, want := range []string{"Gepubliceerd", "Naar concept zetten", "Album opgeslagen."} {
 		if !strings.Contains(listBody, want) {
 			t.Fatalf("manage list does not contain %q", want)
 		}

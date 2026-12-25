@@ -21,7 +21,7 @@ templ AdminAlbums(view AdminAlbumsView) {
 		</div>
 
 		if view.Saved {
-			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Album opgeslagen. Thumbnails en mediabestand worden op de achtergrond bijgewerkt.</div>
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Album opgeslagen.</div>
 		}
 		if view.Deleted {
 			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Album verwijderd.</div>
@@ -110,16 +110,16 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 		</div>
 
 		if view.Saved {
-			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Album opgeslagen. Thumbnails en mediabestand worden op de achtergrond bijgewerkt.</div>
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Album opgeslagen.</div>
 		}
 		if view.Uploaded > 0 {
 			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">{ uploadedFilesSummary(view.Uploaded) }</div>
 		}
 		if view.FileDeleted {
-			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Bestand verwijderd. Thumbnails en manifest worden op de achtergrond bijgewerkt.</div>
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Bestand verwijderd.</div>
 		}
 		if view.FileRenamed {
-			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Bestand hernoemd. Thumbnails en manifest worden op de achtergrond bijgewerkt.</div>
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Bestand hernoemd.</div>
 		}
 		if view.ThumbnailUpdated {
 			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Thumbnail ingesteld.</div>
@@ -223,7 +223,9 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 					for _, file := range view.Files {
 						<div class={ "group relative overflow-hidden rounded-xl border bg-white shadow-sm transition-shadow w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)]", templ.KV("border-red-500 shadow-md ring-2 ring-red-200", file.IsThumbnail), templ.KV("border-stone-200", !file.IsThumbnail) }>
 							<div class="relative aspect-video w-full overflow-hidden bg-stone-100">
-								<img src={ ThumbnailOrDefault(file.ThumbnailURL) } alt={ file.Name } class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy"/>
+								<button type="button" class="block h-full w-full cursor-pointer" hx-get={ file.ViewerURL } hx-target="#media-viewer" hx-swap="innerHTML" aria-label={ fmt.Sprintf("Open %s", file.Name) }>
+									<img src={ ThumbnailOrDefault(file.ThumbnailURL) } alt={ file.Name } class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy"/>
+								</button>
 								if file.IsVideo {
 									<span class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20">
 										<span class="flex size-10 items-center justify-center rounded-full bg-black/60 text-white">
@@ -266,6 +268,7 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 						</div>
 					}
 				</div>
+				<div id="media-viewer"></div>
 			</section>
 		}
 	</div>
@@ -301,9 +304,9 @@ func publishToggleLabel(published bool) string {
 
 func uploadedFilesSummary(count int) string {
 	if count == 1 {
-		return "1 bestand geüpload. Thumbnails en manifest worden op de achtergrond bijgewerkt."
+		return "1 bestand geüpload. Alleen de nieuwe thumbnail en het manifestitem worden op de achtergrond verwerkt."
 	}
-	return fmt.Sprintf("%d bestanden geüpload. Thumbnails en manifest worden op de achtergrond bijgewerkt.", count)
+	return fmt.Sprintf("%d bestanden geüpload. Alleen nieuwe thumbnails en manifestitems worden op de achtergrond verwerkt.", count)
 }
 
 func adminFileCountLabel(count int) string {

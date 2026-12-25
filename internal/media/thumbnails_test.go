@@ -237,6 +237,167 @@ func TestProcessAlbumIndexCreatesThumbnailsManifestAndCleansOrphans(t *testing.T
 	}
 }
 
+func TestIncrementalManifestUpdatesOnlyProcessChangedItems(t *testing.T) {
+	service, root := newMediaTestService(t)
+	dir := filepath.Join(root, "feest")
+	writeTestFile(t, filepath.Join(dir, "a.jpg"), "a")
+	writeTestFile(t, filepath.Join(dir, "b.jpg"), "b")
+	writeTestFile(t, filepath.Join(dir, "clip.mp4"), "clip")
+	setModTime(t, filepath.Join(dir, "a.jpg"), time.Date(2025, 1, 1, 12, 0, 0, 0, time.UTC))
+	setModTime(t, filepath.Join(dir, "b.jpg"), time.Date(2025, 1, 2, 12, 0, 0, 0, time.UTC))
+	setModTime(t, filepath.Join(dir, "clip.mp4"), time.Date(2025, 1, 3, 12, 0, 0, 0, time.UTC))
+
+	thumbnails := &fakeThumbnailer{errFor: map[string]error{}}
+	if err := service.ProcessAlbumIndex(context.Background(), "feest", thumbnails); err != nil {
+		t.Fatalf("initial ProcessAlbumIndex: %v", err)
+	}
+	if thumbnails.callCount() != 5 {
+		t.Fatalf("initial rendition calls = %d, want 5", thumbnails.callCount())
+	}
+
+	// Rename: the manifest entry and existing renditions move without rendering.
+	renamed, err := service.RenameMediaFile("feest", "a.jpg", "a-nieuw.jpg")
+	if err != nil {
+		t.Fatalf("RenameMediaFile: %v", err)
+	}
+	needsProcessing, err := service.RenameManifestEntry("feest", "a.jpg", renamed)
+	if err != nil || needsProcessing {
+		t.Fatalf("RenameManifestEntry = needsProcessing %v, err %v", needsProcessing, err)
+	}
+	if thumbnails.callCount() != 5 {
+		t.Fatalf("rename should not render renditions, calls=%d", thumbnails.callCount())
+	}
+	manifest, err := service.LoadManifest("feest")
+	if err != nil {
+		t.Fatalf("LoadManifest after rename: %v", err)
+	}
+	if _, ok := manifest.Item("a.jpg"); ok {
+		t.Fatalf("old manifest filename should be gone")
+	}
+	renamedItem, ok := manifest.Item("a-nieuw.jpg")
+	if !ok || renamedItem.Thumbnail != ThumbnailName("a-nieuw.jpg") || renamedItem.Preview != PreviewName("a-nieuw.jpg") {
+		t.Fatalf("unexpected renamed manifest item: %+v", renamedItem)
+	}
+	for _, rendition := range []string{renamedItem.Thumbnail, renamedItem.Preview} {
+		if _, err := os.Stat(filepath.Join(dir, ThumbnailsDirectory, rendition)); err != nil {
+			t.Fatalf("renamed rendition %q missing: %v", rendition, err)
+		}
+	}
+	for _, rendition := range []string{ThumbnailName("a.jpg"), PreviewName("a.jpg")} {
+		if _, err := os.Stat(filepath.Join(dir, ThumbnailsDirectory, rendition)); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("old rendition %q should be gone", rendition)
+		}
+	}
+
+	// New uploaded file gets a pending manifest entry; only that item renders.
+	writeTestFile(t, filepath.Join(dir, "c.jpg"), "c")
+	setModTime(t, filepath.Join(dir, "c.jpg"), time.Date(2025, 1, 4, 12, 0, 0, 0, time.UTC))
+	if err := service.AddManifestFiles("feest", []string{"c.jpg"}); err != nil {
+		t.Fatalf("AddManifestFiles: %v", err)
+	}
+	if thumbnails.callCount() != 5 {
+		t.Fatalf("adding manifest entry should not render yet, calls=%d", thumbnails.callCount())
+	}
+	manifest, err = service.LoadManifest("feest")
+	if err != nil {
+		t.Fatalf("LoadManifest after add: %v", err)
+	}
+	if item, ok := manifest.Item("c.jpg"); !ok || item.Thumbnail != "" || item.Preview != "" {
+		t.Fatalf("new manifest item should be pending: %+v", item)
+	}
+	if err := service.ProcessAlbumIndex(context.Background(), "feest", thumbnails); err != nil {
+		t.Fatalf("ProcessAlbumIndex after add: %v", err)
+	}
+	if thumbnails.callCount() != 7 {
+		t.Fatalf("only the new photo should render thumbnail+preview, calls=%d", thumbnails.callCount())
+	}
+	manifest, err = service.LoadManifest("feest")
+	if err != nil {
+		t.Fatalf("LoadManifest after incremental render: %v", err)
+	}
+	if item, _ := manifest.Item("c.jpg"); item.Thumbnail != ThumbnailName("c.jpg") || item.Preview != PreviewName("c.jpg") {
+		t.Fatalf("new file should have renditions after processing: %+v", item)
+	}
+	if item, _ := manifest.Item("a-nieuw.jpg"); item.Thumbnail != ThumbnailName("a-nieuw.jpg") || item.Preview != PreviewName("a-nieuw.jpg") {
+		t.Fatalf("unchanged item should be preserved: %+v", item)
+	}
+
+	// Delete: only the removed manifest entry and its renditions disappear.
+	if _, err := service.DeleteMediaFile("feest", "b.jpg"); err != nil {
+		t.Fatalf("DeleteMediaFile: %v", err)
+	}
+	if err := service.RemoveManifestFiles("feest", []string{"b.jpg"}); err != nil {
+		t.Fatalf("RemoveManifestFiles: %v", err)
+	}
+	if thumbnails.callCount() != 7 {
+		t.Fatalf("delete should not render anything, calls=%d", thumbnails.callCount())
+	}
+	manifest, err = service.LoadManifest("feest")
+	if err != nil {
+		t.Fatalf("LoadManifest after delete: %v", err)
+	}
+	if _, ok := manifest.Item("b.jpg"); ok {
+		t.Fatalf("deleted filename should be gone from manifest")
+	}
+	for _, rendition := range []string{ThumbnailName("b.jpg"), PreviewName("b.jpg")} {
+		if _, err := os.Stat(filepath.Join(dir, ThumbnailsDirectory, rendition)); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("deleted rendition %q should be gone", rendition)
+		}
+	}
+
+	// Rename with a missing preview only regenerates the missing rendition.
+	if err := os.Remove(filepath.Join(dir, ThumbnailsDirectory, PreviewName("a-nieuw.jpg"))); err != nil {
+		t.Fatalf("remove preview: %v", err)
+	}
+	renamedAgain, err := service.RenameMediaFile("feest", "a-nieuw.jpg", "a-weer.jpg")
+	if err != nil {
+		t.Fatalf("RenameMediaFile second: %v", err)
+	}
+	needsProcessing, err = service.RenameManifestEntry("feest", "a-nieuw.jpg", renamedAgain)
+	if err != nil || !needsProcessing {
+		t.Fatalf("rename with missing preview should need processing: needs=%v err=%v", needsProcessing, err)
+	}
+	manifest, err = service.LoadManifest("feest")
+	if err != nil {
+		t.Fatalf("LoadManifest after partial rename: %v", err)
+	}
+	partial, ok := manifest.Item("a-weer.jpg")
+	if !ok || partial.Thumbnail != ThumbnailName("a-weer.jpg") || partial.Preview != "" {
+		t.Fatalf("unexpected partial renamed item: %+v", partial)
+	}
+	if err := service.ProcessAlbumIndex(context.Background(), "feest", thumbnails); err != nil {
+		t.Fatalf("ProcessAlbumIndex after partial rename: %v", err)
+	}
+	if thumbnails.callCount() != 8 {
+		t.Fatalf("partial rename should only render the missing preview, calls=%d", thumbnails.callCount())
+	}
+	manifest, err = service.LoadManifest("feest")
+	if err != nil {
+		t.Fatalf("LoadManifest final: %v", err)
+	}
+	if item, _ := manifest.Item("a-weer.jpg"); item.Thumbnail != ThumbnailName("a-weer.jpg") || item.Preview != PreviewName("a-weer.jpg") {
+		t.Fatalf("partial item should be complete after processing: %+v", item)
+	}
+}
+
+func TestManifestFileOperationsWithoutManifest(t *testing.T) {
+	service, root := newMediaTestService(t)
+	writeTestFile(t, filepath.Join(root, "feest", "a.jpg"), "a")
+	if err := service.AddManifestFiles("feest", []string{"a.jpg"}); err != nil {
+		t.Fatalf("AddManifestFiles without manifest: %v", err)
+	}
+	if err := service.RemoveManifestFiles("feest", []string{"a.jpg"}); err != nil {
+		t.Fatalf("RemoveManifestFiles without manifest: %v", err)
+	}
+	needs, err := service.RenameManifestEntry("feest", "a.jpg", "b.jpg")
+	if err != nil || !needs {
+		t.Fatalf("RenameManifestEntry without manifest = needs %v err %v, want true nil", needs, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "feest", ThumbnailsDirectory, manifestFilename)); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("manifest operations must not create a partial manifest without renditions")
+	}
+}
+
 func TestProcessAlbumIndexHandlesThumbnailErrorsAndRetries(t *testing.T) {
 	service, root := newMediaTestService(t)
 	dir := filepath.Join(root, "feest")
