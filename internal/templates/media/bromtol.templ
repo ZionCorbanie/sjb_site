@@ -132,6 +132,13 @@ templ AdminBromtolForm(view AdminBromtolFormView) {
 					<input id="bromtol-title" name="title" type="text" required maxlength="255" value={ view.Bromtol.Title } placeholder="Bijvoorbeeld: De Bromtol 2026" class={ components.AdminFieldInputClass }/>
 				</div>
 				if !view.IsNew {
+					<div>
+						<label for="bromtol-date" class="block text-sm/6 font-medium text-gray-900">Uitbrengdatum</label>
+						<input id="bromtol-date" name="date" type="date" required value={ view.DateInput } class={ components.AdminFieldInputClass }/>
+						<p class="mt-1 text-xs text-neutral-500">Deze datum bepaalt de volgorde en datumweergave op de Bromtol-pagina.</p>
+					</div>
+				}
+				if !view.IsNew {
 					<div class="flex flex-wrap items-start gap-4">
 						<div class="aspect-[210/297] w-40 shrink-0 overflow-hidden rounded-md border border-stone-200 bg-stone-100">
 							<img src={ ThumbnailOrDefault(view.ThumbnailURL) } alt={ "Huidige cover van " + view.Bromtol.Title } class="h-full w-full object-contain"/>

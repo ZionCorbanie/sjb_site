@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -209,12 +210,21 @@ func bromtolRequest(method, target string, params map[string]string, user *store
 	return req.WithContext(ctx)
 }
 
-func bromtolMultipartRequest(t *testing.T, target, title, filename string, content []byte, params map[string]string, user *store.User, permissions []string) *http.Request {
+func bromtolMultipartRequest(t *testing.T, target, title, filename string, content []byte, params map[string]string, user *store.User, permissions []string, extra ...url.Values) *http.Request {
 	t.Helper()
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
 	if err := writer.WriteField("title", title); err != nil {
 		t.Fatalf("write title: %v", err)
+	}
+	for _, values := range extra {
+		for key, list := range values {
+			for _, value := range list {
+				if err := writer.WriteField(key, value); err != nil {
+					t.Fatalf("write extra field %s: %v", key, err)
+				}
+			}
+		}
 	}
 	if filename != "" {
 		part, err := writer.CreateFormFile("pdf", filename)
@@ -440,6 +450,10 @@ func TestBromtolManageCreateEditReplaceAndDelete(t *testing.T) {
 	for _, want := range []string{
 		"Bromtol bewerken",
 		`value="De Bromtol 2026"`,
+		`name="date"`,
+		`type="date"`,
+		`value="` + record.Date.Format("2006-01-02") + `"`,
+		"Uitbrengdatum",
 		"Bekijk huidige PDF",
 		`src="/media/bromtol/1/thumbnail"`,
 		`href="/media/bromtol/1/pdf"`,
@@ -458,8 +472,41 @@ func TestBromtolManageCreateEditReplaceAndDelete(t *testing.T) {
 		t.Fatalf("rename status=%d location=%q body=%q", renameRec.Code, renameRec.Header().Get("Location"), renameRec.Body.String())
 	}
 	renamed := f.store.bromtols[1]
-	if renamed.Title != "De Bromtol 2026 nr. 2" || renamed.Filename != record.Filename || renamed.Thumbnail != record.Thumbnail {
-		t.Fatalf("title-only update should preserve files: %+v", renamed)
+	if renamed.Title != "De Bromtol 2026 nr. 2" || renamed.Filename != record.Filename || renamed.Thumbnail != record.Thumbnail || !renamed.Date.Equal(record.Date) {
+		t.Fatalf("title-only update should preserve files and date: %+v", renamed)
+	}
+
+	dateRec := httptest.NewRecorder()
+	f.manage.Update(dateRec, bromtolMultipartRequest(t, "/media/bromtol/beheer/1", "De Bromtol 2026 nr. 2", "", nil, map[string]string{"bromtolId": "1"}, admin, nil, url.Values{"date": {"2024-09-01"}}))
+	if dateRec.Code != http.StatusSeeOther {
+		t.Fatalf("date update status=%d body=%q", dateRec.Code, dateRec.Body.String())
+	}
+	expectedDate, err := time.ParseInLocation("2006-01-02", "2024-09-01", time.Local)
+	if err != nil {
+		t.Fatalf("parse expected date: %v", err)
+	}
+	if got := f.store.bromtols[1].Date; !got.Equal(expectedDate) {
+		t.Fatalf("release date = %v, want %v", got, expectedDate)
+	}
+	if got := f.store.bromtols[1]; got.Filename != record.Filename || got.Thumbnail != record.Thumbnail {
+		t.Fatalf("date-only update should preserve files: %+v", got)
+	}
+	dateListRec := httptest.NewRecorder()
+	f.manage.List(dateListRec, bromtolRequest(http.MethodGet, "/media/bromtol/beheer", nil, admin, nil))
+	if !strings.Contains(dateListRec.Body.String(), "01-09-2024") {
+		t.Fatalf("manage list should show updated release date")
+	}
+
+	invalidDateRec := httptest.NewRecorder()
+	f.manage.Update(invalidDateRec, bromtolMultipartRequest(t, "/media/bromtol/beheer/1", "De Bromtol 2026 nr. 2", "", nil, map[string]string{"bromtolId": "1"}, admin, nil, url.Values{"date": {"2024-13-40"}}))
+	if invalidDateRec.Code != http.StatusBadRequest || !strings.Contains(invalidDateRec.Body.String(), "geldige uitbrengdatum") {
+		t.Fatalf("invalid date status=%d body=%q", invalidDateRec.Code, invalidDateRec.Body.String())
+	}
+	if !strings.Contains(invalidDateRec.Body.String(), `value="2024-13-40"`) {
+		t.Fatalf("invalid date form should preserve the typed value")
+	}
+	if got := f.store.bromtols[1].Date; !got.Equal(expectedDate) {
+		t.Fatalf("invalid date must not change stored date: %v", got)
 	}
 
 	replaceRec := httptest.NewRecorder()

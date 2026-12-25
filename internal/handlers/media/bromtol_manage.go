@@ -82,15 +82,32 @@ func (h *BromtolManageHandler) editFormView(r *http.Request, record store.Bromto
 	if record.Thumbnail != "" {
 		thumbnailURL = bromtolThumbnailURL(record.ID)
 	}
+	dateInput := ""
+	if !record.Date.IsZero() {
+		dateInput = record.Date.Format("2006-01-02")
+	}
 	return mediatemplates.AdminBromtolFormView{
 		IsNew:        false,
 		Bromtol:      record,
+		DateInput:    dateInput,
 		ThumbnailURL: thumbnailURL,
 		PDFURL:       bromtolPDFURL(record.ID),
 		Saved:        saved,
 		ErrorMessage: message,
 		IsAdmin:      middleware.IsAdmin(r.Context()),
 	}
+}
+
+func parseBromtolDate(raw string, fallback time.Time) (time.Time, string) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return fallback, ""
+	}
+	parsed, err := time.ParseInLocation("2006-01-02", raw, time.Local)
+	if err != nil {
+		return time.Time{}, "Vul een geldige uitbrengdatum in (jjjj-mm-dd)."
+	}
+	return parsed, ""
 }
 
 func (h *BromtolManageHandler) renderForm(w http.ResponseWriter, r *http.Request, status int, view mediatemplates.AdminBromtolFormView) {
@@ -298,6 +315,14 @@ func (h *BromtolManageHandler) Update(w http.ResponseWriter, r *http.Request) {
 		h.renderForm(w, r, http.StatusBadRequest, h.editFormView(r, viewRecord, message, false))
 		return
 	}
+	rawDate := strings.TrimSpace(r.FormValue("date"))
+	releaseDate, dateMessage := parseBromtolDate(rawDate, existing.Date)
+	if dateMessage != "" {
+		view := h.editFormView(r, viewRecord, dateMessage, false)
+		view.DateInput = rawDate
+		h.renderForm(w, r, http.StatusBadRequest, view)
+		return
+	}
 
 	var newFilename, newThumbnail string
 	replacePDF := false
@@ -321,6 +346,7 @@ func (h *BromtolManageHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	updated := *existing
 	updated.Title = title
+	updated.Date = releaseDate
 	if replacePDF {
 		updated.Filename = newFilename
 		updated.Thumbnail = newThumbnail

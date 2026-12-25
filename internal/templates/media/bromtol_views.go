@@ -32,6 +32,7 @@ type AdminBromtolListView struct {
 type AdminBromtolFormView struct {
 	IsNew        bool
 	Bromtol      store.Bromtol
+	DateInput    string
 	ThumbnailURL string
 	PDFURL       string
 	Saved        bool

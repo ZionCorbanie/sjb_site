@@ -107,7 +107,7 @@ In de productie-compose (`dev/docker-compose.yml`) wordt `${MEDIA_HOST_PATH:-../
 
 ### Bromtol
 
-De uitgaven van De Bromtol worden als PDF opgeslagen in `<MEDIA_ROOT>/bromtols/`. De eerste pagina wordt met `pdftoppm` (uit `poppler-utils`) omgezet naar een verticale JPEG-cover in `<MEDIA_ROOT>/bromtols/thumbnails/`; zowel de Docker development- als productie-image installeren hiervoor `poppler-utils`. Op `/media/bromtol/beheer` kunnen bevoegde leden een nieuwe Bromtol uploaden (titel en PDF, maximaal 512 MB), de titel aanpassen, de PDF vervangen of een Bromtol met PDF en thumbnail verwijderen. Bij vervangen wordt de oude PDF/thumbnail opgeruimd.
+De uitgaven van De Bromtol worden als PDF opgeslagen in `<MEDIA_ROOT>/bromtols/`. De eerste pagina wordt met `pdftoppm` (uit `poppler-utils`) omgezet naar een verticale JPEG-cover in `<MEDIA_ROOT>/bromtols/thumbnails/`; zowel de Docker development- als productie-image installeren hiervoor `poppler-utils`. Op `/media/bromtol/beheer` kunnen bevoegde leden een nieuwe Bromtol uploaden (titel en PDF, maximaal 512 MB), de titel en uitbrengdatum aanpassen, de PDF vervangen of een Bromtol met PDF en thumbnail verwijderen. Bij vervangen wordt de oude PDF/thumbnail opgeruimd.
 
 Het beheer staat achter het recht **Bromtols beheren** (`media.bromtols.manage`). Maak in `/admin/rollen` bijvoorbeeld een rol **Bromtol** met dit recht aan en koppel die rol aan de groep van de huidige Bromtol-commissie. Alleen leden met groepsstatus `lid` van die groep krijgen het recht; zo kan elk jaar een nieuwe commissiegroep worden gebruikt. Beheerders hebben altijd toegang.
 
