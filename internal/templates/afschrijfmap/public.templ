@@ -334,6 +334,29 @@ templ ReservationFormPage(view ReservationFormView) {
 			if !view.IsNew {
 				<input type="hidden" name="reservation_id" value={ fmt.Sprintf("%d", view.ReservationID) }/>
 			}
+
+			@components.PageSection("Objecten", "Kies één of meerdere objecten of ruimtes.") {
+				<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+					for _, resource := range view.Resources {
+						<label class="flex cursor-pointer items-center gap-2 rounded-md border border-stone-200 px-3 py-2 text-sm text-neutral-800 hover:border-red-300">
+							<input
+								type="checkbox"
+								name="resources"
+								value={ fmt.Sprintf("%d", resource.ID) }
+								checked?={ resource.Checked }
+								hx-post="/leden/afschrijfmap/voorbeeld"
+								hx-trigger="change"
+								hx-target="#reservation-preview"
+								hx-swap="outerHTML"
+								hx-include="#reservation-form"
+								class="size-4 rounded border-stone-300 text-red-600 focus:ring-red-600"
+							/>
+							<span>{ resource.Name }</span>
+						</label>
+					}
+				</div>
+			}
+
 			@components.PageSection("Wanneer", "De afschrijfmap-dag loopt van 10:00 tot 10:00 de volgende ochtend.") {
 				<div class="grid gap-4 md:grid-cols-3">
 					<div>
@@ -408,28 +431,6 @@ templ ReservationFormPage(view ReservationFormView) {
 				} else if view.SeriesID != "" {
 					<p class="text-xs text-neutral-500">Deze reservering maakt deel uit van een reeks; aanpassingen gelden alleen voor deze dag.</p>
 				}
-			}
-
-			@components.PageSection("Objecten", "Kies één of meerdere objecten of ruimtes.") {
-				<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-					for _, resource := range view.Resources {
-						<label class="flex cursor-pointer items-center gap-2 rounded-md border border-stone-200 px-3 py-2 text-sm text-neutral-800 hover:border-red-300">
-							<input
-								type="checkbox"
-								name="resources"
-								value={ fmt.Sprintf("%d", resource.ID) }
-								checked?={ resource.Checked }
-								hx-post="/leden/afschrijfmap/voorbeeld"
-								hx-trigger="change"
-								hx-target="#reservation-preview"
-								hx-swap="outerHTML"
-								hx-include="#reservation-form"
-								class="size-4 rounded border-stone-300 text-red-600 focus:ring-red-600"
-							/>
-							<span>{ resource.Name }</span>
-						</label>
-					}
-				</div>
 			}
 
 			@components.PageSection("Voorbeeld", "Zo past jouw afschrijving in het blokkenschema.") {
