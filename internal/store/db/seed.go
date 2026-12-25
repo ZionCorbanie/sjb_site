@@ -69,8 +69,36 @@ func SeedDev(db *gorm.DB, passwordHash hash.PasswordHash) error {
 		return err
 	}
 
+	if err := seedAfschrijfResources(db); err != nil {
+		return err
+	}
+
 	slog.Info("Development seed data is ready")
 	return nil
+}
+
+func seedAfschrijfResources(db *gorm.DB) error {
+	var count int64
+	if err := db.Model(&store.AfschrijfResource{}).Count(&count).Error; err != nil {
+		return err
+	}
+	if count > 0 {
+		return nil
+	}
+	resources := []store.AfschrijfResource{
+		{Name: "Achterzaal", Active: true},
+		{Name: "Benedenzaal", Active: true},
+		{Name: "Vergaderruimte", Active: true},
+		{Name: "Keuken", Active: true},
+		{Name: "Eetzaal", Active: true},
+		{Name: "Achterzaaltap", Active: true},
+		{Name: "Tapinstallatie benedenzaal", Active: true},
+		{Name: "Beamer 1", Active: true},
+		{Name: "Beamer 2", Active: true},
+		{Name: "Busje", Active: true},
+		{Name: "Speakers", Active: true},
+	}
+	return db.Create(&resources).Error
 }
 
 func seedUsers(db *gorm.DB, passwordHash hash.PasswordHash, now time.Time) ([]store.User, error) {

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	afschrijfdomain "sjb_site/internal/afschrijfmap"
 	beerdomain "sjb_site/internal/beer"
 	"sjb_site/internal/config"
 	sitehandlers "sjb_site/internal/handlers"
@@ -79,6 +80,24 @@ func main() {
 	}
 
 	stores := newAppStores(db, passwordHash)
+	go func() {
+		cleanup := func() {
+			deleted, err := stores.afschrijf.DeleteStaleReservations(time.Now().Add(-afschrijfdomain.StaleReservationRetention))
+			if err != nil {
+				logger.Warn("Opruimen van afgewezen en geannuleerde afschrijfmap-reserveringen mislukt", slog.Any("err", err))
+				return
+			}
+			if deleted > 0 {
+				logger.Info("Afgewezen en geannuleerde afschrijfmap-reserveringen opgeruimd", slog.Int64("count", deleted))
+			}
+		}
+		cleanup()
+		ticker := time.NewTicker(time.Hour)
+		defer ticker.Stop()
+		for range ticker.C {
+			cleanup()
+		}
+	}()
 	auth := m.NewAuthMiddleware(stores.sessions, cfg.SessionCookieName, stores.roles)
 	mediaProcessor := mediafiles.NewProcessor(mediaService, mediafiles.NewFFmpegThumbnailer(), logger)
 	mediaProcessor.Start(context.Background())

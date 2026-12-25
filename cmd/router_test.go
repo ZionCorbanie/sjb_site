@@ -119,6 +119,31 @@ func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
 		"POST /admin/downloads/documenten/{downloadId}/delete",
 		"POST /admin/downloads/documenten/{downloadId}/omhoog",
 		"POST /admin/downloads/documenten/{downloadId}/omlaag",
+		"GET /leden/afschrijfmap/",
+		"GET /leden/afschrijfmap/nieuw",
+		"POST /leden/afschrijfmap/nieuw",
+		"GET /leden/afschrijfmap/mijn",
+		"GET /leden/afschrijfmap/mijn/{reservationId}/bewerken",
+		"POST /leden/afschrijfmap/mijn/{reservationId}",
+		"POST /leden/afschrijfmap/mijn/{reservationId}/annuleren",
+		"GET /leden/afschrijfmap/object/{resourceId}",
+		"GET /leden/afschrijfmap/reservatie/{reservationId}",
+		"GET /leden/afschrijfmap/blokkade/{blockId}",
+		"GET /admin/afschrijfmap/",
+		"POST /admin/afschrijfmap/reservaties/{reservationId}/goedkeuren",
+		"POST /admin/afschrijfmap/reservaties/{reservationId}/afwijzen",
+		"POST /admin/afschrijfmap/reservaties/{reservationId}/annuleren",
+		"GET /admin/afschrijfmap/objecten",
+		"GET /admin/afschrijfmap/objecten/nieuw",
+		"POST /admin/afschrijfmap/objecten",
+		"GET /admin/afschrijfmap/objecten/{resourceId}",
+		"POST /admin/afschrijfmap/objecten/{resourceId}",
+		"POST /admin/afschrijfmap/objecten/{resourceId}/delete",
+		"GET /admin/afschrijfmap/blokkades",
+		"GET /admin/afschrijfmap/blokkades/nieuw",
+		"POST /admin/afschrijfmap/blokkades",
+		"POST /admin/afschrijfmap/blokkades/{blockId}/delete",
+		"POST /admin/afschrijfmap/blokkades/{blockId}/reeks/delete",
 	}
 	for _, route := range want {
 		if !found[route] {
@@ -220,6 +245,13 @@ func TestRouterRequiresLoginForBeerRoutes(t *testing.T) {
 		{method: http.MethodGet, target: "/admin/downloads", path: "/admin/downloads"},
 		{method: http.MethodGet, target: "/admin/downloads/koppen/nieuw", path: "/admin/downloads/koppen/nieuw"},
 		{method: http.MethodPost, target: "/admin/downloads/koppen", path: "/admin/downloads/koppen"},
+		{method: http.MethodGet, target: "/leden/afschrijfmap", path: "/leden/afschrijfmap"},
+		{method: http.MethodGet, target: "/leden/afschrijfmap/nieuw", path: "/leden/afschrijfmap/nieuw"},
+		{method: http.MethodPost, target: "/leden/afschrijfmap/nieuw", path: "/leden/afschrijfmap/nieuw"},
+		{method: http.MethodGet, target: "/leden/afschrijfmap/mijn", path: "/leden/afschrijfmap/mijn"},
+		{method: http.MethodGet, target: "/admin/afschrijfmap", path: "/admin/afschrijfmap"},
+		{method: http.MethodGet, target: "/admin/afschrijfmap/objecten", path: "/admin/afschrijfmap/objecten"},
+		{method: http.MethodPost, target: "/admin/afschrijfmap/blokkades", path: "/admin/afschrijfmap/blokkades"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.method+" "+tc.target, func(t *testing.T) {
@@ -288,6 +320,9 @@ func TestRouterRedirectsNonAdminAwayFromAdminBeerActions(t *testing.T) {
 		{method: http.MethodGet, target: "/admin/downloads"},
 		{method: http.MethodGet, target: "/admin/downloads/koppen/nieuw"},
 		{method: http.MethodPost, target: "/admin/downloads/koppen"},
+		{method: http.MethodGet, target: "/admin/afschrijfmap"},
+		{method: http.MethodGet, target: "/admin/afschrijfmap/objecten"},
+		{method: http.MethodPost, target: "/admin/afschrijfmap/blokkades"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.method+" "+tc.target, func(t *testing.T) {

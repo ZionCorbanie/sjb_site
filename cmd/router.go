@@ -7,6 +7,7 @@ import (
 	beerdomain "sjb_site/internal/beer"
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/handlers/admin"
+	afschrijfhandler "sjb_site/internal/handlers/afschrijfmap"
 	"sjb_site/internal/handlers/auth"
 	beerhandler "sjb_site/internal/handlers/beer"
 	"sjb_site/internal/handlers/content"
@@ -193,13 +194,30 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 			DownloadStore: s.downloads,
 			Files:         d.mediaFiles,
 		})
+		afschrijfHandler := afschrijfhandler.NewHandler(afschrijfhandler.HandlerParams{
+			Store:         s.afschrijf,
+			ActivityStore: s.activity,
+			Mailer:        d.mailer,
+			AppBaseURL:    d.appBaseURL,
+		})
 
 		r.Route("/leden", func(r chi.Router) {
 			r.Get("/", handlers.StaticPage(pagetemplates.MemberHubPage()))
 			r.Get("/help", handlers.StaticPage(pagetemplates.MemberHelpPage()))
 			r.Get("/downloads", downloadMemberHandler.Index)
 			r.Get("/downloads/bestand/{downloadId}", downloadMemberHandler.File)
-			r.Get("/afschrijfmap", handlers.StaticPage(pagetemplates.MemberAfschrijfmapPage()))
+			r.Route("/afschrijfmap", func(r chi.Router) {
+				r.Get("/", afschrijfHandler.Day)
+				r.Get("/nieuw", afschrijfHandler.NewReservation)
+				r.Post("/nieuw", afschrijfHandler.CreateReservation)
+				r.Get("/mijn", afschrijfHandler.MyReservations)
+				r.Get("/mijn/{reservationId}/bewerken", afschrijfHandler.EditReservation)
+				r.Post("/mijn/{reservationId}", afschrijfHandler.UpdateReservation)
+				r.Post("/mijn/{reservationId}/annuleren", afschrijfHandler.CancelReservation)
+				r.Get("/object/{resourceId}", afschrijfHandler.Resource)
+				r.Get("/reservatie/{reservationId}", afschrijfHandler.ReservationPopup)
+				r.Get("/blokkade/{blockId}", afschrijfHandler.BlockPopup)
+			})
 			r.Get("/beer-en-pas", beerHandler.Personal)
 			r.Get("/beer-en-pas/export.csv", beerHandler.ExportPersonalCSV)
 			r.Get("/beer-en-pas/groep/{groupId}", beerHandler.Group)
@@ -511,6 +529,32 @@ func registerAdminContentRoutes(r chi.Router, d routerDeps) {
 		r.Post("/documenten/{downloadId}/delete", handler.DeleteDownload)
 		r.Post("/documenten/{downloadId}/omhoog", handler.MoveDownloadUp)
 		r.Post("/documenten/{downloadId}/omlaag", handler.MoveDownloadDown)
+	})
+
+	r.Route("/afschrijfmap", func(r chi.Router) {
+		handler := afschrijfhandler.NewHandler(afschrijfhandler.HandlerParams{
+			Store:         s.afschrijf,
+			ActivityStore: s.activity,
+			Mailer:        d.mailer,
+			AppBaseURL:    d.appBaseURL,
+		})
+		r.Get("/", handler.AdminIndex)
+		r.Post("/reservaties/{reservationId}/goedkeuren", handler.AdminApproveReservation)
+		r.Post("/reservaties/{reservationId}/afwijzen", handler.AdminRejectReservation)
+		r.Post("/reservaties/{reservationId}/annuleren", handler.AdminCancelReservation)
+
+		r.Get("/objecten", handler.AdminResources)
+		r.Get("/objecten/nieuw", handler.AdminNewResource)
+		r.Post("/objecten", handler.AdminCreateResource)
+		r.Get("/objecten/{resourceId}", handler.AdminEditResource)
+		r.Post("/objecten/{resourceId}", handler.AdminUpdateResource)
+		r.Post("/objecten/{resourceId}/delete", handler.AdminDeleteResource)
+
+		r.Get("/blokkades", handler.AdminBlocks)
+		r.Get("/blokkades/nieuw", handler.AdminNewBlock)
+		r.Post("/blokkades", handler.AdminCreateBlock)
+		r.Post("/blokkades/{blockId}/delete", handler.AdminDeleteBlock)
+		r.Post("/blokkades/{blockId}/reeks/delete", handler.AdminDeleteBlockSeries)
 	})
 }
 

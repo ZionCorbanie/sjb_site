@@ -1,0 +1,417 @@
+package afschrijfmap
+
+import (
+	"fmt"
+
+	afschrijfdomain "sjb_site/internal/afschrijfmap"
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ CalendarLegend() {
+	<div class="flex flex-wrap items-center gap-4 text-xs text-neutral-600">
+		<span class="inline-flex items-center gap-1.5">
+			<span class="size-3 rounded-sm border border-red-500 bg-red-100"></span>
+			Goedgekeurd
+		</span>
+		<span class="inline-flex items-center gap-1.5">
+			<span class="size-3 rounded-sm border border-amber-400 bg-amber-100"></span>
+			Aangevraagd
+		</span>
+		<span class="inline-flex items-center gap-1.5">
+			<span class="size-3 rounded-sm border border-stone-400 bg-stone-200"></span>
+			Geblokkeerd
+		</span>
+	</div>
+}
+
+templ ScheduleGrid(view ScheduleView) {
+	if len(view.Rows) == 0 {
+		<p class="rounded-md border border-stone-200 bg-stone-50 p-6 text-center text-sm text-neutral-500">{ view.EmptyText }</p>
+	} else {
+		<div class="max-h-[75vh] overflow-auto rounded-lg border border-stone-200 bg-white shadow-sm">
+			<div class="relative w-max min-w-full">
+				<div class="sticky top-0 z-30 flex border-b border-stone-300 bg-stone-50">
+					<div class="sticky left-0 z-40 w-48 shrink-0 border-r border-stone-300 bg-stone-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">
+						Object / dag
+					</div>
+					<div class="flex shrink-0" style={ ScheduleTimelineWidthStyle() }>
+						for hour := 0; hour < 24; hour++ {
+							<div class="w-20 shrink-0 border-l border-stone-200 px-1 text-xs font-medium text-neutral-500">
+								{ afschrijfdomain.HourLabel(hour) }
+							</div>
+						}
+					</div>
+				</div>
+				for _, row := range view.Rows {
+					<div class="flex border-b border-stone-200 last:border-b-0">
+						<div class="sticky left-0 z-20 flex w-48 shrink-0 flex-col justify-center border-r border-stone-200 bg-white px-3 py-2">
+							if row.Link != "" {
+								<a href={ templ.URL(row.Link) } class="truncate text-sm font-medium text-neutral-900 hover:text-red-700 hover:underline">{ row.Label }</a>
+							} else {
+								<span class="truncate text-sm font-medium text-neutral-900">{ row.Label }</span>
+							}
+							if row.SubLabel != "" {
+								<span class="text-xs text-neutral-500">{ row.SubLabel }</span>
+							}
+						</div>
+						<div class="relative h-14 shrink-0" style={ ScheduleTimelineBackdropStyle() }>
+							for _, block := range row.Blocks {
+								<button
+									type="button"
+									hx-get={ block.DetailURL }
+									hx-target="body"
+									hx-swap="beforeend"
+									class={ blockClass(block.Status) }
+									style={ block.Style }
+									title={ block.Tooltip }
+								>
+									<span class="block truncate text-[11px] font-semibold leading-tight">{ block.Title }</span>
+									if block.IsBlock {
+										if block.Title != "Geblokkeerd" {
+											<span class="block truncate text-[10px] leading-tight opacity-80">Geblokkeerd</span>
+										}
+									} else {
+										<span class="block truncate text-[10px] leading-tight opacity-80">{ block.RequesterName }</span>
+									}
+								</button>
+							}
+						</div>
+					</div>
+				}
+			</div>
+		</div>
+	}
+}
+
+templ DayPage(view DayPageView) {
+	@templates.ContentLayout("Afschrijfmap", "Reserveer ruimtes, tapinstallaties, beamers en andere objecten voor je commissie, jaarclub, gilde of eigen gebruik. Een reservering wordt door het bestuur goedgekeurd.", "/static/img/soosieteit.jpg") {
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<div class="flex flex-wrap items-center gap-4">
+				@components.ButtonLink("Nieuwe reservering", "/leden/afschrijfmap/nieuw", templ.Attributes{})
+				<a href="/leden/afschrijfmap/mijn" class="link text-sm font-medium">Mijn reserveringen</a>
+			</div>
+			if view.IsAdmin {
+				<a href="/admin/afschrijfmap" class="link text-sm font-medium">Afschrijfmap beheren</a>
+			}
+		</div>
+
+		@components.PageSection("Dagoverzicht", "") {
+			<div class="flex flex-wrap items-end justify-between gap-4">
+				<div class="flex flex-wrap items-center gap-2">
+					<a href={ templ.URL("/leden/afschrijfmap?datum=" + view.PrevDate) } class="inline-flex size-9 items-center justify-center rounded-md border border-stone-300 text-neutral-600 hover:border-red-300 hover:text-red-700" aria-label="Vorige dag">←</a>
+					<form method="get" action="/leden/afschrijfmap" class="flex items-center gap-2">
+						<label for="afschrijf-datum" class="sr-only">Datum</label>
+						<input id="afschrijf-datum" type="date" name="datum" value={ view.Date } class="rounded-md border border-stone-300 px-2 py-1 text-sm text-neutral-800"/>
+						<button type="submit" class="cursor-pointer rounded-md border border-stone-300 px-3 py-1 text-sm font-medium text-neutral-700 hover:border-red-300 hover:text-red-700">Ga</button>
+					</form>
+					<a href={ templ.URL("/leden/afschrijfmap?datum=" + view.NextDate) } class="inline-flex size-9 items-center justify-center rounded-md border border-stone-300 text-neutral-600 hover:border-red-300 hover:text-red-700" aria-label="Volgende dag">→</a>
+					<a href="/leden/afschrijfmap" class="link text-sm">Vandaag</a>
+				</div>
+				<h3 class="text-lg font-semibold text-neutral-900">{ view.DateLabel }</h3>
+			</div>
+			@CalendarLegend()
+			@ScheduleGrid(view.Schedule)
+			<p class="text-xs text-neutral-500">De tijdlijn loopt van 10:00 tot 10:00 de volgende ochtend. Klik op een blok voor de details.</p>
+		}
+	}
+}
+
+templ ResourcePage(view ResourcePageView) {
+	@templates.ContentLayout(view.Resource.Name, "Bekijk in één oogopslag welke dagen en tijden dit object beschikbaar, gereserveerd of geblokkeerd is.", "/static/img/commissie2.jpg") {
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<a href={ templ.URL("/leden/afschrijfmap?datum=" + view.StartDate) } class="link text-sm font-medium">Terug naar de afschrijfmap</a>
+			if view.Resource.Active {
+				@components.ButtonLink("Dit object reserveren", fmt.Sprintf("/leden/afschrijfmap/nieuw?datum=%s&object=%d", view.NewDate, view.Resource.ID), templ.Attributes{})
+			} else {
+				<span class="inline-flex items-center rounded-full bg-stone-200 px-3 py-1 text-sm font-medium text-stone-700">Dit object is momenteel inactief</span>
+			}
+		</div>
+
+		@components.PageSection("Beschikbaarheid", "") {
+			<div class="flex flex-wrap items-end justify-between gap-4">
+				<div class="flex flex-wrap items-center gap-2">
+					<a href={ templ.URL("/leden/afschrijfmap/object/" + fmt.Sprintf("%d", view.Resource.ID) + "?start=" + view.PrevStart) } class="inline-flex size-9 items-center justify-center rounded-md border border-stone-300 text-neutral-600 hover:border-red-300 hover:text-red-700" aria-label="Vorige periode">←</a>
+					<form method="get" action={ fmt.Sprintf("/leden/afschrijfmap/object/%d", view.Resource.ID) } class="flex items-center gap-2">
+						<label for="afschrijf-start" class="sr-only">Startdatum</label>
+						<input id="afschrijf-start" type="date" name="start" value={ view.StartDate } class="rounded-md border border-stone-300 px-2 py-1 text-sm text-neutral-800"/>
+						<button type="submit" class="cursor-pointer rounded-md border border-stone-300 px-3 py-1 text-sm font-medium text-neutral-700 hover:border-red-300 hover:text-red-700">Ga</button>
+					</form>
+					<a href={ templ.URL("/leden/afschrijfmap/object/" + fmt.Sprintf("%d", view.Resource.ID) + "?start=" + view.NextStart) } class="inline-flex size-9 items-center justify-center rounded-md border border-stone-300 text-neutral-600 hover:border-red-300 hover:text-red-700" aria-label="Volgende periode">→</a>
+				</div>
+				<h3 class="text-lg font-semibold text-neutral-900">{ view.RangeLabel }</h3>
+			</div>
+			@CalendarLegend()
+			@ScheduleGrid(view.Schedule)
+			<p class="text-xs text-neutral-500">De tijdlijn loopt per dag van 10:00 tot 10:00 de volgende ochtend.</p>
+		}
+	}
+}
+
+templ MyReservationsPage(view MyReservationsView) {
+	@templates.ContentLayout("Mijn reserveringen", "Bekijk je aanvragen en reserveringen. Zolang een aanvraag nog niet is goedgekeurd kun je deze aanpassen of annuleren.", "/static/img/soosieteit.jpg") {
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<a href="/leden/afschrijfmap" class="link text-sm font-medium">Terug naar de afschrijfmap</a>
+			@components.ButtonLink("Nieuwe reservering", "/leden/afschrijfmap/nieuw", templ.Attributes{})
+		</div>
+
+		if view.Saved {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Reservering opgeslagen.</div>
+		}
+		if view.Cancelled {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Reservering geannuleerd.</div>
+		}
+
+		if len(view.Pending) == 0 && len(view.Approved) == 0 && len(view.Archived) == 0 {
+			@components.Callout("Nog geen reserveringen", "icon-[material-symbols-light--calendar-month-outline]") {
+				<p>Je hebt nog geen objecten of ruimtes aangevraagd via de afschrijfmap.</p>
+			}
+		} else {
+			if len(view.Pending) > 0 {
+				@components.PageSection("Openstaande aanvragen", "") {
+					<div class="space-y-3">
+						for _, item := range view.Pending {
+							@myReservationItem(item)
+						}
+					</div>
+				}
+			}
+			if len(view.Approved) > 0 {
+				@components.PageSection("Goedgekeurde reserveringen", "") {
+					<div class="space-y-3">
+						for _, item := range view.Approved {
+							@myReservationItem(item)
+						}
+					</div>
+				}
+			}
+			if len(view.Archived) > 0 {
+				@components.PageSection("Afgewezen en geannuleerde aanvragen", "") {
+					<div class="space-y-3">
+						for _, item := range view.Archived {
+							@myReservationItem(item)
+						}
+					</div>
+				}
+			}
+		}
+	}
+}
+
+templ myReservationItem(item ReservationItemView) {
+	<div class="rounded-lg border border-stone-200 p-4">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			<div class="min-w-0">
+				<div class="flex flex-wrap items-center gap-2">
+					<span class={ item.StatusClass }>{ item.StatusLabel }</span>
+					<h3 class="font-semibold text-neutral-900">{ item.Reservation.Title }</h3>
+				</div>
+				<p class="mt-1 text-sm text-neutral-600">{ item.DateLabel } · { item.TimeLabel }</p>
+				<p class="text-sm text-neutral-600">Objecten: { item.ResourceNames }</p>
+				<p class="text-sm text-neutral-600">Groepering: { item.Reservation.Grouping }</p>
+				if item.Reservation.Description != "" {
+					<p class="mt-2 whitespace-pre-line text-sm text-neutral-700">{ item.Reservation.Description }</p>
+				}
+			</div>
+			if item.CanEdit || item.CanCancel {
+				<div class="flex shrink-0 flex-wrap items-center gap-3 text-sm">
+					if item.CanEdit {
+						<a href={ templ.URL(fmt.Sprintf("/leden/afschrijfmap/mijn/%d/bewerken", item.Reservation.ID)) } class="link font-medium">Bewerken</a>
+					}
+					if item.CanCancel {
+						<form method="post" action={ fmt.Sprintf("/leden/afschrijfmap/mijn/%d/annuleren", item.Reservation.ID) } onsubmit="return confirm('Weet je zeker dat je deze aanvraag wilt annuleren?')">
+							<button type="submit" class="cursor-pointer text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Annuleren</button>
+						</form>
+					}
+				</div>
+			}
+		</div>
+	</div>
+}
+
+templ ReservationFormPage(view ReservationFormView) {
+	@templates.ContentLayout(reservationFormTitle(view), reservationFormSubtitle(view), "/static/img/commissie.jpg") {
+		if view.ErrorMessage != "" {
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.ErrorMessage }</div>
+		}
+
+		<form method="post" action={ reservationFormAction(view) } class="space-y-8">
+			@components.PageSection("Wanneer", "De afschrijfmap-dag loopt van 10:00 tot 10:00 de volgende ochtend.") {
+				<div class="grid gap-4 md:grid-cols-3">
+					<div>
+						<label for="reservation-date" class="block text-sm/6 font-medium text-gray-900">Datum</label>
+						<input id="reservation-date" name="datum" type="date" required value={ view.Date } class={ components.AdminFieldInputClass }/>
+					</div>
+					<div>
+						<label for="reservation-start" class="block text-sm/6 font-medium text-gray-900">Van</label>
+						<select id="reservation-start" name="start" required class={ components.AdminFieldInputClass }>
+							for _, option := range view.StartOptions {
+								<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
+							}
+						</select>
+					</div>
+					<div>
+						<label for="reservation-end" class="block text-sm/6 font-medium text-gray-900">Tot</label>
+						<select id="reservation-end" name="eind" required class={ components.AdminFieldInputClass }>
+							for _, option := range view.EndOptions {
+								<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
+							}
+						</select>
+					</div>
+				</div>
+				if view.IsNew {
+					<div class="grid gap-4 md:grid-cols-2">
+						<div>
+							<label for="reservation-recurrence" class="block text-sm/6 font-medium text-gray-900">Herhalen</label>
+							<select id="reservation-recurrence" name="herhaling" class={ components.AdminFieldInputClass }>
+								for _, option := range view.RecurrenceOptions {
+									<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
+								}
+							</select>
+						</div>
+						<div>
+							<label for="reservation-until" class="block text-sm/6 font-medium text-gray-900">Herhalen tot en met</label>
+							<input id="reservation-until" name="herhalen_tot" type="date" value={ view.RecurrenceUntil } class={ components.AdminFieldInputClass }/>
+							<p class="mt-1 text-xs text-neutral-500">Alleen nodig als je een herhaling kiest. Maximaal één jaar vooruit.</p>
+						</div>
+					</div>
+				} else if view.SeriesID != "" {
+					<p class="text-xs text-neutral-500">Deze reservering maakt deel uit van een reeks; aanpassingen gelden alleen voor deze dag.</p>
+				}
+			}
+
+			@components.PageSection("Objecten", "Kies één of meerdere objecten of ruimtes.") {
+				<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+					for _, resource := range view.Resources {
+						<label class="flex cursor-pointer items-center gap-2 rounded-md border border-stone-200 px-3 py-2 text-sm text-neutral-800 hover:border-red-300">
+							<input type="checkbox" name="resources" value={ fmt.Sprintf("%d", resource.ID) } checked?={ resource.Checked } class="size-4 rounded border-stone-300 text-red-600 focus:ring-red-600"/>
+							<span>{ resource.Name }</span>
+						</label>
+					}
+				</div>
+			}
+
+			@components.PageSection("Aanvraaggegevens", "") {
+				<div class="grid gap-4">
+					<div class="grid gap-4 md:grid-cols-2">
+						<div>
+							<label for="reservation-grouping" class="block text-sm/6 font-medium text-gray-900">Groepering</label>
+							<input id="reservation-grouping" name="groepering" type="text" required maxlength="150" value={ view.Grouping } placeholder="Bijvoorbeeld: Commissie Feest, J.C. De Vroege Vogels of eigen gebruik" class={ components.AdminFieldInputClass }/>
+						</div>
+						<div>
+							<label for="reservation-title" class="block text-sm/6 font-medium text-gray-900">Titel</label>
+							<input id="reservation-title" name="titel" type="text" required maxlength="150" value={ view.Title } placeholder="Bijvoorbeeld: Borrel of vergadering" class={ components.AdminFieldInputClass }/>
+						</div>
+					</div>
+					<div>
+						<label for="reservation-description" class="block text-sm/6 font-medium text-gray-900">Beschrijving</label>
+						<textarea id="reservation-description" name="beschrijving" rows="4" maxlength="1000" placeholder="Optionele toelichting voor het bestuur" class={ components.AdminFieldInputClass }>{ view.Description }</textarea>
+					</div>
+					if view.IsAdmin {
+						<p class="text-xs text-neutral-500">Als bestuurder wordt je reservering direct goedgekeurd.</p>
+					} else {
+						<p class="text-xs text-neutral-500">Na het opslaan ontvang je een bevestiging per e-mail. Het bestuur keurt je aanvraag goed of wijst deze af.</p>
+					}
+				</div>
+			}
+
+			<div class="flex flex-wrap items-center gap-4">
+				@components.SubmitButton(reservationFormSubmitLabel(view), templ.Attributes{})
+				<a href="/leden/afschrijfmap/mijn" class="text-sm link">Annuleren</a>
+			</div>
+		</form>
+	}
+}
+
+templ ReservationPopup(view ReservationDetailView) {
+	<div class="space-y-4 text-sm text-neutral-700">
+		<div class="flex flex-wrap items-center gap-2">
+			<span class={ view.StatusClass }>{ view.StatusLabel }</span>
+			if view.IsSeries {
+				<span class="inline-flex items-center rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">Onderdeel van reeks</span>
+			}
+		</div>
+		<p class="text-lg font-semibold text-neutral-900">{ view.Title }</p>
+		<dl class="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-2">
+			<dt class="text-neutral-500">Datum</dt>
+			<dd>{ view.DateLabel }</dd>
+			<dt class="text-neutral-500">Tijd</dt>
+			<dd>{ view.TimeLabel }</dd>
+			<dt class="text-neutral-500">Objecten</dt>
+			<dd>{ view.ResourceNames }</dd>
+			<dt class="text-neutral-500">Aangevraagd door</dt>
+			<dd>{ view.RequesterName }</dd>
+			<dt class="text-neutral-500">Groepering</dt>
+			<dd>{ view.Grouping }</dd>
+			if view.Description != "" {
+				<dt class="text-neutral-500">Beschrijving</dt>
+				<dd class="whitespace-pre-line">{ view.Description }</dd>
+			}
+		</dl>
+		if view.CanEdit {
+			<a href={ templ.URL(fmt.Sprintf("/leden/afschrijfmap/mijn/%d/bewerken", view.ID)) } class="link text-sm font-medium">Openstaande aanvraag bewerken</a>
+		}
+	</div>
+}
+
+templ BlockPopup(view BlockDetailView) {
+	<div class="space-y-4 text-sm text-neutral-700">
+		<div class="flex flex-wrap items-center gap-2">
+			<span class="inline-flex items-center rounded-full bg-stone-200 px-2.5 py-0.5 text-xs font-medium text-stone-800">Geblokkeerd</span>
+			if view.IsSeries {
+				<span class="inline-flex items-center rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">Onderdeel van reeks</span>
+			}
+		</div>
+		<p class="text-lg font-semibold text-neutral-900">{ view.Title }</p>
+		<dl class="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-2">
+			<dt class="text-neutral-500">Object</dt>
+			<dd>{ view.ResourceName }</dd>
+			<dt class="text-neutral-500">Datum</dt>
+			<dd>{ view.DateLabel }</dd>
+			<dt class="text-neutral-500">Tijd</dt>
+			<dd>{ view.TimeLabel }</dd>
+			<dt class="text-neutral-500">Titel</dt>
+			<dd>
+				if view.Title != "" {
+					{ view.Title }
+				} else {
+					Geen titel opgegeven
+				}
+			</dd>
+		</dl>
+	</div>
+}
+
+func reservationFormTitle(view ReservationFormView) string {
+	if view.IsNew {
+		return "Nieuwe reservering"
+	}
+	return "Reservering bewerken"
+}
+
+func reservationFormSubtitle(view ReservationFormView) string {
+	if view.IsNew {
+		if view.IsAdmin {
+			return "Plan een reservering voor een of meerdere objecten. Als bestuurder wordt deze direct goedgekeurd."
+		}
+		return "Vraag een reservering aan voor een of meerdere objecten. Het bestuur keurt je aanvraag goed of wijst deze af."
+	}
+	return "Pas je openstaande aanvraag aan. De status blijft aangevraagd tot het bestuur beslist."
+}
+
+func reservationFormAction(view ReservationFormView) string {
+	if view.IsNew {
+		return "/leden/afschrijfmap/nieuw"
+	}
+	return fmt.Sprintf("/leden/afschrijfmap/mijn/%d", view.ReservationID)
+}
+
+func reservationFormSubmitLabel(view ReservationFormView) string {
+	if !view.IsNew {
+		return "Wijzigingen opslaan"
+	}
+	if view.IsAdmin {
+		return "Reservering plaatsen"
+	}
+	return "Reservering aanvragen"
+}

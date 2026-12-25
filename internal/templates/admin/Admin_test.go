@@ -82,6 +82,15 @@ func TestAdminDashboardIncludesDownloadManagementLink(t *testing.T) {
 	}
 }
 
+func TestAdminDashboardIncludesAfschrijfmapManagementLink(t *testing.T) {
+	body := templatetest.Render(t, Admin(nil, nil, nil, store.AdminStats{}))
+	for _, want := range []string{`href="/admin/afschrijfmap"`, "Afschrijfmap beheren", "objecten en blokkades"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in rendered admin dashboard", want)
+		}
+	}
+}
+
 func TestAdminDashboardIncludesMediaAlbumLink(t *testing.T) {
 	body := templatetest.Render(t, Admin(nil, nil, nil, store.AdminStats{}))
 

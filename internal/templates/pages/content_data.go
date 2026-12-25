@@ -117,8 +117,8 @@ var faqHelp = []components.FAQEntry{
 		Answer:   "Het weekmenu en de actuele openingstijden van de eettafel, Oele en de sociëteit vind je op de eettafelpagina. De eettafel is open van maandag tot en met vrijdag van 17:45 tot 19:30 uur; Oele is open van 17:00 tot 21:00 uur.",
 	},
 	{
-		Question: "Hoe declareer ik een bonnetje via de afschrijfmap?",
-		Answer:   "Vraag eerst akkoord voor de uitgave, vul je declaratie in met je naam, rekeningnummer en omschrijving en lever de bon in via de afschrijfmap of per mail bij de thesaurier. De pagina Afschrijfmap legt het stap voor stap uit.",
+		Question: "Hoe reserveer ik een ruimte of object via de afschrijfmap?",
+		Answer:   "Open de afschrijfmap, kies een datum en tijdsvak en selecteer één of meerdere objecten. Vul de groepering, titel en eventueel een beschrijving in en dien je aanvraag in. Het bestuur keurt de aanvraag goed of wijst deze af; je ontvangt hierover e-mail. Zolang de aanvraag openstaat kun je deze aanpassen of annuleren via Mijn reserveringen.",
 	},
 	{
 		Question: "Wat zijn BEER en een huispas?",

@@ -1,0 +1,326 @@
+package afschrijfmap
+
+import (
+	"fmt"
+
+	"sjb_site/internal/templates/components"
+)
+
+templ AdminIndex(view AdminIndexView) {
+	<div class="space-y-8">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			@components.AdminPageHeader("Afschrijfmap beheren", "Keuring van aanvragen, geplande reserveringen en blokkades voor de afschrijfmap.")
+			<div class="flex flex-wrap items-center gap-4 text-sm">
+				<a href="/leden/afschrijfmap" class="link">Bekijk afschrijfmap</a>
+				<a href="/admin" class="link">Terug naar beheer</a>
+			</div>
+		</div>
+
+		<div class="flex flex-wrap items-center gap-4 text-sm">
+			<a href="/admin/afschrijfmap/objecten" class="link font-medium">Objecten beheren</a>
+			<a href="/admin/afschrijfmap/blokkades" class="link font-medium">Blokkades beheren</a>
+			<a href="/admin/afschrijfmap/blokkades/nieuw" class="link font-medium">Blokkade toevoegen</a>
+		</div>
+
+		if view.Notice != "" {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">{ view.Notice }</div>
+		}
+		if view.ErrorMessage != "" {
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.ErrorMessage }</div>
+		}
+
+		<section class="space-y-4">
+			@components.AdminSectionTitle(fmt.Sprintf("Openstaande aanvragen (%d)", len(view.Pending)))
+			if len(view.Pending) == 0 {
+				@components.AdminEmptyState("Er zijn geen openstaande aanvragen.")
+			} else {
+				<div class="space-y-3">
+					for _, item := range view.Pending {
+						@adminReservationCard(item, true)
+					}
+				</div>
+			}
+		</section>
+
+		<section class="space-y-4">
+			@components.AdminSectionTitle(fmt.Sprintf("Geplande reserveringen (%d)", len(view.Upcoming)))
+			if len(view.Upcoming) == 0 {
+				@components.AdminEmptyState("Er zijn geen aankomende goedgekeurde reserveringen.")
+			} else {
+				<div class="space-y-3">
+					for _, item := range view.Upcoming {
+						@adminReservationCard(item, false)
+					}
+				</div>
+			}
+		</section>
+	</div>
+}
+
+templ adminReservationCard(item ReservationItemView, pending bool) {
+	<div class="rounded-md border border-stone-200 p-4">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			<div class="min-w-0">
+				<div class="flex flex-wrap items-center gap-2">
+					<span class={ item.StatusClass }>{ item.StatusLabel }</span>
+					<h3 class="font-semibold text-neutral-900">{ item.Reservation.Title }</h3>
+					if item.Reservation.SeriesID != "" {
+						<span class="inline-flex items-center rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">Reeks</span>
+					}
+				</div>
+				<p class="mt-1 text-sm text-neutral-600">{ item.DateLabel } · { item.TimeLabel }</p>
+				<p class="text-sm text-neutral-600">Objecten: { item.ResourceNames }</p>
+				<p class="text-sm text-neutral-600">Aangevraagd door: { item.RequesterName } · Groepering: { item.Reservation.Grouping }</p>
+				if item.Reservation.Description != "" {
+					<p class="mt-2 whitespace-pre-line text-sm text-neutral-700">{ item.Reservation.Description }</p>
+				}
+			</div>
+			<div class="flex shrink-0 flex-wrap items-center gap-3 text-sm">
+				if pending {
+					<form method="post" action={ fmt.Sprintf("/admin/afschrijfmap/reservaties/%d/goedkeuren", item.Reservation.ID) }>
+						<button type="submit" class="cursor-pointer font-medium text-green-700 hover:underline">Goedkeuren</button>
+					</form>
+					<form method="post" action={ fmt.Sprintf("/admin/afschrijfmap/reservaties/%d/afwijzen", item.Reservation.ID) } onsubmit="return confirm('Weet je zeker dat je deze aanvraag wilt afwijzen?')">
+						<button type="submit" class="cursor-pointer font-medium text-red-600 hover:underline">Afwijzen</button>
+					</form>
+				} else {
+					<form method="post" action={ fmt.Sprintf("/admin/afschrijfmap/reservaties/%d/annuleren", item.Reservation.ID) } onsubmit="return confirm('Weet je zeker dat je deze reservering wilt annuleren?')">
+						<button type="submit" class="cursor-pointer font-medium text-red-600 hover:underline">Annuleren</button>
+					</form>
+				}
+			</div>
+		</div>
+	</div>
+}
+
+templ AdminResources(view AdminResourcesView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			@components.AdminPageHeader("Objecten beheren", "Beheer de ruimtes, tapinstallaties, beamers en andere objecten die afgeschreven kunnen worden.")
+			<div class="flex flex-wrap items-center gap-4 text-sm">
+				<a href="/admin/afschrijfmap" class="link">Terug naar afschrijfmap</a>
+				<a href="/admin/afschrijfmap/objecten/nieuw" class="link font-medium">Nieuw object</a>
+			</div>
+		</div>
+
+		if view.Saved {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Object opgeslagen.</div>
+		}
+		if view.Deleted {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Object verwijderd.</div>
+		}
+
+		if len(view.Resources) == 0 {
+			@components.AdminEmptyState("Nog geen objecten aangemaakt.")
+		} else {
+			<div class="divide-y divide-stone-200 rounded-md border border-stone-200">
+				for _, resource := range view.Resources {
+					<div class="flex flex-wrap items-center justify-between gap-3 p-4">
+						<div class="min-w-0">
+							<p class="font-medium text-neutral-900">{ resource.Name }</p>
+							<p class="mt-0.5 text-xs text-neutral-500">
+								if resource.Active {
+									Actief en reserveerbaar
+								} else {
+									Inactief en niet reserveerbaar
+								}
+							</p>
+						</div>
+						<div class="flex shrink-0 flex-wrap items-center gap-4 text-sm">
+							<a href={ templ.URL(fmt.Sprintf("/admin/afschrijfmap/objecten/%d", resource.ID)) } class="text-neutral-600 hover:text-red-700 hover:underline">Bewerken</a>
+							<form method="post" action={ fmt.Sprintf("/admin/afschrijfmap/objecten/%d/delete", resource.ID) } onsubmit="return confirm('Weet je zeker dat je dit object wilt verwijderen? Blokkades en reserveringen die alleen dit object gebruiken worden ook verwijderd.')">
+								<button type="submit" class="cursor-pointer text-red-600 hover:text-red-700 hover:underline">Verwijderen</button>
+							</form>
+						</div>
+					</div>
+				}
+			</div>
+		}
+	</div>
+}
+
+templ AdminResourceForm(view ResourceFormView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			if view.IsNew {
+				@components.AdminPageHeader("Nieuw object", "Voeg een ruimte of voorwerp toe aan de afschrijfmap.")
+			} else {
+				@components.AdminPageHeader("Object bewerken", "Pas de naam aan of maak het object (tijdelijk) inactief.")
+			}
+			<a href="/admin/afschrijfmap/objecten" class="text-sm link">Terug naar objecten</a>
+		</div>
+
+		if view.ErrorMessage != "" {
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.ErrorMessage }</div>
+		}
+
+		<form method="post" action={ adminResourceAction(view) } class="space-y-6">
+			<section class="space-y-4 rounded-md border border-stone-200 p-4">
+				<h2 class="text-lg font-medium text-neutral-900">Objectgegevens</h2>
+				<div>
+					<label for="resource-name" class="block text-sm/6 font-medium text-gray-900">Naam</label>
+					<input id="resource-name" name="name" type="text" required maxlength="255" value={ view.Resource.Name } placeholder="Bijvoorbeeld: Achterzaal of Beamer 1" class={ components.AdminFieldInputClass }/>
+				</div>
+				<div class="flex items-center gap-2">
+					<input id="resource-active" name="active" type="checkbox" value="1" checked?={ view.Resource.Active } class="size-4 rounded border-stone-300 text-red-600 focus:ring-red-600"/>
+					<label for="resource-active" class="text-sm text-neutral-800">Actief en reserveerbaar</label>
+				</div>
+			</section>
+
+			<div class="flex flex-wrap items-center gap-4">
+				@components.SubmitButton(resourceFormSubmitLabel(view.IsNew), templ.Attributes{})
+				<a href="/admin/afschrijfmap/objecten" class="text-sm link">Annuleren</a>
+			</div>
+		</form>
+
+		if !view.IsNew {
+			<form method="post" action={ fmt.Sprintf("/admin/afschrijfmap/objecten/%d/delete", view.Resource.ID) } onsubmit="return confirm('Weet je zeker dat je dit object wilt verwijderen? Blokkades en reserveringen die alleen dit object gebruiken worden ook verwijderd.')">
+				<button type="submit" class="cursor-pointer text-sm text-red-600 hover:text-red-700 hover:underline">Object verwijderen</button>
+			</form>
+		}
+	</div>
+}
+
+templ AdminBlocks(view AdminBlocksView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			@components.AdminPageHeader("Blokkades beheren", "Objecten die niet gereserveerd kunnen worden, bijvoorbeeld omdat het pand dicht is of iets kapot is.")
+			<div class="flex flex-wrap items-center gap-4 text-sm">
+				<a href="/admin/afschrijfmap" class="link">Terug naar afschrijfmap</a>
+				<a href="/admin/afschrijfmap/blokkades/nieuw" class="link font-medium">Blokkade toevoegen</a>
+			</div>
+		</div>
+
+		if view.Saved {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Blokkade opgeslagen.</div>
+		}
+		if view.Deleted {
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">Blokkade verwijderd.</div>
+		}
+
+		if len(view.Blocks) == 0 {
+			@components.AdminEmptyState("Er zijn nog geen blokkades.")
+		} else {
+			<div class="divide-y divide-stone-200 rounded-md border border-stone-200">
+				for _, block := range view.Blocks {
+					<div class="flex flex-wrap items-center justify-between gap-3 p-4">
+						<div class="min-w-0">
+							<div class="flex flex-wrap items-center gap-2">
+								<p class="font-medium text-neutral-900">{ block.Title }</p>
+								if block.HasSeries {
+									<span class="inline-flex items-center rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">Reeks</span>
+								}
+							</div>
+							<p class="mt-1 text-sm text-neutral-600">{ block.ResourceName } · { block.DateLabel } · { block.TimeLabel }</p>
+						</div>
+						<div class="flex shrink-0 flex-wrap items-center gap-4 text-sm">
+							if block.HasSeries {
+								<form method="post" action={ fmt.Sprintf("/admin/afschrijfmap/blokkades/%d/reeks/delete", block.Block.ID) } onsubmit="return confirm('Weet je zeker dat je de hele reeks blokkades wilt verwijderen?')">
+									<button type="submit" class="cursor-pointer text-red-600 hover:text-red-700 hover:underline">Reeks verwijderen</button>
+								</form>
+							}
+							<form method="post" action={ fmt.Sprintf("/admin/afschrijfmap/blokkades/%d/delete", block.Block.ID) } onsubmit="return confirm('Weet je zeker dat je deze blokkade wilt verwijderen?')">
+								<button type="submit" class="cursor-pointer text-red-600 hover:text-red-700 hover:underline">Verwijderen</button>
+							</form>
+						</div>
+					</div>
+				}
+			</div>
+		}
+	</div>
+}
+
+templ AdminBlockForm(view BlockFormView) {
+	<div class="space-y-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			@components.AdminPageHeader("Blokkade toevoegen", "Blokkeer een of meerdere objecten voor een dag, tijdsvak of herhalende reeks.")
+			<a href="/admin/afschrijfmap/blokkades" class="text-sm link">Terug naar blokkades</a>
+		</div>
+
+		if view.ErrorMessage != "" {
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.ErrorMessage }</div>
+		}
+
+		<form method="post" action="/admin/afschrijfmap/blokkades" class="space-y-6">
+			<section class="space-y-4 rounded-md border border-stone-200 p-4">
+				<h2 class="text-lg font-medium text-neutral-900">Objecten</h2>
+				<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+					for _, resource := range view.Resources {
+						<label class="flex cursor-pointer items-center gap-2 rounded-md border border-stone-200 px-3 py-2 text-sm text-neutral-800 hover:border-red-300">
+							<input type="checkbox" name="resources" value={ fmt.Sprintf("%d", resource.ID) } checked?={ resource.Checked } class="size-4 rounded border-stone-300 text-red-600 focus:ring-red-600"/>
+							<span>{ resource.Name }</span>
+						</label>
+					}
+				</div>
+			</section>
+
+			<section class="space-y-4 rounded-md border border-stone-200 p-4">
+				<h2 class="text-lg font-medium text-neutral-900">Periode</h2>
+				<div class="grid gap-4 md:grid-cols-3">
+					<div>
+						<label for="block-date" class="block text-sm/6 font-medium text-gray-900">Datum</label>
+						<input id="block-date" name="datum" type="date" required value={ view.Date } class={ components.AdminFieldInputClass }/>
+					</div>
+					<div>
+						<label for="block-start" class="block text-sm/6 font-medium text-gray-900">Van</label>
+						<select id="block-start" name="start" class={ components.AdminFieldInputClass }>
+							for _, option := range view.StartOptions {
+								<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
+							}
+						</select>
+					</div>
+					<div>
+						<label for="block-end" class="block text-sm/6 font-medium text-gray-900">Tot</label>
+						<select id="block-end" name="eind" class={ components.AdminFieldInputClass }>
+							for _, option := range view.EndOptions {
+								<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
+							}
+						</select>
+					</div>
+				</div>
+				<div class="flex items-center gap-2">
+					<input id="block-fullday" name="hele_dag" type="checkbox" value="1" checked?={ view.FullDay } class="size-4 rounded border-stone-300 text-red-600 focus:ring-red-600"/>
+					<label for="block-fullday" class="text-sm text-neutral-800">Hele dag blokkeren (10:00 tot 10:00 de volgende ochtend)</label>
+				</div>
+				<div class="grid gap-4 md:grid-cols-2">
+					<div>
+						<label for="block-title" class="block text-sm/6 font-medium text-gray-900">Titel</label>
+						<input id="block-title" name="titel" type="text" maxlength="150" value={ view.Title } placeholder="Bijvoorbeeld: Pand dicht of kapot" class={ components.AdminFieldInputClass }/>
+					</div>
+					<div>
+						<label for="block-recurrence" class="block text-sm/6 font-medium text-gray-900">Herhalen</label>
+						<select id="block-recurrence" name="herhaling" class={ components.AdminFieldInputClass }>
+							for _, option := range view.RecurrenceOptions {
+								<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
+							}
+						</select>
+					</div>
+				</div>
+				<div>
+					<label for="block-until" class="block text-sm/6 font-medium text-gray-900">Herhalen tot en met</label>
+					<input id="block-until" name="herhalen_tot" type="date" value={ view.RecurrenceUntil } class={ components.AdminFieldInputClass }/>
+					<p class="mt-1 text-xs text-neutral-500">Alleen nodig als je een herhaling kiest. Maximaal één jaar vooruit.</p>
+				</div>
+			</section>
+
+			<div class="flex flex-wrap items-center gap-4">
+				@components.SubmitButton("Blokkade toevoegen", templ.Attributes{})
+				<a href="/admin/afschrijfmap/blokkades" class="text-sm link">Annuleren</a>
+			</div>
+		</form>
+	</div>
+}
+
+func adminResourceAction(view ResourceFormView) string {
+	if view.IsNew {
+		return "/admin/afschrijfmap/objecten"
+	}
+	return fmt.Sprintf("/admin/afschrijfmap/objecten/%d", view.Resource.ID)
+}
+
+func resourceFormSubmitLabel(isNew bool) string {
+	if isNew {
+		return "Object aanmaken"
+	}
+	return "Object opslaan"
+}

@@ -6,7 +6,7 @@ import (
 )
 
 templ MemberHelpPage() {
-	@templates.ContentLayout("Help en veelgestelde vragen", "Vragen over inloggen, de Webalmanak, declaraties of iets anders? Hier vind je de antwoorden die je als lid het vaakst nodig hebt.", "/static/img/delft_background.jpg") {
+	@templates.ContentLayout("Help en veelgestelde vragen", "Vragen over inloggen, de Webalmanak, de afschrijfmap of iets anders? Hier vind je de antwoorden die je als lid het vaakst nodig hebt.", "/static/img/delft_background.jpg") {
 		@components.PageSection("Waar heb je hulp bij nodig?", "Kies een onderwerp of blader direct naar de veelgestelde vragen hieronder.") {
 			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
 				@components.InfoCard("icon-[material-symbols-light--account-circle-outline]", "Account en inloggen") {
@@ -15,8 +15,8 @@ templ MemberHelpPage() {
 				@components.InfoCard("icon-[material-symbols-light--menu-book-outline]", "Webalmanak") {
 					<p>Zoek leden en groepen op in het digitale ledenbestand. Via je eigen profiel beheer je je gegevens en profielfoto.</p>
 				}
-				@components.InfoCard("icon-[material-symbols-light--receipt-long-outline]", "Afschrijven en declareren") {
-					<p>Bonnetjes dien je in via de afschrijfmap of per mail bij de thesaurier. Bekijk de uitleg op de afschrijfmap-pagina.</p>
+				@components.InfoCard("icon-[material-symbols-light--receipt-long-outline]", "Afschrijfmap en reserveren") {
+					<p>Reserveer ruimtes, tapinstallaties, beamers en andere objecten via de afschrijfmap. Het bestuur keurt je aanvraag goed of wijst deze af.</p>
 				}
 				@components.InfoCard("icon-[material-symbols-light--local-drink-outline]", "Huispas en BEER") {
 					<p>Woon je in een verenigings- of ambassadeurshuis? Vraag je huispas aan via het bestuur en lees meer over BEER.</p>
@@ -31,7 +31,7 @@ templ MemberHelpPage() {
 		@components.PageSection("Nuttige pagina's", "") {
 			<div class="grid gap-4 md:grid-cols-3">
 				@components.LinkCard("icon-[material-symbols-light--restaurant-outline]", "Eettafel en menu", "Openingstijden, prijzen en het actuele weekmenu.", "/eettafel", "Naar de eettafel")
-				@components.LinkCard("icon-[material-symbols-light--receipt-long-outline]", "Afschrijfmap", "Zo dien je een declaratie in en krijg je je geld terug.", "/leden/afschrijfmap", "Bekijk de uitleg")
+				@components.LinkCard("icon-[material-symbols-light--receipt-long-outline]", "Afschrijfmap", "Bekijk de planning en reserveer objecten en ruimtes.", "/leden/afschrijfmap", "Open de afschrijfmap")
 				@components.LinkCard("icon-[material-symbols-light--download-outline]", "Downloads en documenten", "Handige links, formulieren en documenten voor leden.", "/leden/downloads", "Bekijk downloads")
 			</div>
 		}

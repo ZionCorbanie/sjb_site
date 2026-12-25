@@ -141,6 +141,29 @@ Op de bewerkpagina van een bestaand album (`/media/beheer/{id}`) staan alle medi
 
 Albums verwijderen verwijdert alleen de koppeling in de database, niet de mediabestanden.
 
+## Afschrijfmap
+
+De afschrijfmap is alleen voor ingelogde leden en vervangt de oude declaratie-uitlegpagina op `/leden/afschrijfmap`. Leden kunnen ruimtes, tapinstallaties, beamers, speakers en andere objecten reserveren voor commissies, jaarclubs, gilden, huizen of eigen gebruik. Er zijn geen kosten of betalingen; die worden intern geregeld.
+
+### Reserveren en goedkeuren
+
+* `/leden/afschrijfmap` - dagoverzicht met per actief object een rij en de tijd horizontaal van 10:00 tot 10:00 de volgende ochtend. Een dag loopt van 10:00 tot 10:00; een reservering van 22:00 tot 02:00 hoort bij de borrelavond van de begindatum. Tijden hebben een granulariteit van 30 minuten. De tijdheader en objectkolom blijven zichtbaar tijdens scrollen. Klik op een blok voor een popup met aanvrager, groepering, titel, beschrijving, objecten, tijd en status.
+* `/leden/afschrijfmap/object/{id}` - compacte weergave van één object met een rij per dag (14 dagen per pagina) en dezelfde horizontale tijdlijn, zodat beschikbaarheid snel te zien is.
+* `/leden/afschrijfmap/nieuw` - reservering aanvragen voor één of meerdere objecten met een vrije groepering, titel en optionele beschrijving. Een reservering kan dagelijks, wekelijks, om de week of maandelijks herhalen tot een einddatum (maximaal één jaar vooruit). Reserveringen van bestuurders (`admin.access`) worden direct goedgekeurd; aanvragen van leden krijgen de status **aangevraagd**.
+* `/leden/afschrijfmap/mijn` - eigen aanvragen en reserveringen bekijken. Zolang een aanvraag op **aangevraagd** staat, kan de aanvrager deze aanpassen of annuleren. Goedgekeurde reserveringen kunnen niet meer door het lid worden aangepast.
+* **Statusflow**: `aangevraagd`, `goedgekeurd`, `afgewezen` en `geannuleerd`. Zowel aangevraagde als goedgekeurde reserveringen bezetten het tijdslot en blokkeren overlappende aanvragen en blokkades. Afgewezen en geannuleerde reserveringen geven het slot direct vrij en worden na 7 dagen automatisch opgeruimd door een achtergrondtaak.
+* **E-mail**: bij het aanmaken ontvangt de aanvrager een bevestiging (bij een reeks één e-mail met het aantal momenten), bij goedkeuren of afwijzen een beslissingse-mail en bij annuleren een annuleringsbevestiging.
+
+### Beheer, objecten en blokkades
+
+Al het beheer staat onder `/admin/afschrijfmap` en vereist het admin-gedeelte (`admin.access`), dus standaard beheerders en de rol **Bestuur**. Er is geen apart recht voor de afschrijfmap.
+
+* `/admin/afschrijfmap` - openstaande aanvragen goedkeuren of afwijzen en aankomende goedgekeurde reserveringen bekijken of annuleren. Bij goedkeuren wordt opnieuw gecontroleerd of het tijdslot niet inmiddels bezet of geblokkeerd is.
+* `/admin/afschrijfmap/objecten` - objecten aanmaken, hernoemen, activeren/deactiveren en verwijderen. Inactieve objecten zijn niet meer te reserveren en verdwijnen uit het dagoverzicht tenzij er nog een reservering of blokkade voor bestaat. Bij het verwijderen van een object worden blokkades en reserveringen die alleen dat object gebruiken opgeruimd.
+* `/admin/afschrijfmap/blokkades` - objecten blokkeren voor een dag of tijdsvak, met optie **hele dag** (10:00 tot 10:00) en herhaling (dagelijks, wekelijks, om de week of maandelijks tot een einddatum). Een titel is optioneel. Blokkades zijn in de afschrijfmap zichtbaar als aparte grijs gestreepte blokken met popup en blokkeren nieuwe reserveringen. Een blokkade kan niet worden aangemaakt als er al een aangevraagde of goedgekeurde reservering of blokkade overlapt. Bij een herhalende blokkade kan de hele reeks in één keer verwijderd worden.
+
+In development seedt `SeedDev` voorbeeldobjecten (Achterzaal, Benedenzaal, Vergaderruimte, Keuken, Eetzaal, Achterzaaltap, Tapinstallatie benedenzaal, Beamer 1, Beamer 2, Busje en Speakers) als er nog geen objecten bestaan; in productie gebeurt dit niet en beheert het bestuur de objecten zelf.
+
 ## Veiligheid
 
 Met gorm en templ zijn we volledig beschermd tegen sql injection en xss attacks.
