@@ -25,10 +25,8 @@ import (
 
 type fakeDownloadStore struct {
 	sections      map[uint]store.DownloadSection
-	subsections   map[uint]store.DownloadSubsection
 	items         map[uint]store.DownloadItem
 	nextSectionID uint
-	nextSubID     uint
 	nextItemID    uint
 	createItemErr error
 }
@@ -36,10 +34,8 @@ type fakeDownloadStore struct {
 func newFakeDownloadStore() *fakeDownloadStore {
 	return &fakeDownloadStore{
 		sections:      map[uint]store.DownloadSection{},
-		subsections:   map[uint]store.DownloadSubsection{},
 		items:         map[uint]store.DownloadItem{},
 		nextSectionID: 1,
-		nextSubID:     1,
 		nextItemID:    1,
 	}
 }
@@ -84,65 +80,12 @@ func (s *fakeDownloadStore) UpdateDownloadSection(section *store.DownloadSection
 }
 
 func (s *fakeDownloadStore) DeleteDownloadSection(id uint) error {
-	for subID, subsection := range s.subsections {
-		if subsection.SectionID == id {
-			s.deleteSubsection(subID)
-		}
-	}
-	delete(s.sections, id)
-	return nil
-}
-
-func (s *fakeDownloadStore) ListDownloadSubsections() (*[]store.DownloadSubsection, error) {
-	items := make([]store.DownloadSubsection, 0, len(s.subsections))
-	for _, item := range s.subsections {
-		items = append(items, item)
-	}
-	sort.SliceStable(items, func(i, j int) bool {
-		if items[i].Position != items[j].Position {
-			return items[i].Position < items[j].Position
-		}
-		return items[i].ID < items[j].ID
-	})
-	return &items, nil
-}
-
-func (s *fakeDownloadStore) GetDownloadSubsection(id uint) (*store.DownloadSubsection, error) {
-	item, ok := s.subsections[id]
-	if !ok {
-		return nil, nil
-	}
-	return &item, nil
-}
-
-func (s *fakeDownloadStore) CreateDownloadSubsection(subsection *store.DownloadSubsection) error {
-	if subsection.ID == 0 {
-		subsection.ID = s.nextSubID
-		s.nextSubID++
-	}
-	s.subsections[subsection.ID] = *subsection
-	return nil
-}
-
-func (s *fakeDownloadStore) UpdateDownloadSubsection(subsection *store.DownloadSubsection) error {
-	if _, ok := s.subsections[subsection.ID]; !ok {
-		return errors.New("not found")
-	}
-	s.subsections[subsection.ID] = *subsection
-	return nil
-}
-
-func (s *fakeDownloadStore) deleteSubsection(id uint) {
 	for itemID, item := range s.items {
-		if item.SubsectionID == id {
+		if item.SectionID == id {
 			delete(s.items, itemID)
 		}
 	}
-	delete(s.subsections, id)
-}
-
-func (s *fakeDownloadStore) DeleteDownloadSubsection(id uint) error {
-	s.deleteSubsection(id)
+	delete(s.sections, id)
 	return nil
 }
 
@@ -245,7 +188,7 @@ func newDownloadTestFixture(t *testing.T) *downloadTestFixture {
 	}
 }
 
-func (f *downloadTestFixture) addItem(t *testing.T, subsectionID uint, title, description, originalName, content string, position int) store.DownloadItem {
+func (f *downloadTestFixture) addItem(t *testing.T, sectionID uint, originalName, content string, position int) store.DownloadItem {
 	t.Helper()
 	filename, size, err := f.service.SaveDownloadFile(originalName, strings.NewReader(content), mediafiles.MaxDownloadFileBytes)
 	if err != nil {
@@ -253,9 +196,7 @@ func (f *downloadTestFixture) addItem(t *testing.T, subsectionID uint, title, de
 	}
 	item := store.DownloadItem{
 		ID:           f.store.nextItemID,
-		SubsectionID: subsectionID,
-		Title:        title,
-		Description:  description,
+		SectionID:    sectionID,
 		Filename:     filename,
 		OriginalName: originalName,
 		Size:         size,
@@ -329,16 +270,14 @@ func downloadMultipartRequest(t *testing.T, target string, fields map[string]str
 	return req.WithContext(ctx)
 }
 
-func TestDownloadsPublicPageIsHierarchicalAndFilesAreServedAsAttachments(t *testing.T) {
+func TestDownloadsPublicPageIsSimpleListAndFilesAreServed(t *testing.T) {
 	f := newDownloadTestFixture(t)
 	f.store.sections[1] = store.DownloadSection{ID: 1, Title: "Statuten en reglementen", Description: "Formele documenten", Position: 1}
 	f.store.sections[2] = store.DownloadSection{ID: 2, Title: "Handleidingen", Position: 2}
-	f.store.subsections[1] = store.DownloadSubsection{ID: 1, SectionID: 1, Title: "Bestuur en vereniging", Position: 1}
-	f.store.subsections[2] = store.DownloadSubsection{ID: 2, SectionID: 1, Title: "Privacy", Position: 2}
-	f.store.subsections[3] = store.DownloadSubsection{ID: 3, SectionID: 2, Title: "Voor commissies", Position: 1}
-	first := f.addItem(t, 1, "Huishoudelijk reglement", "Actuele versie", "Huishoudelijk reglement.pdf", "%PDF-1.4 regels", 1)
-	second := f.addItem(t, 2, "Privacyverklaring", "AVG", "Privacyverklaring 2026.pdf", "%PDF-1.4 privacy", 1)
-	third := f.addItem(t, 3, "Handleiding bardienst", "", "Bardienst.docx", "docx-inhoud", 1)
+	f.store.sections[3] = store.DownloadSection{ID: 3, Title: "Lege kop", Position: 3}
+	first := f.addItem(t, 1, "Huishoudelijk reglement.pdf", "%PDF-1.4 regels", 1)
+	second := f.addItem(t, 1, "Privacyverklaring 2026.pdf", "%PDF-1.4 privacy", 2)
+	third := f.addItem(t, 2, "Bardienst.docx", "docx-inhoud", 1)
 	member := &store.User{ID: 7, UserType: "lid"}
 
 	rec := httptest.NewRecorder()
@@ -350,17 +289,16 @@ func TestDownloadsPublicPageIsHierarchicalAndFilesAreServedAsAttachments(t *test
 	for _, want := range []string{
 		"Statuten en reglementen",
 		"Formele documenten",
-		"Bestuur en vereniging",
-		"Privacy",
 		"Handleidingen",
-		"Voor commissies",
-		"Huishoudelijk reglement",
-		"Actuele versie",
-		"Privacyverklaring",
-		"Handleiding bardienst",
+		"Lege kop",
+		"Nog geen documenten in deze kop.",
+		"Huishoudelijk reglement.pdf",
+		"Privacyverklaring 2026.pdf",
+		"Bardienst.docx",
 		"PDF",
 		"DOCX",
 		"Bijgewerkt 04-03-2026",
+		"divide-y divide-stone-200 border-y border-stone-200",
 		`href="/leden/downloads/bestand/1"`,
 		`href="/leden/downloads/bestand/2"`,
 		`href="/leden/downloads/bestand/3"`,
@@ -372,8 +310,13 @@ func TestDownloadsPublicPageIsHierarchicalAndFilesAreServedAsAttachments(t *test
 	if strings.Contains(body, "Downloads beheren") {
 		t.Fatalf("regular member should not see download management link")
 	}
-	if strings.Index(body, "Huishoudelijk reglement") > strings.Index(body, "Handleiding bardienst") {
-		t.Fatalf("subsections/downloads should follow configured order")
+	if strings.Contains(strings.ToLower(body), "subkop") {
+		t.Fatalf("public page should not mention subheadings")
+	}
+	if strings.Index(body, "Huishoudelijk reglement.pdf") > strings.Index(body, "Privacyverklaring 2026.pdf") ||
+		strings.Index(body, "Privacyverklaring 2026.pdf") > strings.Index(body, "Handleidingen") ||
+		strings.Index(body, "Handleidingen") > strings.Index(body, "Bardienst.docx") {
+		t.Fatalf("sections and downloads should follow configured order")
 	}
 
 	adminRec := httptest.NewRecorder()
@@ -432,7 +375,7 @@ func TestDownloadsPublicPageIsHierarchicalAndFilesAreServedAsAttachments(t *test
 	}
 }
 
-func TestDownloadManagementCreatesHierarchyAndReplacesFiles(t *testing.T) {
+func TestDownloadManagementCreatesHeadingsAndReplacesFiles(t *testing.T) {
 	f := newDownloadTestFixture(t)
 	admin := &store.User{ID: 1, FirstName: "Bestuurder", UserType: "admin"}
 
@@ -441,10 +384,13 @@ func TestDownloadManagementCreatesHierarchyAndReplacesFiles(t *testing.T) {
 	if newSectionRec.Code != http.StatusOK || !strings.Contains(newSectionRec.Body.String(), "Nieuwe downloadkop") {
 		t.Fatalf("new section form status=%d body=%q", newSectionRec.Code, newSectionRec.Body.String())
 	}
+	if strings.Contains(newSectionRec.Body.String(), `name="position"`) {
+		t.Fatalf("new section form should not have a position field")
+	}
 
 	createSectionRec := httptest.NewRecorder()
 	f.manage.CreateSection(createSectionRec, downloadRequest(http.MethodPost, "/admin/downloads/koppen",
-		url.Values{"title": {"Statuten en reglementen"}, "description": {"Formele documenten"}, "position": {"1"}}, nil, admin))
+		url.Values{"title": {"Statuten en reglementen"}, "description": {"Formele documenten"}}, nil, admin))
 	if createSectionRec.Code != http.StatusSeeOther || createSectionRec.Header().Get("Location") != "/admin/downloads?saved=1" {
 		t.Fatalf("create section status=%d location=%q body=%q", createSectionRec.Code, createSectionRec.Header().Get("Location"), createSectionRec.Body.String())
 	}
@@ -452,26 +398,46 @@ func TestDownloadManagementCreatesHierarchyAndReplacesFiles(t *testing.T) {
 		t.Fatalf("unexpected created section: %+v", f.store.sections)
 	}
 
-	createSubRec := httptest.NewRecorder()
-	f.manage.CreateSubsection(createSubRec, downloadRequest(http.MethodPost, "/admin/downloads/koppen/1/subkoppen",
-		url.Values{"title": {"Privacy"}, "position": {"1"}}, map[string]string{"sectionId": "1"}, admin))
-	if createSubRec.Code != http.StatusSeeOther {
-		t.Fatalf("create subsection status=%d body=%q", createSubRec.Code, createSubRec.Body.String())
+	createSecondSectionRec := httptest.NewRecorder()
+	f.manage.CreateSection(createSecondSectionRec, downloadRequest(http.MethodPost, "/admin/downloads/koppen",
+		url.Values{"title": {"Handleidingen"}, "description": {"Voor commissies"}}, nil, admin))
+	if createSecondSectionRec.Code != http.StatusSeeOther {
+		t.Fatalf("create second section status=%d body=%q", createSecondSectionRec.Code, createSecondSectionRec.Body.String())
 	}
-	if len(f.store.subsections) != 1 || f.store.subsections[1].SectionID != 1 || f.store.subsections[1].Title != "Privacy" {
-		t.Fatalf("unexpected created subsection: %+v", f.store.subsections)
+	if f.store.sections[2].Position != 2 {
+		t.Fatalf("second section should be appended at position 2: %+v", f.store.sections[2])
+	}
+
+	updateSectionRec := httptest.NewRecorder()
+	f.manage.UpdateSection(updateSectionRec, downloadRequest(http.MethodPost, "/admin/downloads/koppen/2",
+		url.Values{"title": {"Handleidingen bijgewerkt"}, "description": {"Voor commissies"}}, map[string]string{"sectionId": "2"}, admin))
+	if updateSectionRec.Code != http.StatusSeeOther {
+		t.Fatalf("update section status=%d body=%q", updateSectionRec.Code, updateSectionRec.Body.String())
+	}
+	if f.store.sections[2].Title != "Handleidingen bijgewerkt" || f.store.sections[2].Position != 2 {
+		t.Fatalf("section update should preserve position: %+v", f.store.sections[2])
 	}
 
 	newDownloadRec := httptest.NewRecorder()
-	f.manage.NewDownload(newDownloadRec, downloadRequest(http.MethodGet, "/admin/downloads/subkoppen/1/downloads/nieuw", nil, map[string]string{"subsectionId": "1"}, admin))
-	if newDownloadRec.Code != http.StatusOK || !strings.Contains(newDownloadRec.Body.String(), "Document toevoegen") {
+	f.manage.NewDownload(newDownloadRec, downloadRequest(http.MethodGet, "/admin/downloads/koppen/1/downloads/nieuw", nil, map[string]string{"sectionId": "1"}, admin))
+	if newDownloadRec.Code != http.StatusOK {
 		t.Fatalf("new download form status=%d body=%q", newDownloadRec.Code, newDownloadRec.Body.String())
+	}
+	newDownloadBody := newDownloadRec.Body.String()
+	for _, want := range []string{"Document toevoegen", "Statuten en reglementen", "bestandsnaam wordt de naam"} {
+		if !strings.Contains(newDownloadBody, want) {
+			t.Fatalf("new download form does not contain %q", want)
+		}
+	}
+	for _, unwanted := range []string{`name="title"`, `name="description"`, `name="position"`} {
+		if strings.Contains(newDownloadBody, unwanted) {
+			t.Fatalf("new download form should not contain %q", unwanted)
+		}
 	}
 
 	createDownloadRec := httptest.NewRecorder()
-	f.manage.CreateDownload(createDownloadRec, downloadMultipartRequest(t, "/admin/downloads/subkoppen/1/downloads",
-		map[string]string{"title": "Privacyverklaring", "description": "AVG", "position": "1"},
-		"Privacyverklaring 2026.pdf", []byte("%PDF-1.4 privacy"), map[string]string{"subsectionId": "1"}, admin))
+	f.manage.CreateDownload(createDownloadRec, downloadMultipartRequest(t, "/admin/downloads/koppen/1/downloads",
+		nil, "Privacyverklaring 2026.pdf", []byte("%PDF-1.4 privacy"), map[string]string{"sectionId": "1"}, admin))
 	if createDownloadRec.Code != http.StatusSeeOther || createDownloadRec.Header().Get("Location") != "/admin/downloads?saved=1" {
 		t.Fatalf("create download status=%d location=%q body=%q", createDownloadRec.Code, createDownloadRec.Header().Get("Location"), createDownloadRec.Body.String())
 	}
@@ -479,7 +445,7 @@ func TestDownloadManagementCreatesHierarchyAndReplacesFiles(t *testing.T) {
 		t.Fatalf("created %d download items, want 1", len(f.store.items))
 	}
 	created := f.store.items[1]
-	if created.SubsectionID != 1 || created.Title != "Privacyverklaring" || created.Description != "AVG" || created.OriginalName != "Privacyverklaring 2026.pdf" || created.Size != int64(len("%PDF-1.4 privacy")) {
+	if created.SectionID != 1 || created.OriginalName != "Privacyverklaring 2026.pdf" || created.Size != int64(len("%PDF-1.4 privacy")) || created.Position != 1 {
 		t.Fatalf("unexpected created download: %+v", created)
 	}
 	if !strings.HasPrefix(created.Filename, "privacyverklaring-2026-") || !strings.HasSuffix(created.Filename, ".pdf") {
@@ -490,57 +456,77 @@ func TestDownloadManagementCreatesHierarchyAndReplacesFiles(t *testing.T) {
 		t.Fatalf("stored download = %q err=%v", content, err)
 	}
 
+	secondDownloadRec := httptest.NewRecorder()
+	f.manage.CreateDownload(secondDownloadRec, downloadMultipartRequest(t, "/admin/downloads/koppen/1/downloads",
+		nil, "Huishoudelijk reglement.pdf", []byte("%PDF-1.4 regels"), map[string]string{"sectionId": "1"}, admin))
+	if secondDownloadRec.Code != http.StatusSeeOther {
+		t.Fatalf("create second download status=%d body=%q", secondDownloadRec.Code, secondDownloadRec.Body.String())
+	}
+	if f.store.items[2].Position != 2 {
+		t.Fatalf("second download should be appended at position 2: %+v", f.store.items[2])
+	}
+
+	thirdDownloadRec := httptest.NewRecorder()
+	f.manage.CreateDownload(thirdDownloadRec, downloadMultipartRequest(t, "/admin/downloads/koppen/2/downloads",
+		nil, "Bardienst.docx", []byte("docx-inhoud"), map[string]string{"sectionId": "2"}, admin))
+	if thirdDownloadRec.Code != http.StatusSeeOther {
+		t.Fatalf("create third download status=%d body=%q", thirdDownloadRec.Code, thirdDownloadRec.Body.String())
+	}
+	if f.store.items[3].SectionID != 2 || f.store.items[3].Position != 1 {
+		t.Fatalf("unexpected third download: %+v", f.store.items[3])
+	}
+
 	indexRec := httptest.NewRecorder()
 	f.manage.Index(indexRec, downloadRequest(http.MethodGet, "/admin/downloads?saved=1", nil, nil, admin))
 	indexBody := indexRec.Body.String()
 	for _, want := range []string{
 		"Downloads opgeslagen.",
 		"Statuten en reglementen",
-		"Privacy",
-		"Privacyverklaring",
+		"Handleidingen bijgewerkt",
+		"Privacyverklaring 2026.pdf",
+		"Huishoudelijk reglement.pdf",
+		"Bardienst.docx",
 		`href="/admin/downloads/documenten/1"`,
-		`href="/admin/downloads/subkoppen/1/downloads/nieuw"`,
+		`href="/admin/downloads/koppen/1/downloads/nieuw"`,
 		`href="/leden/downloads/bestand/1"`,
-		"Document toevoegen",
-		"Nieuwe kop",
+		`action="/admin/downloads/koppen/1/omlaag"`,
+		`action="/admin/downloads/koppen/2/omhoog"`,
+		`action="/admin/downloads/documenten/2/omhoog"`,
+		`action="/admin/downloads/documenten/1/omlaag"`,
 	} {
 		if !strings.Contains(indexBody, want) {
 			t.Fatalf("download admin index does not contain %q", want)
+		}
+	}
+	for _, unwanted := range []string{"Volgorde:", "Subkop", "subkop"} {
+		if strings.Contains(indexBody, unwanted) {
+			t.Fatalf("download admin index should not contain %q", unwanted)
 		}
 	}
 
 	editRec := httptest.NewRecorder()
 	f.manage.EditDownload(editRec, downloadRequest(http.MethodGet, "/admin/downloads/documenten/1", nil, map[string]string{"downloadId": "1"}, admin))
 	editBody := editRec.Body.String()
-	for _, want := range []string{"Document bewerken", "Privacyverklaring 2026.pdf", "Bekijk huidig bestand", `action="/admin/downloads/documenten/1"`, "Laat leeg om het huidige bestand te behouden"} {
+	for _, want := range []string{"Document vervangen", "Privacyverklaring 2026.pdf", "Bekijk huidig bestand", `action="/admin/downloads/documenten/1"`, "Kies een nieuw bestand"} {
 		if !strings.Contains(editBody, want) {
 			t.Fatalf("edit download form does not contain %q", want)
 		}
 	}
-
-	// Updating metadata without a new file keeps the current file.
-	metaRec := httptest.NewRecorder()
-	f.manage.UpdateDownload(metaRec, downloadMultipartRequest(t, "/admin/downloads/documenten/1",
-		map[string]string{"title": "Privacyverklaring 2026", "description": "Bijgewerkt", "position": "2"},
-		"", nil, map[string]string{"downloadId": "1"}, admin))
-	if metaRec.Code != http.StatusSeeOther {
-		t.Fatalf("metadata update status=%d body=%q", metaRec.Code, metaRec.Body.String())
-	}
-	updated := f.store.items[1]
-	if updated.Title != "Privacyverklaring 2026" || updated.Description != "Bijgewerkt" || updated.Position != 2 || updated.Filename != created.Filename {
-		t.Fatalf("metadata update should preserve file: %+v", updated)
+	for _, unwanted := range []string{`name="title"`, `name="description"`, `name="position"`} {
+		if strings.Contains(editBody, unwanted) {
+			t.Fatalf("edit download form should not contain %q", unwanted)
+		}
 	}
 
 	replaceRec := httptest.NewRecorder()
 	f.manage.UpdateDownload(replaceRec, downloadMultipartRequest(t, "/admin/downloads/documenten/1",
-		map[string]string{"title": "Privacyverklaring 2026", "description": "Nieuwste versie", "position": "2"},
-		"Privacyverklaring 2026 definitief.pdf", []byte("%PDF-1.7 nieuw"), map[string]string{"downloadId": "1"}, admin))
+		nil, "Privacyverklaring 2026 definitief.pdf", []byte("%PDF-1.7 nieuw"), map[string]string{"downloadId": "1"}, admin))
 	if replaceRec.Code != http.StatusSeeOther {
 		t.Fatalf("replace download status=%d body=%q", replaceRec.Code, replaceRec.Body.String())
 	}
 	replaced := f.store.items[1]
-	if replaced.Filename == created.Filename || replaced.OriginalName != "Privacyverklaring 2026 definitief.pdf" || replaced.Size != int64(len("%PDF-1.7 nieuw")) {
-		t.Fatalf("file replacement did not update item: %+v", replaced)
+	if replaced.Filename == created.Filename || replaced.OriginalName != "Privacyverklaring 2026 definitief.pdf" || replaced.Size != int64(len("%PDF-1.7 nieuw")) || replaced.SectionID != 1 || replaced.Position != 1 {
+		t.Fatalf("file replacement did not update item correctly: %+v", replaced)
 	}
 	if _, err := os.Stat(oldPath); !os.IsNotExist(err) {
 		t.Fatalf("old download file should be removed after replacement, err=%v", err)
@@ -553,8 +539,7 @@ func TestDownloadManagementCreatesHierarchyAndReplacesFiles(t *testing.T) {
 	// Invalid replacement preserves the current file and removes nothing.
 	invalidRec := httptest.NewRecorder()
 	f.manage.UpdateDownload(invalidRec, downloadMultipartRequest(t, "/admin/downloads/documenten/1",
-		map[string]string{"title": "Privacyverklaring 2026", "description": "Nieuwste versie", "position": "2"},
-		"script.exe", []byte("kwaad"), map[string]string{"downloadId": "1"}, admin))
+		nil, "script.exe", []byte("kwaad"), map[string]string{"downloadId": "1"}, admin))
 	if invalidRec.Code != http.StatusBadRequest || !strings.Contains(invalidRec.Body.String(), "ondersteund document") {
 		t.Fatalf("invalid replacement status=%d body=%q", invalidRec.Code, invalidRec.Body.String())
 	}
@@ -573,12 +558,105 @@ func TestDownloadManagementCreatesHierarchyAndReplacesFiles(t *testing.T) {
 	if deleteRec.Code != http.StatusSeeOther || deleteRec.Header().Get("Location") != "/admin/downloads?deleted=1" {
 		t.Fatalf("delete download status=%d location=%q", deleteRec.Code, deleteRec.Header().Get("Location"))
 	}
-	if len(f.store.items) != 0 {
+	if _, exists := f.store.items[1]; exists {
 		t.Fatalf("download should be deleted from store")
 	}
 	if _, err := os.Stat(newPath); !os.IsNotExist(err) {
 		t.Fatalf("download file should be deleted, err=%v", err)
 	}
+}
+
+func TestDownloadManagementReordersWithArrows(t *testing.T) {
+	f := newDownloadTestFixture(t)
+	admin := &store.User{ID: 1, UserType: "admin"}
+	f.store.sections[1] = store.DownloadSection{ID: 1, Title: "A", Position: 1}
+	f.store.sections[2] = store.DownloadSection{ID: 2, Title: "B", Position: 2}
+	f.store.sections[3] = store.DownloadSection{ID: 3, Title: "C", Position: 3}
+	f.addItem(t, 1, "A.pdf", "pdf", 1)
+	f.addItem(t, 1, "B.pdf", "pdf", 2)
+	f.addItem(t, 1, "C.pdf", "pdf", 3)
+	f.addItem(t, 2, "Ander.pdf", "pdf", 1)
+
+	sectionTitles := func() []string {
+		items, _ := f.store.ListDownloadSections()
+		titles := make([]string, 0, len(*items))
+		for _, item := range *items {
+			titles = append(titles, item.Title)
+		}
+		return titles
+	}
+	sectionItemIDs := func(sectionID uint) []uint {
+		items, _ := f.store.ListDownloadItems()
+		ids := []uint{}
+		for _, item := range *items {
+			if item.SectionID == sectionID {
+				ids = append(ids, item.ID)
+			}
+		}
+		return ids
+	}
+	requireIDs := func(name string, got []uint, want ...uint) {
+		t.Helper()
+		if len(got) != len(want) {
+			t.Fatalf("%s = %v, want %v", name, got, want)
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Fatalf("%s = %v, want %v", name, got, want)
+			}
+		}
+	}
+
+	moveDown := httptest.NewRecorder()
+	f.manage.MoveSectionDown(moveDown, downloadRequest(http.MethodPost, "/admin/downloads/koppen/1/omlaag", nil, map[string]string{"sectionId": "1"}, admin))
+	if moveDown.Code != http.StatusSeeOther {
+		t.Fatalf("move section down status=%d body=%q", moveDown.Code, moveDown.Body.String())
+	}
+	if got := strings.Join(sectionTitles(), ","); got != "B,A,C" {
+		t.Fatalf("sections after moving A down = %s, want B,A,C", got)
+	}
+	moveUp := httptest.NewRecorder()
+	f.manage.MoveSectionUp(moveUp, downloadRequest(http.MethodPost, "/admin/downloads/koppen/3/omhoog", nil, map[string]string{"sectionId": "3"}, admin))
+	if moveUp.Code != http.StatusSeeOther {
+		t.Fatalf("move section up status=%d body=%q", moveUp.Code, moveUp.Body.String())
+	}
+	if got := strings.Join(sectionTitles(), ","); got != "B,C,A" {
+		t.Fatalf("sections after moving C up = %s, want B,C,A", got)
+	}
+	if f.store.sections[2].Position != 1 || f.store.sections[3].Position != 2 || f.store.sections[1].Position != 3 {
+		t.Fatalf("positions not normalised after section reorder: %+v", f.store.sections)
+	}
+	moveBoundary := httptest.NewRecorder()
+	f.manage.MoveSectionUp(moveBoundary, downloadRequest(http.MethodPost, "/admin/downloads/koppen/2/omhoog", nil, map[string]string{"sectionId": "2"}, admin))
+	if moveBoundary.Code != http.StatusSeeOther || moveBoundary.Header().Get("Location") != "/admin/downloads" {
+		t.Fatalf("boundary section move status=%d location=%q", moveBoundary.Code, moveBoundary.Header().Get("Location"))
+	}
+	if got := strings.Join(sectionTitles(), ","); got != "B,C,A" {
+		t.Fatalf("boundary section move should not change order: %s", got)
+	}
+
+	moveItemUp := httptest.NewRecorder()
+	f.manage.MoveDownloadUp(moveItemUp, downloadRequest(http.MethodPost, "/admin/downloads/documenten/3/omhoog", nil, map[string]string{"downloadId": "3"}, admin))
+	if moveItemUp.Code != http.StatusSeeOther {
+		t.Fatalf("move item up status=%d body=%q", moveItemUp.Code, moveItemUp.Body.String())
+	}
+	requireIDs("items in section 1 after moving C up", sectionItemIDs(1), 1, 3, 2)
+	moveItemDown := httptest.NewRecorder()
+	f.manage.MoveDownloadDown(moveItemDown, downloadRequest(http.MethodPost, "/admin/downloads/documenten/1/omlaag", nil, map[string]string{"downloadId": "1"}, admin))
+	if moveItemDown.Code != http.StatusSeeOther {
+		t.Fatalf("move item down status=%d body=%q", moveItemDown.Code, moveItemDown.Body.String())
+	}
+	requireIDs("items in section 1 after moving A down", sectionItemIDs(1), 3, 1, 2)
+	requireIDs("items in section 2 remain untouched", sectionItemIDs(2), 4)
+	if f.store.items[3].Position != 1 || f.store.items[1].Position != 2 || f.store.items[2].Position != 3 {
+		t.Fatalf("positions not normalised after download reorder: %+v", f.store.items)
+	}
+	itemBoundary := httptest.NewRecorder()
+	f.manage.MoveDownloadUp(itemBoundary, downloadRequest(http.MethodPost, "/admin/downloads/documenten/3/omhoog", nil, map[string]string{"downloadId": "3"}, admin))
+	if itemBoundary.Code != http.StatusSeeOther || itemBoundary.Header().Get("Location") != "/admin/downloads" {
+		t.Fatalf("boundary download move status=%d location=%q", itemBoundary.Code, itemBoundary.Header().Get("Location"))
+	}
+	requireIDs("boundary download move should not change order", sectionItemIDs(1), 3, 1, 2)
 }
 
 func TestDownloadManagementValidationAndCascadeCleanup(t *testing.T) {
@@ -587,40 +665,39 @@ func TestDownloadManagementValidationAndCascadeCleanup(t *testing.T) {
 
 	badSection := httptest.NewRecorder()
 	f.manage.CreateSection(badSection, downloadRequest(http.MethodPost, "/admin/downloads/koppen",
-		url.Values{"title": {""}, "position": {"abc"}}, nil, admin))
+		url.Values{"title": {""}}, nil, admin))
 	if badSection.Code != http.StatusBadRequest || !strings.Contains(badSection.Body.String(), "Vul een titel") {
 		t.Fatalf("invalid section status=%d body=%q", badSection.Code, badSection.Body.String())
 	}
-	badPosition := httptest.NewRecorder()
-	f.manage.CreateSection(badPosition, downloadRequest(http.MethodPost, "/admin/downloads/koppen",
-		url.Values{"title": {"Documenten"}, "position": {"abc"}}, nil, admin))
-	if badPosition.Code != http.StatusBadRequest || !strings.Contains(badPosition.Body.String(), "geldige volgorde") {
-		t.Fatalf("invalid position status=%d body=%q", badPosition.Code, badPosition.Body.String())
+	longTitleRec := httptest.NewRecorder()
+	f.manage.CreateSection(longTitleRec, downloadRequest(http.MethodPost, "/admin/downloads/koppen",
+		url.Values{"title": {strings.Repeat("x", 256)}}, nil, admin))
+	if longTitleRec.Code != http.StatusBadRequest || !strings.Contains(longTitleRec.Body.String(), "maximaal 255") {
+		t.Fatalf("long section title status=%d body=%q", longTitleRec.Code, longTitleRec.Body.String())
 	}
 
 	f.store.sections[1] = store.DownloadSection{ID: 1, Title: "Documenten", Position: 1}
-	f.store.subsections[1] = store.DownloadSubsection{ID: 1, SectionID: 1, Title: "Formulieren", Position: 1}
-	item := f.addItem(t, 1, "Formulier", "", "Formulier.pdf", "pdf", 1)
+	item := f.addItem(t, 1, "Formulier.pdf", "pdf", 1)
 	itemPath := filepath.Join(f.root, mediafiles.DownloadsDirectory, item.Filename)
 
 	missingFileRec := httptest.NewRecorder()
-	f.manage.CreateDownload(missingFileRec, downloadMultipartRequest(t, "/admin/downloads/subkoppen/1/downloads",
-		map[string]string{"title": "Nieuw", "position": "2"}, "", nil, map[string]string{"subsectionId": "1"}, admin))
+	f.manage.CreateDownload(missingFileRec, downloadMultipartRequest(t, "/admin/downloads/koppen/1/downloads",
+		nil, "", nil, map[string]string{"sectionId": "1"}, admin))
 	if missingFileRec.Code != http.StatusBadRequest || !strings.Contains(missingFileRec.Body.String(), "Kies een document") {
 		t.Fatalf("missing file status=%d body=%q", missingFileRec.Code, missingFileRec.Body.String())
 	}
-	invalidTitleRec := httptest.NewRecorder()
-	f.manage.CreateDownload(invalidTitleRec, downloadMultipartRequest(t, "/admin/downloads/subkoppen/1/downloads",
-		map[string]string{"title": strings.Repeat("x", 256), "position": "2"}, "test.pdf", []byte("pdf"), map[string]string{"subsectionId": "1"}, admin))
-	if invalidTitleRec.Code != http.StatusBadRequest || !strings.Contains(invalidTitleRec.Body.String(), "maximaal 255") {
-		t.Fatalf("long title status=%d body=%q", invalidTitleRec.Code, invalidTitleRec.Body.String())
+	invalidFileRec := httptest.NewRecorder()
+	f.manage.CreateDownload(invalidFileRec, downloadMultipartRequest(t, "/admin/downloads/koppen/1/downloads",
+		nil, "script.exe", []byte("kwaad"), map[string]string{"sectionId": "1"}, admin))
+	if invalidFileRec.Code != http.StatusBadRequest || !strings.Contains(invalidFileRec.Body.String(), "ondersteund document") {
+		t.Fatalf("invalid file status=%d body=%q", invalidFileRec.Code, invalidFileRec.Body.String())
 	}
 
 	// A DB failure after upload removes the newly stored file.
 	f.store.createItemErr = errors.New("db kapot")
 	failRec := httptest.NewRecorder()
-	f.manage.CreateDownload(failRec, downloadMultipartRequest(t, "/admin/downloads/subkoppen/1/downloads",
-		map[string]string{"title": "Mislukt", "position": "2"}, "mislukt.pdf", []byte("pdf"), map[string]string{"subsectionId": "1"}, admin))
+	f.manage.CreateDownload(failRec, downloadMultipartRequest(t, "/admin/downloads/koppen/1/downloads",
+		nil, "mislukt.pdf", []byte("pdf"), map[string]string{"sectionId": "1"}, admin))
 	if failRec.Code != http.StatusInternalServerError {
 		t.Fatalf("DB failure status=%d body=%q", failRec.Code, failRec.Body.String())
 	}
@@ -635,44 +712,27 @@ func TestDownloadManagementValidationAndCascadeCleanup(t *testing.T) {
 	}
 	f.store.createItemErr = nil
 
-	// Deleting a subsection deletes its downloads and files.
-	deleteSubRec := httptest.NewRecorder()
-	f.manage.DeleteSubsection(deleteSubRec, downloadRequest(http.MethodPost, "/admin/downloads/subkoppen/1/delete", nil, map[string]string{"subsectionId": "1"}, admin))
-	if deleteSubRec.Code != http.StatusSeeOther {
-		t.Fatalf("delete subsection status=%d body=%q", deleteSubRec.Code, deleteSubRec.Body.String())
-	}
-	if len(f.store.subsections) != 0 || len(f.store.items) != 0 {
-		t.Fatalf("subsection cascade should remove children")
-	}
-	if _, err := os.Stat(itemPath); !os.IsNotExist(err) {
-		t.Fatalf("subsection delete should remove file, err=%v", err)
-	}
-
-	// Create another item and delete its parent section.
-	item = f.addItem(t, 2, "Document", "", "Document.pdf", "pdf", 1)
-	f.store.subsections[2] = store.DownloadSubsection{ID: 2, SectionID: 1, Title: "Sub", Position: 1}
-	itemPath = filepath.Join(f.root, mediafiles.DownloadsDirectory, item.Filename)
 	sectionDeleteRec := httptest.NewRecorder()
 	f.manage.DeleteSection(sectionDeleteRec, downloadRequest(http.MethodPost, "/admin/downloads/koppen/1/delete", nil, map[string]string{"sectionId": "1"}, admin))
-	if sectionDeleteRec.Code != http.StatusSeeOther {
+	if sectionDeleteRec.Code != http.StatusSeeOther || sectionDeleteRec.Header().Get("Location") != "/admin/downloads?deleted=1" {
 		t.Fatalf("delete section status=%d body=%q", sectionDeleteRec.Code, sectionDeleteRec.Body.String())
 	}
-	if len(f.store.sections) != 0 || len(f.store.subsections) != 0 || len(f.store.items) != 0 {
-		t.Fatalf("section delete should cascade")
+	if len(f.store.sections) != 0 || len(f.store.items) != 0 {
+		t.Fatalf("section delete should cascade to downloads")
 	}
 	if _, err := os.Stat(itemPath); !os.IsNotExist(err) {
 		t.Fatalf("section delete should remove file, err=%v", err)
 	}
 
-	// Edit/new endpoints return 404 for unknown ids.
 	for _, tc := range []struct {
 		name    string
 		handler http.HandlerFunc
 		params  map[string]string
 	}{
 		{name: "edit section", handler: f.manage.EditSection, params: map[string]string{"sectionId": "99"}},
-		{name: "edit subsection", handler: f.manage.EditSubsection, params: map[string]string{"subsectionId": "99"}},
+		{name: "move section", handler: f.manage.MoveSectionUp, params: map[string]string{"sectionId": "99"}},
 		{name: "edit download", handler: f.manage.EditDownload, params: map[string]string{"downloadId": "99"}},
+		{name: "move download", handler: f.manage.MoveDownloadUp, params: map[string]string{"downloadId": "99"}},
 		{name: "invalid download", handler: f.manage.EditDownload, params: map[string]string{"downloadId": "abc"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

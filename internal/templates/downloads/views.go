@@ -9,25 +9,17 @@ import (
 )
 
 type PublicDownloadView struct {
-	ID           uint
-	Title        string
-	Description  string
+	Name         string
 	KindLabel    string
 	SizeLabel    string
 	UpdatedLabel string
 	DownloadURL  string
-	OriginalName string
-}
-
-type PublicSubsectionView struct {
-	Title     string
-	Downloads []PublicDownloadView
 }
 
 type PublicSectionView struct {
 	Title       string
 	Description string
-	Subsections []PublicSubsectionView
+	Downloads   []PublicDownloadView
 }
 
 type PublicPageView struct {
@@ -41,16 +33,15 @@ type AdminDownloadView struct {
 	KindLabel    string
 	SizeLabel    string
 	UpdatedLabel string
-}
-
-type AdminSubsectionView struct {
-	Subsection store.DownloadSubsection
-	Downloads  []AdminDownloadView
+	CanMoveUp    bool
+	CanMoveDown  bool
 }
 
 type AdminSectionView struct {
 	Section     store.DownloadSection
-	Subsections []AdminSubsectionView
+	Downloads   []AdminDownloadView
+	CanMoveUp   bool
+	CanMoveDown bool
 }
 
 type AdminIndexView struct {
@@ -62,15 +53,6 @@ type AdminIndexView struct {
 type AdminSectionFormView struct {
 	IsNew        bool
 	Section      store.DownloadSection
-	Position     string
-	ErrorMessage string
-}
-
-type AdminSubsectionFormView struct {
-	IsNew        bool
-	Subsection   store.DownloadSubsection
-	Section      store.DownloadSection
-	Position     string
 	ErrorMessage string
 }
 
@@ -78,8 +60,6 @@ type AdminDownloadFormView struct {
 	IsNew               bool
 	Download            store.DownloadItem
 	Section             store.DownloadSection
-	Subsection          store.DownloadSubsection
-	Position            string
 	CurrentDownloadURL  string
 	CurrentKindLabel    string
 	CurrentSizeLabel    string

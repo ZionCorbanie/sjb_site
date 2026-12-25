@@ -55,63 +55,10 @@ func (s *DownloadStore) UpdateDownloadSection(section *store.DownloadSection) er
 
 func (s *DownloadStore) DeleteDownloadSection(id uint) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
-		var subsectionIDs []uint
-		if err := tx.Model(&store.DownloadSubsection{}).
-			Where("section_id = ?", id).
-			Pluck("id", &subsectionIDs).Error; err != nil {
-			return err
-		}
-		if len(subsectionIDs) > 0 {
-			if err := tx.Where("subsection_id IN ?", subsectionIDs).Delete(&store.DownloadItem{}).Error; err != nil {
-				return err
-			}
-		}
-		if err := tx.Where("section_id = ?", id).Delete(&store.DownloadSubsection{}).Error; err != nil {
+		if err := tx.Where("section_id = ?", id).Delete(&store.DownloadItem{}).Error; err != nil {
 			return err
 		}
 		return tx.Delete(&store.DownloadSection{}, id).Error
-	})
-}
-
-func (s *DownloadStore) ListDownloadSubsections() (*[]store.DownloadSubsection, error) {
-	var subsections []store.DownloadSubsection
-	if err := s.db.Order("position ASC, id ASC").Find(&subsections).Error; err != nil {
-		return nil, err
-	}
-	return &subsections, nil
-}
-
-func (s *DownloadStore) GetDownloadSubsection(id uint) (*store.DownloadSubsection, error) {
-	var subsection store.DownloadSubsection
-	if err := s.db.First(&subsection, id).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	return &subsection, nil
-}
-
-func (s *DownloadStore) CreateDownloadSubsection(subsection *store.DownloadSubsection) error {
-	return s.db.Create(subsection).Error
-}
-
-func (s *DownloadStore) UpdateDownloadSubsection(subsection *store.DownloadSubsection) error {
-	return s.db.Model(&store.DownloadSubsection{}).
-		Where("id = ?", subsection.ID).
-		Updates(map[string]any{
-			"section_id": subsection.SectionID,
-			"title":      subsection.Title,
-			"position":   subsection.Position,
-		}).Error
-}
-
-func (s *DownloadStore) DeleteDownloadSubsection(id uint) error {
-	return s.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("subsection_id = ?", id).Delete(&store.DownloadItem{}).Error; err != nil {
-			return err
-		}
-		return tx.Delete(&store.DownloadSubsection{}, id).Error
 	})
 }
 
@@ -142,9 +89,7 @@ func (s *DownloadStore) UpdateDownloadItem(item *store.DownloadItem) error {
 	return s.db.Model(&store.DownloadItem{}).
 		Where("id = ?", item.ID).
 		Updates(map[string]any{
-			"subsection_id": item.SubsectionID,
-			"title":         item.Title,
-			"description":   item.Description,
+			"section_id":    item.SectionID,
 			"filename":      item.Filename,
 			"original_name": item.OriginalName,
 			"size":          item.Size,

@@ -63,7 +63,10 @@ func MustOpen(dbName string) *gorm.DB {
 		panic(err)
 	}
 
-	err = db.AutoMigrate(&store.User{}, &store.Session{}, &store.PasswordResetToken{}, &store.Group{}, &store.GroupUser{}, &store.Parent{}, &store.ParentGroup{}, &store.Post{}, &store.Menu{}, &store.Comment{}, &store.Poll{}, &store.PollOption{}, &store.PollVote{}, &store.CalendarItem{}, &store.Promo{}, &store.ActivityLog{}, &store.SjaarschState{}, &store.Form{}, &store.FormSubmission{}, &store.Role{}, &store.RolePermission{}, &store.UserRole{}, &store.GroupRole{}, &store.BeerAccount{}, &store.BeerArticle{}, &store.BeerTransaction{}, &store.BeerSyncJob{}, &store.BeerSyncState{}, &store.MediaAlbum{}, &store.Bromtol{}, &store.DownloadSection{}, &store.DownloadSubsection{}, &store.DownloadItem{})
+	if err := migrateLegacyDownloads(db); err != nil {
+		panic(err)
+	}
+	err = db.AutoMigrate(&store.User{}, &store.Session{}, &store.PasswordResetToken{}, &store.Group{}, &store.GroupUser{}, &store.Parent{}, &store.ParentGroup{}, &store.Post{}, &store.Menu{}, &store.Comment{}, &store.Poll{}, &store.PollOption{}, &store.PollVote{}, &store.CalendarItem{}, &store.Promo{}, &store.ActivityLog{}, &store.SjaarschState{}, &store.Form{}, &store.FormSubmission{}, &store.Role{}, &store.RolePermission{}, &store.UserRole{}, &store.GroupRole{}, &store.BeerAccount{}, &store.BeerArticle{}, &store.BeerTransaction{}, &store.BeerSyncJob{}, &store.BeerSyncState{}, &store.MediaAlbum{}, &store.Bromtol{}, &store.DownloadSection{}, &store.DownloadItem{})
 
 	if err != nil {
 		panic(err)
@@ -79,6 +82,95 @@ func MustOpen(dbName string) *gorm.DB {
 	}
 
 	return db
+}
+
+// migrateLegacyDownloads converts the former downloads schema (sections ->
+// subsections -> items with a separate title/description) to sections ->
+// items directly. It runs before AutoMigrate so the new section_id column can
+// be added nullable, backfilled from the subsections and made mandatory before
+// the old columns and table are removed.
+func migrateLegacyDownloads(db *gorm.DB) error {
+	tableExists := func(table string) (bool, error) {
+		var count int64
+		err := db.Raw(`
+			SELECT COUNT(*)
+			FROM information_schema.tables
+			WHERE table_schema = DATABASE() AND table_name = ?
+		`, table).Scan(&count).Error
+		return count > 0, err
+	}
+	columnExists := func(table, column string) (bool, error) {
+		var count int64
+		err := db.Raw(`
+			SELECT COUNT(*)
+			FROM information_schema.columns
+			WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?
+		`, table, column).Scan(&count).Error
+		return count > 0, err
+	}
+
+	hasItems, err := tableExists("download_items")
+	if err != nil {
+		return err
+	}
+	if hasItems {
+		hasSubsectionID, err := columnExists("download_items", "subsection_id")
+		if err != nil {
+			return err
+		}
+		if hasSubsectionID {
+			hasSectionID, err := columnExists("download_items", "section_id")
+			if err != nil {
+				return err
+			}
+			if !hasSectionID {
+				if err := db.Exec("ALTER TABLE download_items ADD COLUMN section_id bigint unsigned NULL").Error; err != nil {
+					return err
+				}
+			}
+			hasSubsections, err := tableExists("download_subsections")
+			if err != nil {
+				return err
+			}
+			if hasSubsections {
+				if err := db.Exec(`
+					UPDATE download_items di
+					JOIN download_subsections ds ON ds.id = di.subsection_id
+					SET di.section_id = ds.section_id
+				`).Error; err != nil {
+					return err
+				}
+			}
+			if err := db.Exec("UPDATE download_items SET section_id = 0 WHERE section_id IS NULL").Error; err != nil {
+				return err
+			}
+			if err := db.Exec("ALTER TABLE download_items MODIFY COLUMN section_id bigint unsigned NOT NULL").Error; err != nil {
+				return err
+			}
+			for _, column := range []string{"subsection_id", "title", "description"} {
+				exists, err := columnExists("download_items", column)
+				if err != nil {
+					return err
+				}
+				if exists {
+					if err := db.Exec("ALTER TABLE download_items DROP COLUMN " + column).Error; err != nil {
+						return err
+					}
+				}
+			}
+		}
+	}
+
+	hasSubsections, err := tableExists("download_subsections")
+	if err != nil {
+		return err
+	}
+	if hasSubsections {
+		if err := db.Exec("DROP TABLE download_subsections").Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // migrateBeerAccountDebtorIndex ensures beer_accounts.debtor_number is a

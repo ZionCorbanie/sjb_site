@@ -110,16 +110,15 @@ func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
 		"GET /admin/downloads/koppen/{sectionId}",
 		"POST /admin/downloads/koppen/{sectionId}",
 		"POST /admin/downloads/koppen/{sectionId}/delete",
-		"GET /admin/downloads/koppen/{sectionId}/subkoppen/nieuw",
-		"POST /admin/downloads/koppen/{sectionId}/subkoppen",
-		"GET /admin/downloads/subkoppen/{subsectionId}",
-		"POST /admin/downloads/subkoppen/{subsectionId}",
-		"POST /admin/downloads/subkoppen/{subsectionId}/delete",
-		"GET /admin/downloads/subkoppen/{subsectionId}/downloads/nieuw",
-		"POST /admin/downloads/subkoppen/{subsectionId}/downloads",
+		"POST /admin/downloads/koppen/{sectionId}/omhoog",
+		"POST /admin/downloads/koppen/{sectionId}/omlaag",
+		"GET /admin/downloads/koppen/{sectionId}/downloads/nieuw",
+		"POST /admin/downloads/koppen/{sectionId}/downloads",
 		"GET /admin/downloads/documenten/{downloadId}",
 		"POST /admin/downloads/documenten/{downloadId}",
 		"POST /admin/downloads/documenten/{downloadId}/delete",
+		"POST /admin/downloads/documenten/{downloadId}/omhoog",
+		"POST /admin/downloads/documenten/{downloadId}/omlaag",
 	}
 	for _, route := range want {
 		if !found[route] {

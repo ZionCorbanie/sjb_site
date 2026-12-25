@@ -50,52 +50,33 @@ func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error getting download sections", http.StatusInternalServerError)
 		return
 	}
-	subsections, err := h.downloadStore.ListDownloadSubsections()
-	if err != nil {
-		http.Error(w, "Error getting download subsections", http.StatusInternalServerError)
-		return
-	}
 	items, err := h.downloadStore.ListDownloadItems()
 	if err != nil {
 		http.Error(w, "Error getting downloads", http.StatusInternalServerError)
 		return
 	}
 
-	subsectionsBySection := map[uint][]store.DownloadSubsection{}
-	for _, subsection := range *subsections {
-		subsectionsBySection[subsection.SectionID] = append(subsectionsBySection[subsection.SectionID], subsection)
-	}
-	itemsBySubsection := map[uint][]store.DownloadItem{}
+	itemsBySection := map[uint][]store.DownloadItem{}
 	for _, item := range *items {
-		itemsBySubsection[item.SubsectionID] = append(itemsBySubsection[item.SubsectionID], item)
+		itemsBySection[item.SectionID] = append(itemsBySection[item.SectionID], item)
 	}
 
 	sectionViews := make([]downloadtemplates.PublicSectionView, 0, len(*sections))
 	for _, section := range *sections {
-		subsectionViews := make([]downloadtemplates.PublicSubsectionView, 0, len(subsectionsBySection[section.ID]))
-		for _, subsection := range subsectionsBySection[section.ID] {
-			downloadViews := make([]downloadtemplates.PublicDownloadView, 0, len(itemsBySubsection[subsection.ID]))
-			for _, item := range itemsBySubsection[subsection.ID] {
-				downloadViews = append(downloadViews, downloadtemplates.PublicDownloadView{
-					ID:           item.ID,
-					Title:        item.Title,
-					Description:  item.Description,
-					KindLabel:    downloadtemplates.DownloadKindLabel(item.OriginalName),
-					SizeLabel:    downloadtemplates.FileSizeLabel(item.Size),
-					UpdatedLabel: downloadtemplates.DownloadUpdatedLabel(item.UpdatedAt),
-					DownloadURL:  downloadtemplates.DownloadURL(item.ID),
-					OriginalName: item.OriginalName,
-				})
-			}
-			subsectionViews = append(subsectionViews, downloadtemplates.PublicSubsectionView{
-				Title:     subsection.Title,
-				Downloads: downloadViews,
+		downloadViews := make([]downloadtemplates.PublicDownloadView, 0, len(itemsBySection[section.ID]))
+		for _, item := range itemsBySection[section.ID] {
+			downloadViews = append(downloadViews, downloadtemplates.PublicDownloadView{
+				Name:         item.OriginalName,
+				KindLabel:    downloadtemplates.DownloadKindLabel(item.OriginalName),
+				SizeLabel:    downloadtemplates.FileSizeLabel(item.Size),
+				UpdatedLabel: downloadtemplates.DownloadUpdatedLabel(item.UpdatedAt),
+				DownloadURL:  downloadtemplates.DownloadURL(item.ID),
 			})
 		}
 		sectionViews = append(sectionViews, downloadtemplates.PublicSectionView{
 			Title:       section.Title,
 			Description: section.Description,
-			Subsections: subsectionViews,
+			Downloads:   downloadViews,
 		})
 	}
 
