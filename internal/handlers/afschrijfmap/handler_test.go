@@ -815,7 +815,7 @@ func TestCreateWeekdayRecurringReservation(t *testing.T) {
 		t.Fatalf("weekday series should have a series id")
 	}
 	for index, reservation := range *reservations {
-		if reservation.Date != wantDates[index] || reservation.Status != store.ReservationStatusApproved || reservation.SeriesID != seriesID {
+		if reservation.Date != wantDates[index] || reservation.Status != store.ReservationStatusPending || reservation.SeriesID != seriesID {
 			t.Fatalf("unexpected weekday reservation %d: %+v", index, reservation)
 		}
 	}
@@ -904,7 +904,7 @@ func TestCreateReservationValidationConflictsAndConfirmationEmail(t *testing.T) 
 		t.Fatalf("inactive resource response status=%d body=%q", inactiveRec.Code, inactiveRec.Body.String())
 	}
 
-	// Admin-created reservations are immediately approved and confirmed.
+	// Admin-created reservations still go through the normal approval process.
 	adminRec := httptest.NewRecorder()
 	f.handler.CreateReservation(adminRec, afschrijfRequest(http.MethodPost, "/leden/afschrijfmap/nieuw",
 		reservationFormValues("2026-12-27", 4, 8, []uint{1}, "Bestuur", "Eettafel", ""), nil, f.admin))
@@ -912,14 +912,14 @@ func TestCreateReservationValidationConflictsAndConfirmationEmail(t *testing.T) 
 		t.Fatalf("admin create status=%d body=%q", adminRec.Code, adminRec.Body.String())
 	}
 	adminReservations, _ := f.store.ListReservationsByUser(f.admin.ID)
-	if len(*adminReservations) != 1 || (*adminReservations)[0].Status != store.ReservationStatusApproved {
-		t.Fatalf("admin reservation should be approved: %+v", *adminReservations)
+	if len(*adminReservations) != 1 || (*adminReservations)[0].Status != store.ReservationStatusPending {
+		t.Fatalf("admin reservation should stay pending: %+v", *adminReservations)
 	}
 	if len(f.mailer.messages) == 0 {
 		t.Fatalf("expected mail for admin reservation")
 	}
 	lastMail := f.mailer.messages[len(f.mailer.messages)-1]
-	if lastMail.To != "admin@sjb.local" || !strings.Contains(lastMail.Subject, "reservering geplaatst") || !strings.Contains(lastMail.TextBody, "direct goedgekeurd") {
+	if lastMail.To != "admin@sjb.local" || !strings.Contains(lastMail.Subject, "aanvraag ontvangen") || !strings.Contains(lastMail.TextBody, "wordt door het bestuur beoordeeld") {
 		t.Fatalf("unexpected admin confirmation mail: %+v", lastMail)
 	}
 	if len(f.activity.entries) == 0 || f.activity.entries[0].EntityType != "afschrijfmap" {
@@ -946,7 +946,7 @@ func TestCreateRecurringReservation(t *testing.T) {
 		t.Fatalf("recurring reservations should have series id")
 	}
 	for _, reservation := range *reservations {
-		if reservation.SeriesID != seriesID || reservation.Status != store.ReservationStatusApproved {
+		if reservation.SeriesID != seriesID || reservation.Status != store.ReservationStatusPending {
 			t.Fatalf("unexpected recurring reservation: %+v", reservation)
 		}
 	}

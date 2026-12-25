@@ -917,9 +917,6 @@ func (h *Handler) CreateReservation(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	status := store.ReservationStatusPending
-	if isAdmin {
-		status = store.ReservationStatusApproved
-	}
 	reservations := make([]*store.AfschrijfReservation, 0, len(dates))
 	for _, date := range dates {
 		reservations = append(reservations, &store.AfschrijfReservation{

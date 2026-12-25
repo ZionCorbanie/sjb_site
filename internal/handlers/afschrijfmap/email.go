@@ -109,13 +109,6 @@ func statusLabelForMail(status string) string {
 }
 
 func (h *Handler) sendReservationConfirmation(r *http.Request, recipient store.User, reservation store.AfschrijfReservation, resources []store.AfschrijfResource, dates []string) {
-	if reservation.Status == store.ReservationStatusApproved {
-		h.sendReservationMail(r, recipient,
-			fmt.Sprintf("Afschrijfmap: reservering geplaatst - %s", reservation.Title),
-			"Je reservering is geplaatst en direct goedgekeurd.",
-			reservation, resources, dates)
-		return
-	}
 	h.sendReservationMail(r, recipient,
 		fmt.Sprintf("Afschrijfmap: aanvraag ontvangen - %s", reservation.Title),
 		"Je aanvraag is ontvangen en wordt door het bestuur beoordeeld. Je ontvangt bericht zodra er een beslissing is.",

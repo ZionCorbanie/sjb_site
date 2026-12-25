@@ -453,11 +453,7 @@ templ ReservationFormPage(view ReservationFormView) {
 						<label for="reservation-description" class="block text-sm/6 font-medium text-gray-900">Beschrijving</label>
 						<textarea id="reservation-description" name="beschrijving" rows="4" maxlength="1000" placeholder="Optionele toelichting voor het bestuur" class={ components.AdminFieldInputClass }>{ view.Description }</textarea>
 					</div>
-					if view.IsAdmin {
-						<p class="text-xs text-neutral-500">Als bestuurder wordt je reservering direct goedgekeurd.</p>
-					} else {
-						<p class="text-xs text-neutral-500">Na het opslaan ontvang je een bevestiging per e-mail. Het bestuur keurt je aanvraag goed of wijst deze af.</p>
-					}
+					<p class="text-xs text-neutral-500">Na het opslaan ontvang je een bevestiging per e-mail. Het bestuur keurt je aanvraag goed of wijst deze af.</p>
 				</div>
 			}
 
@@ -572,10 +568,7 @@ func reservationFormTitle(view ReservationFormView) string {
 
 func reservationFormSubtitle(view ReservationFormView) string {
 	if view.IsNew {
-		if view.IsAdmin {
-			return "Plan een reservering voor een of meerdere objecten. Als bestuurder wordt deze direct goedgekeurd."
-		}
-		return "Vraag een reservering aan voor een of meerdere objecten. Het bestuur keurt je aanvraag goed of wijst deze af."
+		return "Vraag een reservering aan voor één of meerdere objecten. Het bestuur keurt je aanvraag goed of wijst deze af."
 	}
 	return "Pas je openstaande aanvraag aan. De status blijft aangevraagd tot het bestuur beslist."
 }
@@ -590,9 +583,6 @@ func reservationFormAction(view ReservationFormView) string {
 func reservationFormSubmitLabel(view ReservationFormView) string {
 	if !view.IsNew {
 		return "Wijzigingen opslaan"
-	}
-	if view.IsAdmin {
-		return "Reservering plaatsen"
 	}
 	return "Reservering aanvragen"
 }
