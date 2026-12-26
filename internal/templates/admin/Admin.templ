@@ -28,6 +28,8 @@ templ Admin(posts *[]store.Post, comments *[]store.RecentComment, activities *[]
 					@adminLink("/admin/leden", "Leden beheren", "Zoek leden, pas gegevens aan of verwijder accounts.")
 					@adminLink("/admin/groepen", "Groepen beheren", "Groepstypen, ledenrollen en overkoepelende verbanden beheren.")
 					@adminLink("/admin/rollen", "Rollen beheren", "Koppel rechten aan rollen en wijs rollen toe aan leden of groepen.")
+					@adminLink("/admin/afschrijfmap", "Afschrijfmap beheren", "Keur reserveringen goed of af en beheer objecten en blokkades.")
+					@adminLink("/formulieren/beheer", "Formulieren beheren", "Formulieren aanmaken, reacties bekijken en CSV-bestanden exporteren.")
 					@adminLink("/admin/pas", "Pas en BEER", "Beheer debiteurnummers, kassa-accounts en synchronisatie.")
 					<div class="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
 						<div>
@@ -54,8 +56,6 @@ templ Admin(posts *[]store.Post, comments *[]store.RecentComment, activities *[]
 					@adminLink("/admin/promo", "Prikbord beheren", "Promoties en aankondigingen op het prikbord.")
 					@adminLink("/admin/downloads", "Downloads beheren", "Beheer koppen en de laatste versie van documenten voor leden.")
 					@adminLink("/admin/muziek", "Muziek beheren", "Beheer koppen en afspeelbare muzieknummers voor leden.")
-					@adminLink("/admin/afschrijfmap", "Afschrijfmap beheren", "Keur reserveringen goed of af en beheer objecten en blokkades.")
-					@adminLink("/formulieren/beheer", "Formulieren beheren", "Formulieren aanmaken, reacties bekijken en CSV-bestanden exporteren.")
 					@adminLink("/media/beheer", "Media-albums beheren", "Foto- en videoalbums beheren die naar mappen op de mediaopslag verwijzen.")
 					@adminLink("/media/bromtol/beheer", "Bromtols beheren", "Uitgaven van De Bromtol uploaden, aanpassen en verwijderen.")
 				</div>
