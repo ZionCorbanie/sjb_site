@@ -261,10 +261,6 @@ func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
 	handlers.RenderTemplate(w, r, mediatemplates.IndexPage())
 }
 
-func (h *Handler) Music(w http.ResponseWriter, r *http.Request) {
-	handlers.RenderTemplate(w, r, mediatemplates.MusicPage())
-}
-
 func (h *Handler) Photos(w http.ResponseWriter, r *http.Request) {
 	albums, err := h.albumStore.ListAlbums()
 	if err != nil {

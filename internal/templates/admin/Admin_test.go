@@ -91,6 +91,15 @@ func TestAdminDashboardIncludesAfschrijfmapManagementLink(t *testing.T) {
 	}
 }
 
+func TestAdminDashboardIncludesMusicManagementLink(t *testing.T) {
+	body := templatetest.Render(t, Admin(nil, nil, nil, store.AdminStats{}))
+	for _, want := range []string{`href="/admin/muziek"`, "Muziek beheren", "afspeelbare muzieknummers"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in rendered admin dashboard", want)
+		}
+	}
+}
+
 func TestAdminDashboardIncludesMediaAlbumLink(t *testing.T) {
 	body := templatetest.Render(t, Admin(nil, nil, nil, store.AdminStats{}))
 

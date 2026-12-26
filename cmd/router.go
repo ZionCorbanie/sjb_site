@@ -14,6 +14,7 @@ import (
 	downloadhandler "sjb_site/internal/handlers/downloads"
 	"sjb_site/internal/handlers/forms"
 	mediahandler "sjb_site/internal/handlers/media"
+	musichandler "sjb_site/internal/handlers/music"
 	"sjb_site/internal/handlers/pages"
 	"sjb_site/internal/handlers/webalmanak"
 	"sjb_site/internal/hash"
@@ -241,10 +242,14 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 // registerMediaRoutes holds the internal media library and album management.
 // All routes inherit the LoggedIn middleware of registerMemberRoutes.
 func registerMediaRoutes(r chi.Router, d routerDeps) {
-	handler := mediahandler.NewHandler(mediahandler.HandlerParams{
+	mediaHandler := mediahandler.NewHandler(mediahandler.HandlerParams{
 		AlbumStore: d.stores.mediaAlbums,
 		Files:      d.mediaFiles,
 		Processor:  d.mediaProcessor,
+	})
+	musicHandler := musichandler.NewHandler(musichandler.HandlerParams{
+		MusicStore: d.stores.music,
+		Files:      d.mediaFiles,
 	})
 	manageHandler := mediahandler.NewManageHandler(mediahandler.ManageHandlerParams{
 		AlbumStore:    d.stores.mediaAlbums,
@@ -264,13 +269,14 @@ func registerMediaRoutes(r chi.Router, d routerDeps) {
 	})
 
 	r.Route("/media", func(r chi.Router) {
-		r.Get("/", handler.Index)
-		r.Get("/fotos", handler.Photos)
-		r.Get("/fotos/{albumId}", handler.Album)
-		r.Get("/muziek", handler.Music)
-		r.Get("/bestand/{albumId}/*", handler.File)
-		r.Get("/thumbnail/{albumId}/{thumbnail}", handler.Thumbnail)
-		r.Get("/foto/{albumId}/*", handler.Viewer)
+		r.Get("/", mediaHandler.Index)
+		r.Get("/fotos", mediaHandler.Photos)
+		r.Get("/fotos/{albumId}", mediaHandler.Album)
+		r.Get("/muziek", musicHandler.Index)
+		r.Get("/muziek/bestand/{trackId}", musicHandler.File)
+		r.Get("/bestand/{albumId}/*", mediaHandler.File)
+		r.Get("/thumbnail/{albumId}/{thumbnail}", mediaHandler.Thumbnail)
+		r.Get("/foto/{albumId}/*", mediaHandler.Viewer)
 
 		r.Route("/bromtol", func(r chi.Router) {
 			r.Get("/", bromtolHandler.List)
@@ -530,6 +536,29 @@ func registerAdminContentRoutes(r chi.Router, d routerDeps) {
 		r.Post("/documenten/{downloadId}/delete", handler.DeleteDownload)
 		r.Post("/documenten/{downloadId}/omhoog", handler.MoveDownloadUp)
 		r.Post("/documenten/{downloadId}/omlaag", handler.MoveDownloadDown)
+	})
+
+	r.Route("/muziek", func(r chi.Router) {
+		handler := musichandler.NewManageHandler(musichandler.ManageHandlerParams{
+			MusicStore:    s.music,
+			Files:         d.mediaFiles,
+			ActivityStore: s.activity,
+		})
+		r.Get("/", handler.Index)
+		r.Get("/koppen/nieuw", handler.NewSection)
+		r.Post("/koppen", handler.CreateSection)
+		r.Get("/koppen/{sectionId}", handler.EditSection)
+		r.Post("/koppen/{sectionId}", handler.UpdateSection)
+		r.Post("/koppen/{sectionId}/delete", handler.DeleteSection)
+		r.Post("/koppen/{sectionId}/omhoog", handler.MoveSectionUp)
+		r.Post("/koppen/{sectionId}/omlaag", handler.MoveSectionDown)
+		r.Get("/koppen/{sectionId}/nummers/nieuw", handler.NewTrack)
+		r.Post("/koppen/{sectionId}/nummers", handler.CreateTrack)
+		r.Get("/nummers/{trackId}", handler.EditTrack)
+		r.Post("/nummers/{trackId}", handler.UpdateTrack)
+		r.Post("/nummers/{trackId}/delete", handler.DeleteTrack)
+		r.Post("/nummers/{trackId}/omhoog", handler.MoveTrackUp)
+		r.Post("/nummers/{trackId}/omlaag", handler.MoveTrackDown)
 	})
 
 	r.Route("/afschrijfmap", func(r chi.Router) {

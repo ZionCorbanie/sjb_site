@@ -30,6 +30,7 @@ type appStores struct {
 	mediaAlbums   *dbstore.MediaAlbumStore
 	bromtols      *dbstore.BromtolStore
 	downloads     *dbstore.DownloadStore
+	music         *dbstore.MusicStore
 	afschrijf     *dbstore.AfschrijfStore
 }
 
@@ -55,6 +56,7 @@ func newAppStores(db *gorm.DB, passwordHash hash.PasswordHash) appStores {
 		mediaAlbums:   dbstore.NewMediaAlbumStore(dbstore.MediaAlbumStoreParams{DB: db}),
 		bromtols:      dbstore.NewBromtolStore(dbstore.BromtolStoreParams{DB: db}),
 		downloads:     dbstore.NewDownloadStore(dbstore.DownloadStoreParams{DB: db}),
+		music:         dbstore.NewMusicStore(dbstore.MusicStoreParams{DB: db}),
 		afschrijf:     dbstore.NewAfschrijfStore(dbstore.AfschrijfStoreParams{DB: db}),
 	}
 }

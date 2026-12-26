@@ -552,7 +552,7 @@ func TestMediaFileRouteDecodesEscapedFilenames(t *testing.T) {
 	}
 }
 
-func TestMediaIndexAndMusicPages(t *testing.T) {
+func TestMediaIndexPage(t *testing.T) {
 	f := newMediaTestFixture(t)
 	for _, tc := range []struct {
 		name    string
@@ -565,12 +565,6 @@ func TestMediaIndexAndMusicPages(t *testing.T) {
 			handler: f.handler.Index,
 			target:  "/media",
 			wants:   []string{"Media", "Foto's (en video's)", "Muziek", "Bromtol", `href="/media/fotos"`, `href="/media/muziek"`, `href="/media/bromtol"`, "XpoCie"},
-		},
-		{
-			name:    "music",
-			handler: f.handler.Music,
-			target:  "/media/muziek",
-			wants:   []string{"Muziek", "XpoCie", "alleen toegankelijk voor leden"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

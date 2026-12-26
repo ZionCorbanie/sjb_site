@@ -22,6 +22,7 @@ templ MemberHubPage() {
 				}
 				if middleware.IsAdmin(ctx) {
 					@components.LinkCard("icon-[material-symbols-light--description-outline]", "Downloads beheren", "Beheer koppen en de laatste versie van documenten voor leden.", "/admin/downloads", "Open downloadbeheer")
+					@components.LinkCard("icon-[material-symbols-light--library-music-outline]", "Muziek beheren", "Beheer koppen en afspeelbare muzieknummers voor leden.", "/admin/muziek", "Open muziekbeheer")
 					@components.LinkCard("icon-[material-symbols-light--calendar-month-outline]", "Afschrijfmap beheren", "Keur aanvragen goed of af en beheer objecten en blokkades.", "/admin/afschrijfmap", "Open afschrijfmapbeheer")
 				}
 			</div>

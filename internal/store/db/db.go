@@ -66,7 +66,7 @@ func MustOpen(dbName string) *gorm.DB {
 	if err := migrateLegacyDownloads(db); err != nil {
 		panic(err)
 	}
-	err = db.AutoMigrate(&store.User{}, &store.Session{}, &store.PasswordResetToken{}, &store.Group{}, &store.GroupUser{}, &store.Parent{}, &store.ParentGroup{}, &store.Post{}, &store.Menu{}, &store.Comment{}, &store.Poll{}, &store.PollOption{}, &store.PollVote{}, &store.CalendarItem{}, &store.Promo{}, &store.ActivityLog{}, &store.SjaarschState{}, &store.Form{}, &store.FormSubmission{}, &store.Role{}, &store.RolePermission{}, &store.UserRole{}, &store.GroupRole{}, &store.BeerAccount{}, &store.BeerArticle{}, &store.BeerTransaction{}, &store.BeerSyncJob{}, &store.BeerSyncState{}, &store.MediaAlbum{}, &store.Bromtol{}, &store.DownloadSection{}, &store.DownloadItem{}, &store.AfschrijfResource{}, &store.AfschrijfReservation{}, &store.AfschrijfReservationResource{}, &store.AfschrijfBlock{})
+	err = db.AutoMigrate(&store.User{}, &store.Session{}, &store.PasswordResetToken{}, &store.Group{}, &store.GroupUser{}, &store.Parent{}, &store.ParentGroup{}, &store.Post{}, &store.Menu{}, &store.Comment{}, &store.Poll{}, &store.PollOption{}, &store.PollVote{}, &store.CalendarItem{}, &store.Promo{}, &store.ActivityLog{}, &store.SjaarschState{}, &store.Form{}, &store.FormSubmission{}, &store.Role{}, &store.RolePermission{}, &store.UserRole{}, &store.GroupRole{}, &store.BeerAccount{}, &store.BeerArticle{}, &store.BeerTransaction{}, &store.BeerSyncJob{}, &store.BeerSyncState{}, &store.MediaAlbum{}, &store.Bromtol{}, &store.DownloadSection{}, &store.DownloadItem{}, &store.MusicSection{}, &store.MusicTrack{}, &store.AfschrijfResource{}, &store.AfschrijfReservation{}, &store.AfschrijfReservationResource{}, &store.AfschrijfBlock{})
 
 	if err != nil {
 		panic(err)

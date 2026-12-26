@@ -20,7 +20,7 @@ const (
 	// downloads page.
 	DownloadsDirectory = "downloads"
 
-	// MusicDirectory is reserved below MEDIA_ROOT for music files.
+	// MusicDirectory contains the audio files for the member music page.
 	MusicDirectory = "muziek"
 
 	// UploadsDirectory contains user-uploaded images (profiles, groups, posts,

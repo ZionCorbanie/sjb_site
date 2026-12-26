@@ -77,6 +77,7 @@ func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
 		"GET /media/fotos",
 		"GET /media/fotos/{albumId}",
 		"GET /media/muziek",
+		"GET /media/muziek/bestand/{trackId}",
 		"GET /media/bestand/{albumId}/*",
 		"GET /media/thumbnail/{albumId}/{thumbnail}",
 		"GET /media/foto/{albumId}/*",
@@ -119,6 +120,21 @@ func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
 		"POST /admin/downloads/documenten/{downloadId}/delete",
 		"POST /admin/downloads/documenten/{downloadId}/omhoog",
 		"POST /admin/downloads/documenten/{downloadId}/omlaag",
+		"GET /admin/muziek/",
+		"GET /admin/muziek/koppen/nieuw",
+		"POST /admin/muziek/koppen",
+		"GET /admin/muziek/koppen/{sectionId}",
+		"POST /admin/muziek/koppen/{sectionId}",
+		"POST /admin/muziek/koppen/{sectionId}/delete",
+		"POST /admin/muziek/koppen/{sectionId}/omhoog",
+		"POST /admin/muziek/koppen/{sectionId}/omlaag",
+		"GET /admin/muziek/koppen/{sectionId}/nummers/nieuw",
+		"POST /admin/muziek/koppen/{sectionId}/nummers",
+		"GET /admin/muziek/nummers/{trackId}",
+		"POST /admin/muziek/nummers/{trackId}",
+		"POST /admin/muziek/nummers/{trackId}/delete",
+		"POST /admin/muziek/nummers/{trackId}/omhoog",
+		"POST /admin/muziek/nummers/{trackId}/omlaag",
 		"GET /leden/afschrijfmap/",
 		"GET /leden/afschrijfmap/nieuw",
 		"POST /leden/afschrijfmap/nieuw",
@@ -223,6 +239,7 @@ func TestRouterRequiresLoginForBeerRoutes(t *testing.T) {
 		{method: http.MethodGet, target: "/media/fotos", path: "/media/fotos"},
 		{method: http.MethodGet, target: "/media/fotos/7", path: "/media/fotos/7"},
 		{method: http.MethodGet, target: "/media/muziek", path: "/media/muziek"},
+		{method: http.MethodGet, target: "/media/muziek/bestand/5", path: "/media/muziek/bestand/5"},
 		{method: http.MethodGet, target: "/media/bestand/7/foto.jpg", path: "/media/bestand/7/foto.jpg"},
 		{method: http.MethodGet, target: "/media/thumbnail/7/thumb.jpg", path: "/media/thumbnail/7/thumb.jpg"},
 		{method: http.MethodGet, target: "/media/foto/7/foto.jpg", path: "/media/foto/7/foto.jpg"},
@@ -254,6 +271,9 @@ func TestRouterRequiresLoginForBeerRoutes(t *testing.T) {
 		{method: http.MethodGet, target: "/admin/afschrijfmap", path: "/admin/afschrijfmap"},
 		{method: http.MethodGet, target: "/admin/afschrijfmap/objecten", path: "/admin/afschrijfmap/objecten"},
 		{method: http.MethodPost, target: "/admin/afschrijfmap/blokkades", path: "/admin/afschrijfmap/blokkades"},
+		{method: http.MethodGet, target: "/admin/muziek", path: "/admin/muziek"},
+		{method: http.MethodGet, target: "/admin/muziek/koppen/nieuw", path: "/admin/muziek/koppen/nieuw"},
+		{method: http.MethodPost, target: "/admin/muziek/koppen", path: "/admin/muziek/koppen"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.method+" "+tc.target, func(t *testing.T) {
@@ -325,6 +345,9 @@ func TestRouterRedirectsNonAdminAwayFromAdminBeerActions(t *testing.T) {
 		{method: http.MethodGet, target: "/admin/afschrijfmap"},
 		{method: http.MethodGet, target: "/admin/afschrijfmap/objecten"},
 		{method: http.MethodPost, target: "/admin/afschrijfmap/blokkades"},
+		{method: http.MethodGet, target: "/admin/muziek"},
+		{method: http.MethodGet, target: "/admin/muziek/koppen/nieuw"},
+		{method: http.MethodPost, target: "/admin/muziek/koppen"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.method+" "+tc.target, func(t *testing.T) {

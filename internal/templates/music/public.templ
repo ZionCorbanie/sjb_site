@@ -1,0 +1,63 @@
+package music
+
+import (
+	"fmt"
+
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ PublicPage(view PublicPageView) {
+	@templates.ContentLayout("Muziek", "Muziek binnen Sint Jansbrug, ingedeeld per kop en direct in je browser te beluisteren. Deze pagina is alleen toegankelijk voor leden.", "/static/img/soosieteit.jpg") {
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<a href="/media" class="link text-sm font-medium">Terug naar media</a>
+			if view.CanManage {
+				<a href="/admin/muziek" class="inline-flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-red-700">
+					<span class="size-4 icon-[material-symbols-light--edit-outline]"></span>
+					Muziek beheren
+				</a>
+			}
+		</div>
+
+		if len(view.Sections) == 0 {
+			@components.Callout("Nog geen muziek", "icon-[material-symbols-light--library-music-outline]") {
+				<p>Er is nog geen muziek toegevoegd. Het bestuur vult deze pagina zodra er nummers klaarstaan.</p>
+			}
+		} else {
+			for _, section := range view.Sections {
+				@components.PageSection(section.Title, section.Description) {
+					if len(section.Tracks) == 0 {
+						<p class="text-sm text-neutral-500">Nog geen muziek in deze kop.</p>
+					} else {
+						<div class="divide-y divide-stone-200 border-y border-stone-200">
+							for _, track := range section.Tracks {
+								<div class="space-y-2 py-4">
+									<div class="min-w-0">
+										<h3 class="break-words text-base font-semibold text-neutral-900">{ track.Name }</h3>
+										<p class="mt-0.5 text-xs text-neutral-500">
+											{ track.KindLabel } · { track.SizeLabel }
+											if track.UpdatedLabel != "" {
+												<span> · Bijgewerkt { track.UpdatedLabel }</span>
+											}
+										</p>
+									</div>
+									<audio controls preload="metadata" class="block w-full" aria-label={ "Beluister " + track.Name }>
+										<source src={ templ.URL(track.FileURL) } type={ track.MimeType }/>
+										Je browser kan dit audiobestand niet afspelen.
+									</audio>
+								</div>
+							}
+						</div>
+					}
+				}
+			}
+		}
+	}
+}
+
+func trackFormAction(view AdminTrackFormView) string {
+	if view.IsNew {
+		return fmt.Sprintf("/admin/muziek/koppen/%d/nummers", view.Section.ID)
+	}
+	return fmt.Sprintf("/admin/muziek/nummers/%d", view.Track.ID)
+}

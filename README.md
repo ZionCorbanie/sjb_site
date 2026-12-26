@@ -86,7 +86,8 @@ De mediaomgeving is **alleen voor ingelogde leden** en staat niet openbaar. In d
 * `/media` - overzicht van de mediaomgeving.
 * `/media/fotos` - albums in een flex-grid, gesorteerd van nieuw naar oud. Elk album heeft een thumbnail en naam.
 * `/media/fotos/{id}` - alle foto's en video's in het album als schone thumbnails zonder bestandsnamen eronder. Klik op een item voor de HTMX-viewer: daar is de bestandsnaam wel zichtbaar, verschijnt eerst de snelle thumbnail en wordt daarna een verkleinde weergaveversie (maximaal 2560 px) op de achtergrond ingeladen en overgezet. Video's krijgen een thumbnail als poster.
-* `/media/muziek` - muziekpagina.
+* `/media/muziek` - dynamische muziekpagina met koppen en daaronder afspeelbare nummers. Elk nummer heeft een native browser-audiospeler met seekbare tijdlijn.
+* `/media/muziek/bestand/{id}` - beveiligde audio-stream voor ingelogde leden, met Range-ondersteuning zodat de tijdlijn kan spoelen en vooruit/terug kan gaan.
 * `/media/bromtol` - de uitgebrachte nummers van het verenigingsblad **De Bromtol**, nieuwste eerst, met titel en verticale cover (de eerste pagina van de PDF). Klik op een nummer om de PDF te openen.
 * `/media/bromtol/{id}/pdf` - beveiligde weergave van de PDF van een Bromtol.
 * `/media/bromtol/{id}/thumbnail` - beveiligde weergave van de gegenereerde cover-thumbnail van een Bromtol.
@@ -99,7 +100,7 @@ Media staan op een gemounte mediaopslag (mass storage). Zet `MEDIA_ROOT` op het 
 * `albums/` - albummappen met foto's en video's. De albummap in de database is relatief ten opzichte van deze map.
 * `bromtols/` - de PDF's van De Bromtol en hun gegenereerde thumbnails in `bromtols/thumbnails/`.
 * `downloads/` - de documenten voor de ledenpagina Downloads en documenten.
-* `muziek/` - gereserveerd voor muziekbestanden.
+* `muziek/` - de audiobestanden voor de muziekpagina.
 * `uploads/` - geüploade afbeeldingen voor profielen, groepen, posts en promo's.
 
 Bij het starten worden ontbrekende submappen automatisch aangemaakt. Bestaande albummappen die nog direct onder `MEDIA_ROOT` staan, worden bij de eerste start automatisch naar `albums/` verplaatst. Bestanden uit de oude map `static/uploads/` worden gekopieerd naar `<MEDIA_ROOT>/uploads/`; de publieke URL blijft `/static/uploads/...` en de oude map blijft als fallback bestaan voor nog niet gemigreerde bestanden. Ondersteunde fotoformaten zijn `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` en `.avif`; videoformaten zijn `.mp4`, `.webm`, `.mov`, `.m4v` en `.ogv`.
@@ -119,6 +120,14 @@ De ledenpagina `/leden/downloads` is alleen voor ingelogde leden bereikbaar en w
 Bestuurders en beheerders beheren de pagina via **Beheer → Downloads beheren** (`/admin/downloads`, ook bereikbaar vanaf de downloads-pagina). Dit beheer valt onder het admin-gedeelte (`admin.access`), dat standaard voor beheerders en de rol **Bestuur** geldt. In het beheer kunnen koppen en documenten worden aangemaakt, aangepast en verwijderd. De volgorde van koppen en van documenten binnen een kop bepaal je met de pijltjesknoppen op `/admin/downloads`; nieuwe koppen en documenten worden onderaan toegevoegd. Bij het bewerken van een document kun je de naam aanpassen en optioneel een nieuw bestand kiezen; laat je het bestand leeg, dan blijft het huidige bestand staan. Het nieuwe bestand neemt dezelfde downloadlink over en het oude bestand wordt na een geslaagde opslag verwijderd. Bij het verwijderen van een kop worden alle onderliggende downloads en bestanden opgeruimd.
 
 Bestanden worden zonder overschrijven opgeslagen in `<MEDIA_ROOT>/downloads/`. Toegestaan zijn `.pdf`, `.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt`, `.pptx`, `.odt`, `.ods`, `.odp`, `.rtf`, `.txt` en `.csv`, met een maximum van 512 MB per bestand. De oorspronkelijke bestandsnaam wordt in de database bewaard en bij het downloaden gebruikt.
+
+### Muziek
+
+De ledenpagina `/media/muziek` is alleen voor ingelogde leden bereikbaar en wordt vanuit de database gevuld. Nummers staan in een eenvoudige lijst direct onder een **muziekkop** (titel en optionele omschrijving). Elk nummer heeft een optionele naam; laat je die leeg, dan wordt de bestandsnaam gebruikt. De nummers worden afgespeeld met de native browser-audiospeler (`<audio controls>`), inclusief tijdlijn waarmee je kunt spoelen en vooruit/terug kunt gaan. De audiobestanden worden via `/media/muziek/bestand/{id}` geserveerd met Range-ondersteuning en `Cache-Control: private, no-cache`.
+
+Bestuurders en beheerders beheren de muziekpagina via **Beheer → Muziek beheren** (`/admin/muziek`, ook bereikbaar vanaf de muziekpagina). Dit valt onder het admin-gedeelte (`admin.access`), dus standaard beheerders en de rol **Bestuur**. In het beheer kun je koppen en nummers aanmaken, aanpassen, verwijderen en met pijltjes herordenen. Bij het bewerken van een nummer kun je de naam wijzigen en optioneel een nieuw audiobestand kiezen; laat je het bestand leeg, dan blijft het huidige bestand staan. Het nieuwe bestand neemt dezelfde afspeellink over en het oude bestand wordt na een geslaagde opslag opgeruimd. Bij het verwijderen van een kop worden alle onderliggende nummers en audiobestanden opgeruimd.
+
+Audiobestanden worden zonder overschrijven opgeslagen in `<MEDIA_ROOT>/muziek/`. Ondersteunde formaten zijn `.mp3`, `.m4a`, `.aac`, `.wav`, `.ogg`, `.oga`, `.opus`, `.flac` en `.webm`, met een maximum van 512 MB per bestand. De oorspronkelijke bestandsnaam wordt in de database bewaard en gebruikt als weergavenaam wanneer er geen aparte naam is ingevuld.
 
 ### Thumbnails, JSON-manifest en achtergrondverwerking
 
