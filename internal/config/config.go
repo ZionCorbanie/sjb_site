@@ -40,6 +40,12 @@ type Config struct {
 	// MediaRoot is the mounted storage directory containing album directories.
 	MediaRoot         string        `envconfig:"MEDIA_ROOT" default:"./media"`
 	MediaScanInterval time.Duration `envconfig:"MEDIA_SCAN_INTERVAL" default:"5m"`
+
+	// OpenStreetMap Nominatim is used to geocode member and house addresses for
+	// the woonkaart. Override the URL or user agent if needed.
+	NominatimURL       string `envconfig:"NOMINATIM_URL" default:"https://nominatim.openstreetmap.org"`
+	NominatimUserAgent string `envconfig:"NOMINATIM_USER_AGENT" default:"SintJansbrugWoonkaart/1.0 (https://www.sintjansbrug.nl)"`
+	NominatimCity      string `envconfig:"NOMINATIM_CITY" default:"Delft"`
 }
 
 func loadConfig() (*Config, error) {

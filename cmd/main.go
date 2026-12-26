@@ -10,6 +10,7 @@ import (
 	afschrijfdomain "sjb_site/internal/afschrijfmap"
 	beerdomain "sjb_site/internal/beer"
 	"sjb_site/internal/config"
+	"sjb_site/internal/geocoding"
 	sitehandlers "sjb_site/internal/handlers"
 	"sjb_site/internal/hash/passwordhash"
 	"sjb_site/internal/mail"
@@ -154,6 +155,12 @@ func main() {
 		go beerEngine.Run(context.Background(), cfg.BeerWorkerInterval)
 	}
 
+	geocoder := geocoding.NewNominatim(geocoding.NominatimConfig{
+		BaseURL:   cfg.NominatimURL,
+		UserAgent: cfg.NominatimUserAgent,
+		City:      cfg.NominatimCity,
+	})
+
 	router := newRouter(routerDeps{
 		stores:             stores,
 		auth:               auth,
@@ -167,6 +174,7 @@ func main() {
 		mediaFiles:         mediaService,
 		mediaProcessor:     mediaProcessor,
 		bromtolThumbnailer: mediafiles.NewPDPopplerThumbnailer(),
+		geocoder:           geocoder,
 	})
 
 	runServer(logger, cfg.Port, router)

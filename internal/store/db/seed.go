@@ -101,48 +101,57 @@ func seedAfschrijfResources(db *gorm.DB) error {
 	return db.Create(&resources).Error
 }
 
+func float64Ptr(value float64) *float64 {
+	return &value
+}
+
 func seedUsers(db *gorm.DB, passwordHash hash.PasswordHash, now time.Time) ([]store.User, error) {
 	loc := now.Location()
 	year := now.Year()
 
 	accounts := []struct {
-		username string
-		password string
-		email    string
-		first    string
-		last     string
-		userType string
-		yearsAgo int
-		phone    string
-		adres    string
+		username    string
+		password    string
+		email       string
+		first       string
+		last        string
+		userType    string
+		yearsAgo    int
+		phone       string
+		adres       string
+		postalCode  string
+		street      string
+		houseNumber string
+		latitude    float64
+		longitude   float64
 	}{
-		{"admin", "admin123", "admin@sjb.local", "Beheerder", "Sint Jansbrug", "admin", 1, "06-11000001", "Schiekade 21, Delft"},
-		{"lid", "lid123", "lid@sjb.local", "Jan", "Jansen", "lid", 1, "06-11000002", "Koornmarkt 12, Delft"},
-		{"lotte", "lotte123", "lotte@sjb.local", "Lotte", "de Vries", "lid", 2, "06-11000003", "Wippolder 34, Delft"},
-		{"oudlid", "oudlid123", "oudlid@sjb.local", "Oud", "Lid", "oud_lid", 5, "06-11000004", "Voorstraat 17, Delft"},
-		{"sanne.bakker", "lid123", "sanne.bakker@sjb.local", "Sanne", "Bakker", "lid", 0, "06-11000005", "Markt 5, Delft"},
-		{"daan.visser", "lid123", "daan.visser@sjb.local", "Daan", "Visser", "lid", 0, "06-11000006", "Nieuwe Langendijk 8, Delft"},
-		{"emma.smit", "lid123", "emma.smit@sjb.local", "Emma", "Smit", "lid", 0, "06-11000007", "Brabantse Turfmarkt 19, Delft"},
-		{"lucas.meijer", "lid123", "lucas.meijer@sjb.local", "Lucas", "Meijer", "lid", 0, "06-11000008", "Voldersgracht 4, Delft"},
-		{"noa.deboer", "lid123", "noa.deboer@sjb.local", "Noa", "de Boer", "lid", 0, "06-11000009", "Choorstraat 11, Delft"},
-		{"sem.vandijk", "lid123", "sem.vandijk@sjb.local", "Sem", "van Dijk", "lid", 1, "06-11000010", "Burgwal 27, Delft"},
-		{"fleur.jansen", "lid123", "fleur.jansen@sjb.local", "Fleur", "Jansen", "lid", 1, "06-11000011", "Oude Langendijk 15, Delft"},
-		{"thomas.mulder", "lid123", "thomas.mulder@sjb.local", "Thomas", "Mulder", "lid", 1, "06-11000012", "Hippolytusbuurt 9, Delft"},
-		{"iris.degroot", "lid123", "iris.degroot@sjb.local", "Iris", "de Groot", "lid", 1, "06-11000013", "Vlamingstraat 22, Delft"},
-		{"ruben.bos", "lid123", "ruben.bos@sjb.local", "Ruben", "Bos", "lid", 1, "06-11000014", "Kromstraat 6, Delft"},
-		{"floor.hendriks", "lid123", "floor.hendriks@sjb.local", "Floor", "Hendriks", "lid", 2, "06-11000015", "Papenstraat 3, Delft"},
-		{"jesse.vanleeuwen", "lid123", "jesse.vanleeuwen@sjb.local", "Jesse", "van Leeuwen", "lid", 2, "06-11000016", "Molslaan 40, Delft"},
-		{"maaike.schouten", "lid123", "maaike.schouten@sjb.local", "Maaike", "Schouten", "lid", 2, "06-11000017", "Oude Delft 50-52, Delft"},
-		{"niels.kok", "lid123", "niels.kok@sjb.local", "Niels", "Kok", "lid", 2, "06-11000018", "Sint Agathaplein 2, Delft"},
-		{"laura.willems", "lid123", "laura.willems@sjb.local", "Laura", "Willems", "lid", 3, "06-11000019", "Zuidwal 30, Delft"},
-		{"bram.vandenberg", "lid123", "bram.vandenberg@sjb.local", "Bram", "van den Berg", "lid", 3, "06-11000020", "Noordeinde 14, Delft"},
-		{"anna.dewit", "lid123", "anna.dewit@sjb.local", "Anna", "de Wit", "lid", 3, "06-11000021", "Oude Delft 50-52, Delft"},
-		{"koen.vermeulen", "lid123", "koen.vermeulen@sjb.local", "Koen", "Vermeulen", "lid", 3, "06-11000022", "Oude Delft 50-52, Delft"},
-		{"sophie.kuipers", "lid123", "sophie.kuipers@sjb.local", "Sophie", "Kuipers", "oud_lid", 4, "06-11000023", "Achterom 7, Delft"},
-		{"tim.vos", "lid123", "tim.vos@sjb.local", "Tim", "Vos", "oud_lid", 4, "06-11000024", "Oude Delft 50-52, Delft"},
-		{"eva.peters", "lid123", "eva.peters@sjb.local", "Eva", "Peters", "oud_lid", 4, "06-11000025", "Oude Delft 50-52, Delft"},
-		{"max.vandam", "lid123", "max.vandam@sjb.local", "Max", "van Dam", "oud_lid", 5, "06-11000026", "Kerkstraat 18, Delft"},
-		{"julia.romeijn", "lid123", "julia.romeijn@sjb.local", "Julia", "Romeijn", "oud_lid", 5, "06-11000027", "Raamstraat 5, Delft"},
+		{"admin", "admin123", "admin@sjb.local", "Beheerder", "Sint Jansbrug", "admin", 1, "06-11000001", "Schiekade 21, Delft", "2627 BL", "Schiekade", "21", 51.9919295, 4.3704446},
+		{"lid", "lid123", "lid@sjb.local", "Jan", "Jansen", "lid", 1, "06-11000002", "Koornmarkt 12, Delft", "2611 EE", "Koornmarkt", "12", 52.0088796, 4.3599036},
+		{"lotte", "lotte123", "lotte@sjb.local", "Lotte", "de Vries", "lid", 2, "06-11000003", "Wippolder 34, Delft", "2628 VC", "Wippolderstraat", "34", 52.0082618, 4.3780290},
+		{"oudlid", "oudlid123", "oudlid@sjb.local", "Oud", "Lid", "oud_lid", 5, "06-11000004", "Voorstraat 17, Delft", "2611 JJ", "Voorstraat", "17", 52.0133739, 4.3559839},
+		{"sanne.bakker", "lid123", "sanne.bakker@sjb.local", "Sanne", "Bakker", "lid", 0, "06-11000005", "Markt 5, Delft", "2611 GP", "Markt", "5", 52.0114288, 4.3579742},
+		{"daan.visser", "lid123", "daan.visser@sjb.local", "Daan", "Visser", "lid", 0, "06-11000006", "Nieuwe Langendijk 8, Delft", "2611 VK", "Nieuwe Langendijk", "8", 52.0127639, 4.3624532},
+		{"emma.smit", "lid123", "emma.smit@sjb.local", "Emma", "Smit", "lid", 0, "06-11000007", "Brabantse Turfmarkt 19, Delft", "2611 CL", "Brabantse Turfmarkt", "19", 52.0093958, 4.3609714},
+		{"lucas.meijer", "lid123", "lucas.meijer@sjb.local", "Lucas", "Meijer", "lid", 0, "06-11000008", "Voldersgracht 4, Delft", "2611 ET", "Voldersgracht", "4", 52.0118271, 4.3580072},
+		{"noa.deboer", "lid123", "noa.deboer@sjb.local", "Noa", "de Boer", "lid", 0, "06-11000009", "Choorstraat 11, Delft", "2611 JD", "Choorstraat", "11", 52.0128493, 4.3575837},
+		{"sem.vandijk", "lid123", "sem.vandijk@sjb.local", "Sem", "van Dijk", "lid", 1, "06-11000010", "Burgwal 27, Delft", "2611 GG", "Burgwal", "27", 52.0110475, 4.3611937},
+		{"fleur.jansen", "lid123", "fleur.jansen@sjb.local", "Fleur", "Jansen", "lid", 1, "06-11000011", "Oude Langendijk 15, Delft", "2611 GK", "Oude Langendijk", "15", 52.0111829, 4.3593274},
+		{"thomas.mulder", "lid123", "thomas.mulder@sjb.local", "Thomas", "Mulder", "lid", 1, "06-11000012", "Hippolytusbuurt 9, Delft", "2611 HN", "Hippolytusbuurt", "9", 52.0121400, 4.3572389},
+		{"iris.degroot", "lid123", "iris.degroot@sjb.local", "Iris", "de Groot", "lid", 1, "06-11000013", "Vlamingstraat 22, Delft", "2611 KW", "Vlamingstraat", "22", 52.0131631, 4.3610470},
+		{"ruben.bos", "lid123", "ruben.bos@sjb.local", "Ruben", "Bos", "lid", 1, "06-11000014", "Kromstraat 6, Delft", "2611 ER", "Kromstraat", "6", 52.0105549, 4.3588239},
+		{"floor.hendriks", "lid123", "floor.hendriks@sjb.local", "Floor", "Hendriks", "lid", 2, "06-11000015", "Papenstraat 3, Delft", "2611 JC", "Papenstraat", "3", 52.0127768, 4.3579451},
+		{"jesse.vanleeuwen", "lid123", "jesse.vanleeuwen@sjb.local", "Jesse", "van Leeuwen", "lid", 2, "06-11000016", "Molslaan 40, Delft", "2611 RM", "Molslaan", "40", 52.0105875, 4.3618592},
+		{"maaike.schouten", "lid123", "maaike.schouten@sjb.local", "Maaike", "Schouten", "lid", 2, "06-11000017", "Oude Delft 50-52, Delft", "2611 CD", "Oude Delft", "50-52", 52.0093828, 4.3580124},
+		{"niels.kok", "lid123", "niels.kok@sjb.local", "Niels", "Kok", "lid", 2, "06-11000018", "Sint Agathaplein 2, Delft", "2611 HR", "Sint Agathaplein", "2", 52.0120805, 4.3548585},
+		{"laura.willems", "lid123", "laura.willems@sjb.local", "Laura", "Willems", "lid", 3, "06-11000019", "Zuidwal 30, Delft", "2611 DD", "Zuidwal", "30", 52.0084932, 4.3642578},
+		{"bram.vandenberg", "lid123", "bram.vandenberg@sjb.local", "Bram", "van den Berg", "lid", 3, "06-11000020", "Noordeinde 14, Delft", "2611 KH", "Noordeinde", "14", 52.0158324, 4.3530195},
+		{"anna.dewit", "lid123", "anna.dewit@sjb.local", "Anna", "de Wit", "lid", 3, "06-11000021", "Oude Delft 50-52, Delft", "2611 CD", "Oude Delft", "50-52", 52.0093828, 4.3580124},
+		{"koen.vermeulen", "lid123", "koen.vermeulen@sjb.local", "Koen", "Vermeulen", "lid", 3, "06-11000022", "Oude Delft 50-52, Delft", "2611 CD", "Oude Delft", "50-52", 52.0093828, 4.3580124},
+		{"sophie.kuipers", "lid123", "sophie.kuipers@sjb.local", "Sophie", "Kuipers", "oud_lid", 4, "06-11000023", "Achterom 7, Delft", "2611 PM", "Achterom", "7", 52.0070215, 4.3622204},
+		{"tim.vos", "lid123", "tim.vos@sjb.local", "Tim", "Vos", "oud_lid", 4, "06-11000024", "Oude Delft 50-52, Delft", "2611 CD", "Oude Delft", "50-52", 52.0093828, 4.3580124},
+		{"eva.peters", "lid123", "eva.peters@sjb.local", "Eva", "Peters", "oud_lid", 4, "06-11000025", "Oude Delft 50-52, Delft", "2611 CD", "Oude Delft", "50-52", 52.0093828, 4.3580124},
+		{"max.vandam", "lid123", "max.vandam@sjb.local", "Max", "van Dam", "oud_lid", 5, "06-11000026", "Kerkstraat 18, Delft", "2611 GX", "Kerkstraat", "18", 52.0126095, 4.3608546},
+		{"julia.romeijn", "lid123", "julia.romeijn@sjb.local", "Julia", "Romeijn", "oud_lid", 5, "06-11000027", "Raamstraat 5, Delft", "2613 RV", "Raamstraat", "5", 52.0062160, 4.3549019},
 	}
 
 	passwordHashes := make(map[string]string)
@@ -153,6 +162,21 @@ func seedUsers(db *gorm.DB, passwordHash hash.PasswordHash, now time.Time) ([]st
 			return nil, result.Error
 		}
 		if result.RowsAffected > 0 {
+			// Fill the structured address and coordinates for development
+			// databases seeded before the woonkaart fields existed.
+			if existing.PostalCode == "" && existing.Street == "" && existing.HouseNumber == "" &&
+				existing.Latitude == nil && existing.Longitude == nil &&
+				existing.Adres == account.adres && account.street != "" {
+				if err := db.Model(&store.User{}).Where("id = ?", existing.ID).Updates(map[string]any{
+					"postal_code":  account.postalCode,
+					"street":       account.street,
+					"house_number": account.houseNumber,
+					"latitude":     account.latitude,
+					"longitude":    account.longitude,
+				}).Error; err != nil {
+					return nil, err
+				}
+			}
 			continue
 		}
 
@@ -176,6 +200,11 @@ func seedUsers(db *gorm.DB, passwordHash hash.PasswordHash, now time.Time) ([]st
 			StartDate:   startDate,
 			UserType:    account.userType,
 			Adres:       account.adres,
+			PostalCode:  account.postalCode,
+			Street:      account.street,
+			HouseNumber: account.houseNumber,
+			Latitude:    float64Ptr(account.latitude),
+			Longitude:   float64Ptr(account.longitude),
 			PhoneNumber: account.phone,
 			Image:       defaultUserImage,
 		}
@@ -200,7 +229,7 @@ func ensureGroup(db *gorm.DB, group *store.Group) (*store.Group, error) {
 		group.Prefix = store.DefaultGroupPrefix(group.GroupType)
 	}
 	var existing store.Group
-	result := db.Where("name = ? AND group_type = ?", group.Name, group.GroupType).Limit(1).Find(&existing)
+	result := db.Preload("House").Where("name = ? AND group_type = ?", group.Name, group.GroupType).Limit(1).Find(&existing)
 	if result.Error != nil {
 		return nil, result.Error
 	}
@@ -211,10 +240,49 @@ func ensureGroup(db *gorm.DB, group *store.Group) (*store.Group, error) {
 			}
 			existing.Prefix = group.Prefix
 		}
+		if group.GroupType == "huis" && group.House != nil {
+			if existing.House == nil {
+				house := *group.House
+				house.GroupID = existing.ID
+				if house.Latitude != nil {
+					house.Latitude = float64Ptr(*house.Latitude)
+				}
+				if house.Longitude != nil {
+					house.Longitude = float64Ptr(*house.Longitude)
+				}
+				if err := db.Create(&house).Error; err != nil {
+					return nil, err
+				}
+				existing.House = &house
+			} else if existing.House.PostalCode == "" && existing.House.Street == "" && existing.House.HouseNumber == "" {
+				if err := db.Model(existing.House).Updates(map[string]any{
+					"ambassador_house": group.House.AmbassadorHouse,
+					"postal_code":      group.House.PostalCode,
+					"street":           group.House.Street,
+					"house_number":     group.House.HouseNumber,
+					"latitude":         group.House.Latitude,
+					"longitude":        group.House.Longitude,
+				}).Error; err != nil {
+					return nil, err
+				}
+				existing.House.AmbassadorHouse = group.House.AmbassadorHouse
+				existing.House.PostalCode = group.House.PostalCode
+				existing.House.Street = group.House.Street
+				existing.House.HouseNumber = group.House.HouseNumber
+				existing.House.Latitude = group.House.Latitude
+				existing.House.Longitude = group.House.Longitude
+			}
+		}
 		return &existing, nil
 	}
-	if err := db.Create(group).Error; err != nil {
+	if err := db.Omit("House").Create(group).Error; err != nil {
 		return nil, err
+	}
+	if group.GroupType == "huis" && group.House != nil {
+		group.House.GroupID = group.ID
+		if err := db.Omit("Group").Create(group.House).Error; err != nil {
+			return nil, err
+		}
 	}
 	return group, nil
 }
@@ -365,6 +433,29 @@ func seedGroups(db *gorm.DB, now time.Time) (map[string]*store.Group, error) {
 			StartDate:   now.AddDate(-2, 0, 0),
 			Description: "Bewoners van het huis aan de Oude Delft.",
 			Image:       defaultGroupImage,
+			House: &store.House{
+				PostalCode:      "2611 BC",
+				Street:          "Oude Delft",
+				HouseNumber:     "71B",
+				Latitude:        float64Ptr(52.0083074),
+				Longitude:       float64Ptr(4.3583609),
+				AmbassadorHouse: false,
+			},
+		},
+		{
+			Name:        "Fort Fox",
+			GroupType:   "huis",
+			StartDate:   now.AddDate(-2, 0, 0),
+			Description: "Het bekende ambassadeurshuis naast de sociëteit.",
+			Image:       defaultGroupImage,
+			House: &store.House{
+				PostalCode:      "2611 CD",
+				Street:          "Oude Delft",
+				HouseNumber:     "54",
+				Latitude:        float64Ptr(52.0094827),
+				Longitude:       float64Ptr(4.3579335),
+				AmbassadorHouse: true,
+			},
 		},
 		{
 			Name:        "Werkgroep Website",
@@ -575,6 +666,12 @@ func seedGroupUsers(db *gorm.DB, groups map[string]*store.Group, users []store.U
 			{"tim.vos", "oud_lid", "Oud-bewoner", ""},
 			{"eva.peters", "lid", "Bewoner", ""},
 		},
+		"Fort Fox": {
+			{"sanne.bakker", "lid", "Huisoudste", ""},
+			{"daan.visser", "lid", "Bewoner", ""},
+			{"emma.smit", "lid", "Bewoner", ""},
+			{"lucas.meijer", "lid", "Bewoner", ""},
+		},
 		"Werkgroep Website": {
 			{"noa.deboer", "lid", "Lid", ""},
 			{"lucas.meijer", "lid", "Lid", ""},
@@ -626,6 +723,7 @@ func seedGroupUsers(db *gorm.DB, groups map[string]*store.Group, users []store.U
 		"De Grijze Wolven",
 		"Gilde der Kroegtijgers",
 		"Huis aan de Oude Delft",
+		"Fort Fox",
 		"Werkgroep Website",
 		"Werkgroep Feest",
 		"Barploeg Vrijdag",

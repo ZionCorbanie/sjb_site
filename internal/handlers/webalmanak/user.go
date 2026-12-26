@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"sjb_site/internal/address"
+	"sjb_site/internal/geocoding"
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
@@ -21,12 +23,14 @@ type UserHandler struct {
 	userStore      store.UserStore
 	groupUserStore store.GroupUserStore
 	activityStore  store.ActivityStore
+	geocoder       geocoding.Geocoder
 }
 
 type UserHandlerParams struct {
 	UserStore      store.UserStore
 	GroupUserStore store.GroupUserStore
 	ActivityStore  store.ActivityStore
+	Geocoder       geocoding.Geocoder
 }
 
 func NewUserHandler(params UserHandlerParams) *UserHandler {
@@ -34,6 +38,7 @@ func NewUserHandler(params UserHandlerParams) *UserHandler {
 		userStore:      params.UserStore,
 		groupUserStore: params.GroupUserStore,
 		activityStore:  params.ActivityStore,
+		geocoder:       params.Geocoder,
 	}
 }
 
@@ -154,13 +159,21 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	email := r.FormValue("email")
-	address := r.FormValue("address")
 	phone := r.FormValue("phone")
 
 	if email == "" || phone == "" {
 		handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, components.StatusMessage(errors.New("Email en telefoon zijn verplicht"), ""))
 		return
 	}
+
+	structuredAddress, addressProvided := address.FromRequest(r)
+	if addressProvided {
+		if err := structuredAddress.Validate(); err != nil {
+			handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, components.StatusMessage(err, ""))
+			return
+		}
+	}
+	legacyAddress, legacyProvided := address.FormValue(r, "address")
 
 	oldUser, err := h.userStore.GetUserById(chi.URLParam(r, "userId"))
 	if err != nil {
@@ -171,9 +184,23 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 	userPatch := store.User{
 		ID:           uint(userID),
 		Email:        email,
-		Adres:        address,
 		PhoneNumber:  phone,
 		DebtorNumber: oldUser.DebtorNumber,
+	}
+	switch {
+	case addressProvided:
+		previous := address.FromFields(oldUser.PostalCode, oldUser.Street, oldUser.HouseNumber)
+		latitude, longitude := geocoding.Resolve(r.Context(), h.geocoder, previous, oldUser.Latitude, oldUser.Longitude, structuredAddress)
+		userPatch.PostalCode = structuredAddress.PostalCode
+		userPatch.Street = structuredAddress.Street
+		userPatch.HouseNumber = structuredAddress.HouseNumber
+		userPatch.Adres = structuredAddress.String()
+		userPatch.Latitude = latitude
+		userPatch.Longitude = longitude
+		userPatch.AddressPresent = true
+	case legacyProvided:
+		userPatch.Adres = strings.TrimSpace(legacyAddress)
+		userPatch.AddressPresent = true
 	}
 
 	newImage, uploaded, err := handlers.SaveUploadedImage(r, "image", "user", oldUser.Image)

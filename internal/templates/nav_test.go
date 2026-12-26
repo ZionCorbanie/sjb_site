@@ -71,6 +71,8 @@ func TestMediaNavIsInternalOnlyAndHasBothSubsections(t *testing.T) {
 		`href="/media/fotos"`,
 		"Muziek",
 		`href="/media/muziek"`,
+		`href="/leden/woonkaart"`,
+		"Woonkaart",
 	} {
 		if !strings.Contains(internal, want) {
 			t.Fatalf("internal navigation does not contain %q", want)

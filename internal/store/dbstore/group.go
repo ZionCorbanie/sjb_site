@@ -22,13 +22,13 @@ func NewGroupStore(params NewGroupStoreParams) *GroupStore {
 }
 
 func (s *GroupStore) CreateGroup(group *store.Group) error {
-	return s.db.Create(group).Error
+	return s.SaveGroup(group, 0)
 }
 
 func (s *GroupStore) GetGroup(groupId string) (*store.Group, error) {
 
 	var group store.Group
-	err := s.db.Where("id = ?", groupId).First(&group).Error
+	err := s.db.Preload("House").Where("id = ?", groupId).First(&group).Error
 
 	if err != nil {
 		return nil, err
@@ -42,7 +42,7 @@ func (s *GroupStore) publicGroups() *gorm.DB {
 
 func (s *GroupStore) GetGroupsByType(groupType string) (*[]store.Group, error) {
 	var groups []store.Group
-	err := s.publicGroups().Where("group_type = ?", groupType).Find(&groups).Error
+	err := s.publicGroups().Preload("House").Where("group_type = ?", groupType).Find(&groups).Error
 
 	if err != nil {
 		return nil, err
@@ -139,10 +139,20 @@ func (s *GroupStore) GetSimilarGroups(group *store.Group) (*[]store.Group, strin
 
 func (s *GroupStore) GetAllGroups() (*[]store.Group, error) {
 	var groups []store.Group
-	if err := s.db.Order("name ASC, id ASC").Find(&groups).Error; err != nil {
+	if err := s.db.Preload("House").Order("name ASC, id ASC").Find(&groups).Error; err != nil {
 		return nil, err
 	}
 	return &groups, nil
+}
+
+// GetWoonkaartHouses returns all house groups, including ambassador houses
+// and their separate house details.
+func (s *GroupStore) GetWoonkaartHouses() ([]store.Group, error) {
+	var groups []store.Group
+	if err := s.db.Preload("House").Where("group_type = ?", "huis").Order("name ASC, id ASC").Find(&groups).Error; err != nil {
+		return nil, err
+	}
+	return groups, nil
 }
 
 func (s *GroupStore) GetParentGroups() (*[]store.ParentGroup, error) {
@@ -202,12 +212,29 @@ func (s *GroupStore) SaveGroup(group *store.Group, parentID uint) error {
 				return store.ErrDebtorNumberInUse
 			}
 		}
+		house := group.House
 		if group.ID == 0 {
-			if err := tx.Create(group).Error; err != nil {
+			if err := tx.Omit("House").Create(group).Error; err != nil {
 				return err
 			}
-		} else if err := tx.Save(group).Error; err != nil {
+		} else if err := tx.Omit("House").Save(group).Error; err != nil {
 			return err
+		}
+
+		if group.GroupType == "huis" {
+			if house == nil {
+				house = &store.House{}
+			}
+			house.GroupID = group.ID
+			if err := tx.Omit("Group").Save(house).Error; err != nil {
+				return err
+			}
+			group.House = house
+		} else {
+			if err := tx.Where("group_id = ?", group.ID).Delete(&store.House{}).Error; err != nil {
+				return err
+			}
+			group.House = nil
 		}
 
 		if err := tx.Where("child_id = ?", group.ID).Delete(&store.ParentGroup{}).Error; err != nil {
@@ -228,6 +255,9 @@ func (s *GroupStore) DeleteGroup(groupId string) error {
 			return err
 		}
 		if err := tx.Where("group_id = ?", groupId).Delete(&store.GroupUser{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("group_id = ?", groupId).Delete(&store.House{}).Error; err != nil {
 			return err
 		}
 		return tx.Delete(&store.Group{}, groupId).Error

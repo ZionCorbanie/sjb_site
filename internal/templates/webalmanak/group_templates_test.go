@@ -381,3 +381,82 @@ func TestAdminGroupEditorHiddenToggleAndListBadge(t *testing.T) {
 		t.Fatalf("expected unchecked hidden toggle for a new regular group")
 	}
 }
+
+func TestAdminGroupEditorRendersHouseAddressAndAmbassadorFields(t *testing.T) {
+	start := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	house := store.Group{
+		ID:        11,
+		Name:      "Fort Fox",
+		Prefix:    "Huize",
+		GroupType: "huis",
+		StartDate: start,
+		House: &store.House{
+			GroupID:         11,
+			AmbassadorHouse: true,
+			PostalCode:      "2611 CD",
+			Street:          "Oude Delft",
+			HouseNumber:     "54",
+		},
+	}
+	groups := []store.Group{house}
+	body := templatetest.Render(t, AdminGroups(NewAdminGroupListView(&groups, nil, "", ""), NewAdminGroupEditorView(&house, 0, nil, &groups)))
+	for _, want := range []string{
+		`name="street"`, `id="group-street"`, `value="Oude Delft"`,
+		`name="postal_code"`, `id="group-postal-code"`, `value="2611 CD"`,
+		`name="house_number"`, `id="group-house-number"`, `value="54"`,
+		`name="ambassador_house"`, `id="group-ambassador-house"`, "Ambassadeurshuis",
+		"Adres van het huis",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in admin house editor, got %s", want, body)
+		}
+	}
+	if strings.Contains(body, `data-group-address-field style="display: none"`) {
+		t.Fatalf("address fields should be visible for a house group")
+	}
+
+	nonHouse := store.Group{ID: 5, Name: "Activiteitencommissie", Prefix: "Com", GroupType: "commissie", StartDate: start}
+	groups = append(groups, nonHouse)
+	nonHouseBody := templatetest.Render(t, AdminGroups(NewAdminGroupListView(&groups, nil, "", ""), NewAdminGroupEditorView(&nonHouse, 0, nil, &groups)))
+	if !strings.Contains(nonHouseBody, "data-group-address-field") || !strings.Contains(nonHouseBody, "display: none") {
+		t.Fatalf("address fields should be hidden for a non-house group, got %s", nonHouseBody)
+	}
+}
+
+func TestGroupEditAndGroupProfileRenderHouseAddress(t *testing.T) {
+	start := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	house := &store.Group{
+		ID:          11,
+		Name:        "Fort Fox",
+		Prefix:      "Huize",
+		GroupType:   "huis",
+		StartDate:   start,
+		Description: "Ambassadeurshuis",
+		House: &store.House{
+			GroupID:         11,
+			AmbassadorHouse: true,
+			PostalCode:      "2611 CD",
+			Street:          "Oude Delft",
+			HouseNumber:     "54",
+		},
+	}
+	editBody := templatetest.Render(t, GroupEdit(house, nil))
+	for _, want := range []string{"Adres van het huis", "Ambassadeurshuis", `name="postal_code"`, `value="2611 CD"`, `name="street"`, `value="Oude Delft"`, `name="house_number"`, `value="54"`} {
+		if !strings.Contains(editBody, want) {
+			t.Fatalf("expected %q in house group edit page, got %s", want, editBody)
+		}
+	}
+
+	profileBody := templatetest.Render(t, Group(house, nil, false))
+	for _, want := range []string{"Oude Delft 54, 2611 CD", "https://www.openstreetmap.org/search?query=Oude+Delft+54%2C+2611+CD", "Ambassadeurshuis"} {
+		if !strings.Contains(profileBody, want) {
+			t.Fatalf("expected %q in house group profile, got %s", want, profileBody)
+		}
+	}
+
+	commission := &store.Group{ID: 5, Name: "Activiteitencommissie", Prefix: "Com", GroupType: "commissie", StartDate: start}
+	commissionEdit := templatetest.Render(t, GroupEdit(commission, nil))
+	if strings.Contains(commissionEdit, `name="postal_code"`) {
+		t.Fatalf("non-house group edit should not render house address fields")
+	}
+}

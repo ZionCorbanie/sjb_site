@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"strings"
 
+	"sjb_site/internal/address"
 	"sjb_site/internal/format"
+	"sjb_site/internal/geocoding"
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/handlers/webalmanak"
 	"sjb_site/internal/store"
@@ -21,6 +23,7 @@ type GroupHandler struct {
 	groupUserStore store.GroupUserStore
 	userStore      store.UserStore
 	activityStore  store.ActivityStore
+	geocoder       geocoding.Geocoder
 }
 
 type GroupHandlerParams struct {
@@ -28,6 +31,7 @@ type GroupHandlerParams struct {
 	GroupUserStore store.GroupUserStore
 	UserStore      store.UserStore
 	ActivityStore  store.ActivityStore
+	Geocoder       geocoding.Geocoder
 }
 
 func NewGroupHandler(params GroupHandlerParams) *GroupHandler {
@@ -36,6 +40,7 @@ func NewGroupHandler(params GroupHandlerParams) *GroupHandler {
 		groupUserStore: params.GroupUserStore,
 		userStore:      params.UserStore,
 		activityStore:  params.ActivityStore,
+		geocoder:       params.Geocoder,
 	}
 }
 
@@ -277,6 +282,34 @@ func (h *GroupHandler) saveGroup(w http.ResponseWriter, r *http.Request, groupID
 	}
 	if existing != nil {
 		group.ID = existing.ID
+	}
+	if groupType == "huis" {
+		existingHouse := &store.House{}
+		if existing != nil && existing.House != nil {
+			existingHouse = existing.House
+		}
+		previousAddress := address.FromFields(existingHouse.PostalCode, existingHouse.Street, existingHouse.HouseNumber)
+		nextAddress := previousAddress
+		if details.AddressProvided {
+			nextAddress = details.Address
+		}
+		latitude, longitude := geocoding.Resolve(r.Context(), h.geocoder, previousAddress, existingHouse.Latitude, existingHouse.Longitude, nextAddress)
+		ambassadorHouse := false
+		switch strings.ToLower(strings.TrimSpace(r.FormValue("ambassador_house"))) {
+		case "1", "on", "true", "yes":
+			ambassadorHouse = true
+		}
+		group.House = &store.House{
+			AmbassadorHouse: ambassadorHouse,
+			PostalCode:      nextAddress.PostalCode,
+			Street:          nextAddress.Street,
+			HouseNumber:     nextAddress.HouseNumber,
+			Latitude:        latitude,
+			Longitude:       longitude,
+		}
+		if existing != nil {
+			group.House.GroupID = existing.ID
+		}
 	}
 
 	if err := h.groupStore.SaveGroup(group, parentID); err != nil {

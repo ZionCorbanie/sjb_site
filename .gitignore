@@ -8,11 +8,14 @@ static/uploads/
 static/css/style.min.css
 static/css/style.css
 static/css/sweetalert2.min.css
+static/css/leaflet.css
+static/css/images/
 static/script/htmx.min.js
 static/script/response-targets.min.js
 static/script/sweetalert2.min.js
 static/script/quill.js
 static/script/quill.imageUploader.min.js
+static/script/leaflet.js
 internal/templates/**/*_templ.go
 internal/templates/*.txt
 node_modules/

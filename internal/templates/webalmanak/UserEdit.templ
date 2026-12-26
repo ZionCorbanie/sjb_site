@@ -36,7 +36,17 @@ templ UserEdit(user *store.User) {
 			/>
 			@components.InputField("Email", "email", "email", user.Email, "email", "naam@mail.com", templ.Attributes{"required": true})
 			@components.InputField("Telefoon", "phone", "phone", user.PhoneNumber, "tel", "+31 xxxxxx", templ.Attributes{"required": true})
-			@components.InputField("Adres", "address", "address", user.Adres, "text", "waar woon je?", templ.Attributes{})
+			<div class="space-y-3 rounded-md border border-stone-200 p-4">
+				<div>
+					<h2 class="text-base font-medium text-neutral-900">Adres</h2>
+					<p class="mt-1 text-sm text-neutral-500">Vul postcode, straatnaam en huisnummer in zodat je op de woonkaart verschijnt.</p>
+				</div>
+				@components.InputField("Straatnaam", "street", "street", user.Street, "text", "Oude Delft", templ.Attributes{"autocomplete": "address-line1", "maxlength": "255"})
+				<div class="grid gap-4 sm:grid-cols-2">
+					@components.InputField("Postcode", "postal_code", "postal_code", user.PostalCode, "text", "2611 AB", templ.Attributes{"autocomplete": "postal-code", "maxlength": "16"})
+					@components.InputField("Huisnummer", "house_number", "house_number", user.HouseNumber, "text", "50-52", templ.Attributes{"autocomplete": "off", "maxlength": "32"})
+				</div>
+			</div>
 			<div>
 				@components.SubmitButton("Aanpassen", templ.Attributes{})
 			</div>

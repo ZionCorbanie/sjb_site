@@ -8,7 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"sjb_site/internal/address"
 	"sjb_site/internal/format"
+	"sjb_site/internal/geocoding"
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
@@ -26,6 +28,7 @@ type GroupHandler struct {
 	GroupUserStore store.GroupUserStore
 	UserStore      store.UserStore
 	ActivityStore  store.ActivityStore
+	Geocoder       geocoding.Geocoder
 }
 
 type GroupHandlerParams struct {
@@ -33,6 +36,7 @@ type GroupHandlerParams struct {
 	GroupUserStore store.GroupUserStore
 	UserStore      store.UserStore
 	ActivityStore  store.ActivityStore
+	Geocoder       geocoding.Geocoder
 }
 
 func NewGroupHandler(params GroupHandlerParams) *GroupHandler {
@@ -41,23 +45,28 @@ func NewGroupHandler(params GroupHandlerParams) *GroupHandler {
 		GroupUserStore: params.GroupUserStore,
 		UserStore:      params.UserStore,
 		ActivityStore:  params.ActivityStore,
+		Geocoder:       params.Geocoder,
 	}
 }
 
 type GroupDetails struct {
-	Name        string
-	Prefix      string
-	Email       string
-	Website     string
-	Description string
-	StartDate   time.Time
-	EndDate     time.Time
+	Name            string
+	Prefix          string
+	Email           string
+	Website         string
+	Description     string
+	StartDate       time.Time
+	EndDate         time.Time
+	Address         address.Address
+	AddressProvided bool
 }
 
 type GroupEditableDetails struct {
-	Email       string
-	Website     string
-	Description string
+	Email           string
+	Website         string
+	Description     string
+	Address         address.Address
+	AddressProvided bool
 }
 
 func parseGroupEditableDetails(r *http.Request) (GroupEditableDetails, error) {
@@ -76,10 +85,19 @@ func parseGroupEditableDetails(r *http.Request) (GroupEditableDetails, error) {
 		return GroupEditableDetails{}, errors.New("De beschrijving mag maximaal 2048 tekens bevatten.")
 	}
 
+	structuredAddress, addressProvided := address.FromRequest(r)
+	if addressProvided {
+		if err := structuredAddress.Validate(); err != nil {
+			return GroupEditableDetails{}, err
+		}
+	}
+
 	return GroupEditableDetails{
-		Email:       email,
-		Website:     website,
-		Description: description,
+		Email:           email,
+		Website:         website,
+		Description:     description,
+		Address:         structuredAddress,
+		AddressProvided: addressProvided,
 	}, nil
 }
 
@@ -126,13 +144,15 @@ func ParseGroupDetails(r *http.Request) (GroupDetails, error) {
 	}
 
 	return GroupDetails{
-		Name:        name,
-		Prefix:      prefix,
-		Email:       editable.Email,
-		Website:     editable.Website,
-		Description: editable.Description,
-		StartDate:   startDate,
-		EndDate:     endDate,
+		Name:            name,
+		Prefix:          prefix,
+		Email:           editable.Email,
+		Website:         editable.Website,
+		Description:     editable.Description,
+		StartDate:       startDate,
+		EndDate:         endDate,
+		Address:         editable.Address,
+		AddressProvided: editable.AddressProvided,
 	}, nil
 }
 
@@ -320,6 +340,27 @@ func (h *GroupHandler) Update(w http.ResponseWriter, r *http.Request) {
 		Description:  details.Description,
 		Image:        image,
 		DebtorNumber: group.DebtorNumber,
+	}
+	if group.GroupType == "huis" {
+		existingHouse := group.House
+		if existingHouse == nil {
+			existingHouse = &store.House{}
+		}
+		nextAddress := address.FromFields(existingHouse.PostalCode, existingHouse.Street, existingHouse.HouseNumber)
+		if details.AddressProvided {
+			nextAddress = details.Address
+		}
+		previousAddress := address.FromFields(existingHouse.PostalCode, existingHouse.Street, existingHouse.HouseNumber)
+		latitude, longitude := geocoding.Resolve(r.Context(), h.Geocoder, previousAddress, existingHouse.Latitude, existingHouse.Longitude, nextAddress)
+		updated.House = &store.House{
+			GroupID:         group.ID,
+			AmbassadorHouse: existingHouse.AmbassadorHouse,
+			PostalCode:      nextAddress.PostalCode,
+			Street:          nextAddress.Street,
+			HouseNumber:     nextAddress.HouseNumber,
+			Latitude:        latitude,
+			Longitude:       longitude,
+		}
 	}
 	if err := h.GroupStore.SaveGroup(updated, parentID); err != nil {
 		http.Error(w, "Error updating group", http.StatusInternalServerError)

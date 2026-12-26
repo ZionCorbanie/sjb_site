@@ -8,7 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"sjb_site/internal/address"
 	"sjb_site/internal/format"
+	"sjb_site/internal/geocoding"
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/hash"
 	"sjb_site/internal/middleware"
@@ -27,6 +29,7 @@ type UserHandler struct {
 	roleStore     store.RoleStore
 	activityStore store.ActivityStore
 	passwordHash  hash.PasswordHash
+	geocoder      geocoding.Geocoder
 }
 
 type UserHandlerParams struct {
@@ -34,6 +37,7 @@ type UserHandlerParams struct {
 	RoleStore     store.RoleStore
 	ActivityStore store.ActivityStore
 	PasswordHash  hash.PasswordHash
+	Geocoder      geocoding.Geocoder
 }
 
 func NewUserHandler(params UserHandlerParams) *UserHandler {
@@ -42,6 +46,7 @@ func NewUserHandler(params UserHandlerParams) *UserHandler {
 		roleStore:     params.RoleStore,
 		activityStore: params.ActivityStore,
 		passwordHash:  params.PasswordHash,
+		geocoder:      params.Geocoder,
 	}
 }
 
@@ -211,7 +216,6 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	email := r.FormValue("email")
-	address := r.FormValue("address")
 	phone := r.FormValue("phone")
 	firstname := r.FormValue("firstname")
 	lastname := r.FormValue("lastname")
@@ -221,6 +225,15 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, components.StatusMessage(errors.New("Voornaam, achternaam, email en telefoon zijn verplicht"), ""))
 		return
 	}
+
+	structuredAddress, addressProvided := address.FromRequest(r)
+	if addressProvided {
+		if err := structuredAddress.Validate(); err != nil {
+			handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, components.StatusMessage(err, ""))
+			return
+		}
+	}
+	legacyAddress, legacyProvided := address.FormValue(r, "address")
 
 	password := r.FormValue("password")
 	passwordConfirm := r.FormValue("password_confirm")
@@ -274,7 +287,6 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 	userPatch := store.User{
 		ID:                uint(userID),
 		Email:             email,
-		Adres:             address,
 		PhoneNumber:       phone,
 		FirstName:         firstname,
 		LastName:          lastname,
@@ -282,6 +294,21 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		Password:          hashedPassword,
 		DebtorNumber:      debtorNumber,
 		ClearDebtorNumber: clearDebtorNumber,
+	}
+	switch {
+	case addressProvided:
+		previous := address.FromFields(oldUser.PostalCode, oldUser.Street, oldUser.HouseNumber)
+		latitude, longitude := geocoding.Resolve(r.Context(), h.geocoder, previous, oldUser.Latitude, oldUser.Longitude, structuredAddress)
+		userPatch.PostalCode = structuredAddress.PostalCode
+		userPatch.Street = structuredAddress.Street
+		userPatch.HouseNumber = structuredAddress.HouseNumber
+		userPatch.Adres = structuredAddress.String()
+		userPatch.Latitude = latitude
+		userPatch.Longitude = longitude
+		userPatch.AddressPresent = true
+	case legacyProvided:
+		userPatch.Adres = strings.TrimSpace(legacyAddress)
+		userPatch.AddressPresent = true
 	}
 
 	newImage, uploaded, err := handlers.SaveUploadedImage(r, "image", "user", oldUser.Image)

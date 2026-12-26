@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"sjb_site/internal/geocoding"
 	"sjb_site/internal/handlers/handlertest"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
@@ -917,5 +918,58 @@ func TestPublicJaarclubsAndCommissiesFilterHiddenAndExtra(t *testing.T) {
 		if strings.Contains(jaarclubsBody, forbidden) {
 			t.Fatalf("did not expect %q in jaarclubs page", forbidden)
 		}
+	}
+}
+
+func TestGroupUpdateByChairUpdatesHouseAddressAndPreservesAmbassadorFlag(t *testing.T) {
+	lat, lon := 52.0083, 4.3583
+	group := publicGroupFixture()
+	group.GroupType = "huis"
+	group.House = &store.House{
+		GroupID:         5,
+		AmbassadorHouse: true,
+		PostalCode:      "2611 BC",
+		Street:          "Oude Delft",
+		HouseNumber:     "71B",
+		Latitude:        &lat,
+		Longitude:       &lon,
+	}
+	chair := &store.User{ID: 7, FirstName: "Emma", LastName: "Smit", UserType: "lid"}
+	groupStore := &stubPublicGroupStore{group: group}
+	groupUserStore := &stubPublicGroupUserStore{members: []store.GroupUser{{GroupID: 5, UserID: 7, Status: "lid", Function: "voorzitter"}}}
+	geocoder := &stubGeocoder{coord: geocoding.Coordinates{Latitude: 52.0094827, Longitude: 4.3579335}}
+	handler := NewGroupHandler(GroupHandlerParams{
+		GroupStore:     groupStore,
+		GroupUserStore: groupUserStore,
+		ActivityStore:  &handlertest.ActivityStore{},
+		Geocoder:       geocoder,
+	})
+
+	req := groupMultipartRequest(t, http.MethodPatch, "/webalmanak/groep/5/edit", map[string]string{
+		"email":        "huis@sjb.local",
+		"website":      "https://sjb.local/huis",
+		"description":  "Bijgewerkt huis",
+		"postal_code":  "2611 cd",
+		"street":       "Oude Delft",
+		"house_number": "54",
+	})
+	req = req.WithContext(context.WithValue(req.Context(), middleware.UserKey, chair))
+	rec := httptest.NewRecorder()
+	handler.Update(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(groupStore.saved) != 1 {
+		t.Fatalf("expected 1 saved group, got %d", len(groupStore.saved))
+	}
+	saved := groupStore.saved[0]
+	if saved.House == nil || !saved.House.AmbassadorHouse || saved.House.PostalCode != "2611 CD" || saved.House.Street != "Oude Delft" || saved.House.HouseNumber != "54" {
+		t.Fatalf("unexpected updated house details: %+v", saved.House)
+	}
+	if saved.House.Latitude == nil || *saved.House.Latitude != 52.0094827 || saved.House.Longitude == nil || *saved.House.Longitude != 4.3579335 {
+		t.Fatalf("unexpected updated house coordinates: %+v", saved.House)
+	}
+	if len(geocoder.calls) != 1 {
+		t.Fatalf("expected 1 geocoder call, got %+v", geocoder.calls)
 	}
 }

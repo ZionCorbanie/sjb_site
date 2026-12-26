@@ -14,6 +14,16 @@ templ GroupEdit(group *store.Group, members []store.GroupUser) {
 		if image == "" {
 			image = "/static/img/placeholder-group.png"
 		}
+		housePostalCode := ""
+		houseStreet := ""
+		houseNumber := ""
+		ambassadorHouse := false
+		if group.House != nil {
+			housePostalCode = group.House.PostalCode
+			houseStreet = group.House.Street
+			houseNumber = group.House.HouseNumber
+			ambassadorHouse = group.House.AmbassadorHouse
+		}
 	}}
 	<div id="group-edit" class="space-y-6">
 		<div class="flex flex-wrap items-start justify-between gap-3 border-b border-stone-200 pb-2">
@@ -63,6 +73,22 @@ templ GroupEdit(group *store.Group, members []store.GroupUser) {
 						@components.InputField("Website", "website", "group-edit-website", group.Website, "text", "https://...", templ.Attributes{"maxlength": "255"})
 					</div>
 					@components.TextareaField("Beschrijving", "description", "group-edit-description", group.Description, "Korte omschrijving van de groep", 4, templ.Attributes{"maxlength": "2048"})
+					if group.GroupType == "huis" {
+						<div class="space-y-3 rounded-md border border-stone-200 p-4">
+							<div>
+								<h2 class="text-base font-medium text-neutral-900">Adres van het huis</h2>
+								<p class="mt-1 text-sm text-neutral-500">Vul postcode, straatnaam en huisnummer in voor de woonkaart.</p>
+								if ambassadorHouse {
+									<p class="mt-1 text-xs font-medium text-amber-700">Ambassadeurshuis</p>
+								}
+							</div>
+							@components.InputField("Straatnaam", "street", "group-edit-street", houseStreet, "text", "Oude Delft", templ.Attributes{"autocomplete": "off", "maxlength": "255"})
+							<div class="grid gap-4 sm:grid-cols-2">
+								@components.InputField("Postcode", "postal_code", "group-edit-postal-code", housePostalCode, "text", "2611 AB", templ.Attributes{"autocomplete": "off", "maxlength": "16"})
+								@components.InputField("Huisnummer", "house_number", "group-edit-house-number", houseNumber, "text", "50-52", templ.Attributes{"autocomplete": "off", "maxlength": "32"})
+							</div>
+						</div>
+					}
 					<div class="pt-1">
 						@components.SubmitButton("Wijzigingen opslaan", templ.Attributes{})
 					</div>

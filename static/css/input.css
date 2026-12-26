@@ -127,3 +127,100 @@
 .music-track[data-active="true"] {
   background-color: rgb(254 242 242 / 0.7);
 }
+
+/* Woonkaart: OpenStreetMap/Leaflet en eigen markericonen. */
+.woonkaart-map {
+  z-index: 0;
+  isolation: isolate;
+  background-color: #e7e5e4;
+}
+
+.woonkaart-div-icon {
+  background: transparent;
+  border: 0;
+}
+
+.woonkaart-div-icon > svg {
+  display: block;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35));
+  transition: transform 150ms ease;
+}
+
+.woonkaart-div-icon:hover > svg {
+  transform: scale(1.08);
+}
+
+.woonkaart-sjb-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 4px;
+  border: 2px solid #dc2626;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.3);
+  transition: transform 150ms ease;
+}
+
+.woonkaart-div-icon:hover .woonkaart-sjb-logo {
+  transform: scale(1.08);
+}
+
+.woonkaart-sjb-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.woonkaart-popup {
+  display: flex;
+  min-width: 10rem;
+  flex-direction: column;
+  gap: 0.2rem;
+  color: #1c1917;
+  font-family: inherit;
+}
+
+.woonkaart-popup-kind {
+  color: #78716c;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.woonkaart-popup-name {
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.woonkaart-popup-link {
+  margin-top: 0.2rem;
+  color: #b91c1c;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.woonkaart-popup-link:hover {
+  color: #7f1d1d;
+}
+
+.woonkaart-map .leaflet-popup-content-wrapper {
+  border-radius: 0.75rem;
+}
+
+.woonkaart-map .leaflet-popup-content {
+  margin: 0.8rem 0.9rem;
+  line-height: 1.35;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .woonkaart-div-icon > svg,
+  .woonkaart-sjb-logo {
+    transition: none;
+  }
+}

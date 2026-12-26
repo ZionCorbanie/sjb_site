@@ -120,7 +120,7 @@ func (s *UserStore) SearchDirectory(search string) (*[]store.DirectoryEntry, err
 	entries := make(map[uint]*store.DirectoryEntry)
 	directMatches := make(map[uint]bool)
 
-	personSearch := "CONCAT_WS(' ', COALESCE(first_name, ''), COALESCE(last_name, ''), COALESCE(username, ''), COALESCE(email, ''), COALESCE(phone_number, ''), COALESCE(adres, ''))"
+	personSearch := "CONCAT_WS(' ', COALESCE(first_name, ''), COALESCE(last_name, ''), COALESCE(username, ''), COALESCE(email, ''), COALESCE(phone_number, ''), COALESCE(adres, ''), COALESCE(postal_code, ''), COALESCE(street, ''), COALESCE(house_number, ''))"
 	personQuery := s.db.Model(&store.User{})
 	for _, token := range tokens {
 		personQuery = personQuery.Where("LOCATE(LOWER(?), LOWER("+personSearch+")) > 0", token)
@@ -252,6 +252,20 @@ func containsGroup(groups []store.Group, id uint) bool {
 	return false
 }
 
+// GetWoonkaartMembers returns all members who are not marked as old members.
+// Ended memberships are filtered by the woonkaart view using EndDate.
+func (s *UserStore) GetWoonkaartMembers() ([]store.User, error) {
+	var users []store.User
+	err := s.db.
+		Where("user_type <> ?", "oud_lid").
+		Order("first_name ASC, last_name ASC, id ASC").
+		Find(&users).Error
+	if err != nil {
+		return nil, err
+	}
+	return users, nil
+}
+
 func (s *UserStore) PatchUser(user store.User) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		if user.ClearDebtorNumber {
@@ -288,7 +302,20 @@ func (s *UserStore) PatchUser(user store.User) error {
 				return err
 			}
 		}
-		return tx.Model(&store.User{}).Where("id = ?", user.ID).Updates(user).Error
+		if err := tx.Model(&store.User{}).Where("id = ?", user.ID).Updates(user).Error; err != nil {
+			return err
+		}
+		if user.AddressPresent {
+			return tx.Model(&store.User{}).Where("id = ?", user.ID).Updates(map[string]any{
+				"adres":        user.Adres,
+				"postal_code":  user.PostalCode,
+				"street":       user.Street,
+				"house_number": user.HouseNumber,
+				"latitude":     user.Latitude,
+				"longitude":    user.Longitude,
+			}).Error
+		}
+		return nil
 	})
 }
 

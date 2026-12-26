@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"sjb_site/internal/address"
+	"sjb_site/internal/geocoding"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 
@@ -322,6 +324,20 @@ func newAdminGroupTestHandler(groupStore store.GroupStore, groupUserStore store.
 	})
 }
 
+type adminStubGeocoder struct {
+	calls []address.Address
+	coord geocoding.Coordinates
+	err   error
+}
+
+func (s *adminStubGeocoder) Geocode(ctx context.Context, addr address.Address) (geocoding.Coordinates, error) {
+	s.calls = append(s.calls, addr)
+	if s.err != nil {
+		return geocoding.Coordinates{}, s.err
+	}
+	return s.coord, nil
+}
+
 func TestAdminGroupCreateUnderUmbrella(t *testing.T) {
 	groupStore := &stubAdminGroupStore{groups: []store.Group{
 		{ID: 1, Name: "Feestcommissie", GroupType: "overkoepelend"},
@@ -386,6 +402,162 @@ func TestAdminGroupCreateUnderUmbrella(t *testing.T) {
 	entry := activityStore.entries[0]
 	if entry.EntityType != "group" || entry.Action != "created" || entry.EntityID != saved.Group.ID || !strings.Contains(entry.Summary, "Activiteitencommissie") {
 		t.Fatalf("unexpected activity entry: %+v", entry)
+	}
+}
+
+func TestAdminGroupCreateHouseStoresSeparateHouseRecord(t *testing.T) {
+	groupStore := &stubAdminGroupStore{}
+	geocoder := &adminStubGeocoder{coord: geocoding.Coordinates{Latitude: 52.0094827, Longitude: 4.3579335}}
+	handler := NewGroupHandler(GroupHandlerParams{
+		GroupStore:     groupStore,
+		GroupUserStore: &stubAdminGroupUserStore{},
+		UserStore:      &stubAdminUserStore{},
+		ActivityStore:  &stubAdminActivityStore{},
+		Geocoder:       geocoder,
+	})
+	req := promoFormRequest(t, http.MethodPost, "/admin/groepen", map[string]string{
+		"name":             "Fort Fox",
+		"group_type":       "huis",
+		"start_date":       "2026-09-01",
+		"postal_code":      "2611 cd",
+		"street":           "Oude Delft",
+		"house_number":     "54",
+		"ambassador_house": "1",
+	})
+	req = withAdminGroupUser(req, &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"})
+	rec := httptest.NewRecorder()
+	handler.Create(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(groupStore.saved) != 1 {
+		t.Fatalf("expected 1 saved group, got %d", len(groupStore.saved))
+	}
+	saved := groupStore.saved[0].Group
+	if saved.GroupType != "huis" || saved.House == nil {
+		t.Fatalf("expected house details to be stored separately, got %+v", saved)
+	}
+	if saved.House.AmbassadorHouse != true || saved.House.PostalCode != "2611 CD" || saved.House.Street != "Oude Delft" || saved.House.HouseNumber != "54" {
+		t.Fatalf("unexpected house record: %+v", saved.House)
+	}
+	if saved.House.Latitude == nil || saved.House.Longitude == nil || *saved.House.Latitude != 52.0094827 || *saved.House.Longitude != 4.3579335 {
+		t.Fatalf("unexpected house coordinates: %+v", saved.House)
+	}
+	if len(geocoder.calls) != 1 || geocoder.calls[0] != (address.Address{PostalCode: "2611 CD", Street: "Oude Delft", HouseNumber: "54"}) {
+		t.Fatalf("unexpected geocoder calls: %+v", geocoder.calls)
+	}
+
+	// Non-house groups never receive a house record, even when address fields
+	// happen to be present in the form.
+	nonHouseStore := &stubAdminGroupStore{}
+	geocoder.calls = nil
+	handler = NewGroupHandler(GroupHandlerParams{
+		GroupStore:     nonHouseStore,
+		GroupUserStore: &stubAdminGroupUserStore{},
+		UserStore:      &stubAdminUserStore{},
+		ActivityStore:  &stubAdminActivityStore{},
+		Geocoder:       geocoder,
+	})
+	req = promoFormRequest(t, http.MethodPost, "/admin/groepen", map[string]string{
+		"name":             "Activiteitencommissie",
+		"group_type":       "commissie",
+		"start_date":       "2026-09-01",
+		"postal_code":      "2611 CD",
+		"street":           "Oude Delft",
+		"house_number":     "54",
+		"ambassador_house": "1",
+	})
+	req = withAdminGroupUser(req, &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"})
+	rec = httptest.NewRecorder()
+	handler.Create(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for non-house group, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(nonHouseStore.saved) != 1 || nonHouseStore.saved[0].Group.House != nil {
+		t.Fatalf("non-house group should not have house details: %+v", nonHouseStore.saved)
+	}
+	if len(geocoder.calls) != 0 {
+		t.Fatalf("non-house group address should not be geocoded: %+v", geocoder.calls)
+	}
+}
+
+func TestAdminGroupUpdateHousePreservesDetailsAndAmbassadorFlag(t *testing.T) {
+	lat, lon := 52.0083, 4.3583
+	groupStore := &stubAdminGroupStore{groups: []store.Group{{
+		ID:        5,
+		Name:      "Huis aan de Oude Delft",
+		Prefix:    "Huize",
+		GroupType: "huis",
+		House: &store.House{
+			GroupID:         5,
+			AmbassadorHouse: true,
+			PostalCode:      "2611 BC",
+			Street:          "Oude Delft",
+			HouseNumber:     "71B",
+			Latitude:        &lat,
+			Longitude:       &lon,
+		},
+	}}}
+	geocoder := &adminStubGeocoder{coord: geocoding.Coordinates{Latitude: 52.0094827, Longitude: 4.3579335}}
+	handler := NewGroupHandler(GroupHandlerParams{
+		GroupStore:     groupStore,
+		GroupUserStore: &stubAdminGroupUserStore{},
+		UserStore:      &stubAdminUserStore{},
+		ActivityStore:  &stubAdminActivityStore{},
+		Geocoder:       geocoder,
+	})
+	req := promoFormRequest(t, http.MethodPut, "/admin/groepen/5", map[string]string{
+		"name":             "Huis aan de Oude Delft",
+		"group_type":       "huis",
+		"start_date":       "2026-09-01",
+		"postal_code":      "2611 cd",
+		"street":           "Oude Delft",
+		"house_number":     "54",
+		"ambassador_house": "1",
+	})
+	req = withChiParams(req, map[string]string{"groupId": "5"})
+	req = withAdminGroupUser(req, &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"})
+	rec := httptest.NewRecorder()
+	handler.Update(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(groupStore.saved) != 1 {
+		t.Fatalf("expected 1 saved group, got %d", len(groupStore.saved))
+	}
+	house := groupStore.saved[0].Group.House
+	if house == nil || house.GroupID != 5 || !house.AmbassadorHouse || house.Street != "Oude Delft" || house.HouseNumber != "54" || house.PostalCode != "2611 CD" {
+		t.Fatalf("unexpected updated house: %+v", house)
+	}
+	if house.Latitude == nil || *house.Latitude != 52.0094827 || house.Longitude == nil || *house.Longitude != 4.3579335 {
+		t.Fatalf("unexpected updated house coordinates: %+v", house)
+	}
+
+	// Saving a house with an unchanged address keeps its coordinates without
+	// calling the geocoder again.
+	geocoder.calls = nil
+	unchangedReq := promoFormRequest(t, http.MethodPut, "/admin/groepen/5", map[string]string{
+		"name":             "Huis aan de Oude Delft",
+		"group_type":       "huis",
+		"start_date":       "2026-09-01",
+		"postal_code":      house.PostalCode,
+		"street":           house.Street,
+		"house_number":     house.HouseNumber,
+		"ambassador_house": "1",
+	})
+	unchangedReq = withChiParams(unchangedReq, map[string]string{"groupId": "5"})
+	unchangedReq = withAdminGroupUser(unchangedReq, &store.User{ID: 4, FirstName: "Sanne", LastName: "Bakker"})
+	groupStore.saved = nil
+	rec = httptest.NewRecorder()
+	handler.Update(rec, unchangedReq)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on unchanged address, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(geocoder.calls) != 0 {
+		t.Fatalf("unchanged house address should not be geocoded again: %+v", geocoder.calls)
+	}
+	if len(groupStore.saved) != 1 || groupStore.saved[0].Group.House == nil || *groupStore.saved[0].Group.House.Latitude != 52.0094827 {
+		t.Fatalf("expected existing house coordinates to be preserved: %+v", groupStore.saved)
 	}
 }
 

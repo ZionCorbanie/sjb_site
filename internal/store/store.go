@@ -24,12 +24,21 @@ type User struct {
 	EndDate      time.Time `json:"end_date"`
 	UserType     string    `json:"user_type" gorm:"type:enum('admin','lid','oud_lid');default:lid"`
 	Adres        string    `json:"adres" gorm:"type:varchar(255)"`
+	PostalCode   string    `json:"postal_code" gorm:"type:varchar(16)"`
+	Street       string    `json:"street" gorm:"type:varchar(255)"`
+	HouseNumber  string    `json:"house_number" gorm:"type:varchar(32)"`
+	Latitude     *float64  `json:"latitude" gorm:"type:double"`
+	Longitude    *float64  `json:"longitude" gorm:"type:double"`
 	PhoneNumber  string    `json:"phone_number" gorm:"type:varchar(255)"`
 	Image        string    `json:"image" gorm:"type:varchar(255);default:'/static/img/placeholder-150x150.png'"`
 	DebtorNumber *uint     `gorm:"uniqueIndex" json:"debtor_number"`
 	// ClearDebtorNumber is a form helper; it clears the nullable debtor number
 	// in PatchUser without affecting other updates.
 	ClearDebtorNumber bool `gorm:"-" json:"-"`
+	// AddressPresent tells PatchUser to persist/clear the structured address
+	// and coordinates, including empty values, without affecting partial
+	// patches such as role-only updates.
+	AddressPresent bool `gorm:"-" json:"-"`
 }
 
 type Session struct {
@@ -74,6 +83,22 @@ type Group struct {
 	Image        string    `json:"image" gorm:"type:varchar(255);default:'/static/img/placeholder-group.png'"`
 	Prefix       string    `json:"prefix" gorm:"type:varchar(20)"`
 	DebtorNumber *uint     `gorm:"uniqueIndex" json:"debtor_number"`
+	House        *House    `gorm:"foreignKey:GroupID" json:"house,omitempty"`
+}
+
+// House holds the extra data that only house groups have: the structured
+// address used for the woonkaart, geocoded coordinates and whether the house
+// is an ambassador house. Keeping it separate avoids adding these columns to
+// every non-house group.
+type House struct {
+	GroupID         uint     `gorm:"primaryKey;autoIncrement:false" json:"group_id"`
+	Group           Group    `gorm:"foreignKey:GroupID;constraint:OnDelete:CASCADE" json:"-"`
+	AmbassadorHouse bool     `json:"ambassador_house" gorm:"not null;default:false"`
+	PostalCode      string   `json:"postal_code" gorm:"type:varchar(16)"`
+	Street          string   `json:"street" gorm:"type:varchar(255)"`
+	HouseNumber     string   `json:"house_number" gorm:"type:varchar(32)"`
+	Latitude        *float64 `json:"latitude" gorm:"type:double"`
+	Longitude       *float64 `json:"longitude" gorm:"type:double"`
 }
 
 // IsPubliclyVisible reports whether a group may appear in the public

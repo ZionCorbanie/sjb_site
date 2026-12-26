@@ -219,6 +219,7 @@
     if (groupTypeSelect) {
       var form = closest(groupTypeSelect, "form") || document;
       setVisible(form.querySelector("[data-group-parent-field]"), groupTypeSelect.value !== "overkoepelend");
+      setVisible(form.querySelector("[data-group-address-field]"), groupTypeSelect.value === "huis");
       var hiddenCheckbox = form.querySelector("[data-group-hidden]");
       if (hiddenCheckbox) {
         var isExtra = groupTypeSelect.value === "extra";

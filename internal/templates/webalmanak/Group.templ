@@ -2,7 +2,9 @@ package webalmanak
 
 import (
 	"fmt"
+	"net/url"
 
+	"sjb_site/internal/address"
 	"sjb_site/internal/format"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
@@ -10,6 +12,10 @@ import (
 )
 
 templ Group(group *store.Group, users *[]store.GroupUser, isVoorzitter bool) {
+	{{ groupAddress := "" }}
+	if group.House != nil {
+		{{ groupAddress = address.Format(group.House.PostalCode, group.House.Street, group.House.HouseNumber, "") }}
+	}
 	<div class="flex flex-row justify-between">
 		<div class="mb-8">
 			<p class="mb-8">{ group.Description }</p>
@@ -19,6 +25,12 @@ templ Group(group *store.Group, users *[]store.GroupUser, isVoorzitter bool) {
 				}
 				if group.Website != "" {
 					@components.DetailLink("size-6 icon-[tabler--world]", group.Website, group.Website)
+				}
+				if group.GroupType == "huis" && group.House != nil && group.House.AmbassadorHouse {
+					@components.DetailText("size-6 text-amber-600 icon-[material-symbols-light--home]", "Ambassadeurshuis")
+				}
+				if groupAddress != "" {
+					@components.DetailLink("size-6 icon-[fluent--home-24-regular]", fmt.Sprintf("https://www.openstreetmap.org/search?query=%s", url.QueryEscape(groupAddress)), groupAddress)
 				}
 				@components.DetailText("size-6 icon-[ic--round-hourglass-top]", group.StartDate.Format("02/01/2006"))
 				if !group.EndDate.IsZero() {

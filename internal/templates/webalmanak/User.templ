@@ -2,7 +2,9 @@ package webalmanak
 
 import (
 	"fmt"
+	"net/url"
 
+	"sjb_site/internal/address"
 	"sjb_site/internal/format"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
@@ -11,6 +13,7 @@ import (
 
 templ User(User *store.User, Groups *[]store.GroupUser) {
 	{{ currentUser := middleware.GetUser(ctx) }}
+	{{ addressText := address.Format(User.PostalCode, User.Street, User.HouseNumber, User.Adres) }}
 	<div class="flex flex-col-reverse justify-between lg:flex-row">
 		<div class="flex flex-col lg:flex-row lg:space-x-8">
 			@components.Avatar(User.Image, fmt.Sprintf("Foto van %s", User.Username), "size-48 shrink-0")
@@ -24,7 +27,9 @@ templ User(User *store.User, Groups *[]store.GroupUser) {
 					}
 					@components.DetailLink("size-6 icon-[mdi--email-outline]", "mailto:"+User.Email, User.Email)
 					@components.DetailLink("size-6 icon-[mdi--phone]", "tel:"+User.PhoneNumber, User.PhoneNumber)
-					@components.DetailLink("size-6 icon-[fluent--home-24-regular]", fmt.Sprintf("https://maps.google.com/?q=%s", User.Adres), User.Adres)
+					if addressText != "" {
+						@components.DetailLink("size-6 icon-[fluent--home-24-regular]", fmt.Sprintf("https://www.openstreetmap.org/search?query=%s", url.QueryEscape(addressText)), addressText)
+					}
 				</div>
 
 				<div class="mt-5 flex flex-col">

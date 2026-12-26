@@ -5,6 +5,7 @@ import (
 	"time"
 
 	beerdomain "sjb_site/internal/beer"
+	"sjb_site/internal/geocoding"
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/handlers/admin"
 	afschrijfhandler "sjb_site/internal/handlers/afschrijfmap"
@@ -17,6 +18,7 @@ import (
 	musichandler "sjb_site/internal/handlers/music"
 	"sjb_site/internal/handlers/pages"
 	"sjb_site/internal/handlers/webalmanak"
+	woonkaarthandler "sjb_site/internal/handlers/woonkaart"
 	"sjb_site/internal/hash"
 	"sjb_site/internal/mail"
 	mediafiles "sjb_site/internal/media"
@@ -41,6 +43,7 @@ type routerDeps struct {
 	mediaFiles         *mediafiles.Service
 	mediaProcessor     mediafiles.AlbumEnqueuer
 	bromtolThumbnailer mediafiles.PDFThumbnailer
+	geocoder           geocoding.Geocoder
 }
 
 // newRouter builds the full route tree. Routes are grouped by access level:
@@ -201,10 +204,15 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 			Mailer:        d.mailer,
 			AppBaseURL:    d.appBaseURL,
 		})
+		woonkaartHandler := woonkaarthandler.NewHandler(woonkaarthandler.HandlerParams{
+			MemberStore: s.users,
+			HouseStore:  s.groups,
+		})
 
 		r.Route("/leden", func(r chi.Router) {
 			r.Get("/", handlers.StaticPage(pagetemplates.MemberHubPage()))
 			r.Get("/help", handlers.StaticPage(pagetemplates.MemberHelpPage()))
+			r.Get("/woonkaart", woonkaartHandler.Index)
 			r.Get("/downloads", downloadMemberHandler.Index)
 			r.Get("/downloads/bestand/{downloadId}", downloadMemberHandler.File)
 			r.Route("/afschrijfmap", func(r chi.Router) {
@@ -345,6 +353,7 @@ func registerWebalmanakRoutes(r chi.Router, d routerDeps) {
 				UserStore:      s.users,
 				GroupUserStore: s.groupUsers,
 				ActivityStore:  s.activity,
+				Geocoder:       d.geocoder,
 			})
 			r.Get("/", handler.List)
 			r.Post("/", handler.Search)
@@ -359,6 +368,7 @@ func registerWebalmanakRoutes(r chi.Router, d routerDeps) {
 			GroupUserStore: s.groupUsers,
 			UserStore:      s.users,
 			ActivityStore:  s.activity,
+			Geocoder:       d.geocoder,
 		})
 		r.Route("/jaarclubs", func(r chi.Router) {
 			r.Get("/", webalmanak.NewJaarclubsHandler(webalmanak.GetJaarclubsHandlerParams{GroupStore: s.groups}).ServeHTTP)
@@ -598,6 +608,7 @@ func registerAdminPeopleRoutes(r chi.Router, d routerDeps) {
 			RoleStore:     s.roles,
 			ActivityStore: s.activity,
 			PasswordHash:  d.passwordHash,
+			Geocoder:      d.geocoder,
 		})
 		r.Get("/", handler.List)
 		r.Post("/", handler.Search)
@@ -615,6 +626,7 @@ func registerAdminPeopleRoutes(r chi.Router, d routerDeps) {
 			GroupUserStore: s.groupUsers,
 			UserStore:      s.users,
 			ActivityStore:  s.activity,
+			Geocoder:       d.geocoder,
 		})
 		r.Get("/", handler.List)
 		r.Post("/", handler.Create)

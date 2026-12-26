@@ -154,6 +154,9 @@ templ adminGroupListRow(item AdminGroupListItem) {
 			if !item.Group.IsPubliclyVisible() {
 				<span> · Verborgen</span>
 			}
+			if item.Group.House != nil && item.Group.House.AmbassadorHouse {
+				<span> · Ambassadeurshuis</span>
+			}
 			if item.ParentName != "" {
 				<span> · Onder { item.ParentName }</span>
 			}
@@ -205,6 +208,10 @@ templ adminGroupForm(view AdminGroupEditorView) {
 		debtorNumber := ""
 		groupType := "commissie"
 		hidden := false
+		postalCode := ""
+		street := ""
+		houseNumber := ""
+		ambassadorHouse := false
 		submitLabel := "Groep aanmaken"
 		formAttrs := templ.Attributes{
 			"hx-post": "/admin/groepen",
@@ -230,6 +237,12 @@ templ adminGroupForm(view AdminGroupEditorView) {
 			if view.Group.GroupType != "" {
 				groupType = view.Group.GroupType
 			}
+			if view.Group.House != nil {
+				postalCode = view.Group.House.PostalCode
+				street = view.Group.House.Street
+				houseNumber = view.Group.House.HouseNumber
+				ambassadorHouse = view.Group.House.AmbassadorHouse
+			}
 			hidden = view.Group.Hidden
 			submitLabel = "Groep opslaan"
 			formAttrs = templ.Attributes{
@@ -239,6 +252,10 @@ templ adminGroupForm(view AdminGroupEditorView) {
 		parentFieldStyle := ""
 		if groupType == "overkoepelend" {
 			parentFieldStyle = "display: none"
+		}
+		addressFieldStyle := ""
+		if groupType != "huis" {
+			addressFieldStyle = "display: none"
 		}
 		if groupType == "extra" {
 			hidden = true
@@ -305,6 +322,18 @@ templ adminGroupForm(view AdminGroupEditorView) {
 				@components.InputField("Einddatum", "end_date", "group-end-date", endDate, "date", "", templ.Attributes{})
 			</div>
 			<p class="-mt-2 text-xs text-neutral-500">Laat de einddatum leeg zolang de groep actief is.</p>
+			<div class="space-y-3 rounded-md border border-stone-200 p-4" data-group-address-field style={ addressFieldStyle }>
+				<div>
+					<h3 class="text-sm font-medium text-neutral-900">Adres van het huis</h3>
+					<p class="mt-1 text-xs text-neutral-500">Alleen voor het groepstype Huizen. Vul postcode, straatnaam en huisnummer in om het huis op de woonkaart te tonen.</p>
+				</div>
+				@components.InputField("Straatnaam", "street", "group-street", street, "text", "Oude Delft", templ.Attributes{"autocomplete": "off", "maxlength": "255"})
+				<div class="grid gap-4 sm:grid-cols-2">
+					@components.InputField("Postcode", "postal_code", "group-postal-code", postalCode, "text", "2611 AB", templ.Attributes{"autocomplete": "off", "maxlength": "16"})
+					@components.InputField("Huisnummer", "house_number", "group-house-number", houseNumber, "text", "50-52", templ.Attributes{"autocomplete": "off", "maxlength": "32"})
+				</div>
+				@components.CheckboxField("Ambassadeurshuis", "ambassador_house", "group-ambassador-house", ambassadorHouse, templ.Attributes{"value": "1"})
+			</div>
 			<div>
 				@components.CheckboxField("Verborgen in webalmanak", "hidden", "group-hidden", hidden, templ.Attributes{"value": "1", "data-group-hidden": "true"})
 				<p class="mt-1 text-xs text-neutral-500">Verborgen groepen staan niet in de publieke webalmanak. Extra-groepen zijn altijd verborgen.</p>
