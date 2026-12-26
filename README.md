@@ -216,7 +216,7 @@ Het logo op de Sint Jansbrug-pin is een tijdelijke placeholder in `static/img/sj
 
 ## Printportaal
 
-Op `/leden/print` staat het printportaal dat de printer in het pand aanstuurt. De pagina is alleen voor ingelogde leden, staat in het ledenmenu en het ledenportaal, en toont `https://print.sintjansbrug.nl` in een grote responsive iframe. Via de knoppen op de pagina kan het portaal ook in een nieuw tabblad worden geopend. Het printportaal moet zelf toestaan dat het in een iframe op de site wordt geladen (geen blokkerende `X-Frame-Options` of `Content-Security-Policy: frame-ancestors` voor de site).
+In het ledenmenu en het ledenportaal staat een link **Printportaal** naar `https://print.sintjansbrug.nl`. De link opent het printportaal in een nieuw tabblad; de externe site wordt niet in een iframe geladen. De link is alleen zichtbaar voor ingelogde leden.
 
 ## Posts
 

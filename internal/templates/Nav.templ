@@ -7,8 +7,9 @@ import (
 )
 
 type dropDownItem struct {
-	name string
-	link string
+	name   string
+	link   string
+	newTab bool
 }
 
 var verenigingDrop = []dropDownItem{
@@ -42,7 +43,7 @@ var ledenDrop = []dropDownItem{
 	{name: "Woonkaart", link: "/leden/woonkaart"},
 	{name: "Agenda", link: "/agenda"},
 	{name: "Downloads", link: "/leden/downloads"},
-	{name: "Printportaal", link: "/leden/print"},
+	{name: "Printportaal", link: PrintPortalURL, newTab: true},
 	{name: "Afschrijfmap", link: "/leden/afschrijfmap"},
 	{name: "Beer en pas", link: "/leden/beer-en-pas"},
 	{name: "Webshop", link: "/leden/webshop"},
@@ -151,7 +152,7 @@ templ dropDown(title string, link string, items *[]dropDownItem) {
 		>
 			for _, item := range *items {
 				<li>
-					<a href={ templ.URL(item.link) } class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm first-of-type:rounded-t-md last-of-type:rounded-b-md hover:bg-gray-50 disabled:text-gray-500">
+					<a href={ templ.URL(item.link) } { newTabAttributes(item.newTab)... } class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm first-of-type:rounded-t-md last-of-type:rounded-b-md hover:bg-gray-50 disabled:text-gray-500">
 						<div>{ item.name }</div>
 					</a>
 				</li>
@@ -243,7 +244,7 @@ templ mobileDropDown(title string, items *[]dropDownItem) {
 		<ol data-collapsible-panel style="display: none" class="ml-7 mt-1 space-y-1 border-l border-stone-200 pl-3">
 			for _, item := range *items {
 				<li>
-					<a class="block rounded-md px-2 py-1.5 text-sm text-neutral-700 hover:bg-stone-100 hover:text-red-700" href={ templ.URL(item.link) }>
+					<a class="block rounded-md px-2 py-1.5 text-sm text-neutral-700 hover:bg-stone-100 hover:text-red-700" href={ templ.URL(item.link) } { newTabAttributes(item.newTab)... }>
 						{ item.name }
 					</a>
 				</li>

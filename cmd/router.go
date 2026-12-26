@@ -218,7 +218,6 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 			r.Get("/woonkaart", woonkaartHandler.Index)
 			r.Get("/downloads", downloadMemberHandler.Index)
 			r.Get("/downloads/bestand/{downloadId}", downloadMemberHandler.File)
-			r.Get("/print", handlers.StaticPage(pagetemplates.PrintPortalPage()))
 			r.Route("/afschrijfmap", func(r chi.Router) {
 				r.Get("/", afschrijfHandler.Day)
 				r.Get("/nieuw", afschrijfHandler.NewReservation)
