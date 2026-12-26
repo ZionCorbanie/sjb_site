@@ -83,3 +83,8 @@
 .schedule-grid[data-collapsed="true"] .schedule-toggle-collapsed {
   display: inline;
 }
+
+/* Afschrijfmap/muziek: actieve muziekrij. */
+.music-track[data-active="true"] {
+  background-color: rgb(254 242 242 / 0.7);
+}

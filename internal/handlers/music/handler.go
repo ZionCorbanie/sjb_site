@@ -64,6 +64,7 @@ func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
 		trackViews := make([]musictemplates.PublicTrackView, 0, len(tracksBySection[section.ID]))
 		for _, track := range tracksBySection[section.ID] {
 			trackViews = append(trackViews, musictemplates.PublicTrackView{
+				ID:           track.ID,
 				Name:         musictemplates.TrackDisplayName(track.Name, track.OriginalName),
 				KindLabel:    musictemplates.TrackKindLabel(track.OriginalName),
 				SizeLabel:    musictemplates.FileSizeLabel(track.Size),

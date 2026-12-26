@@ -9,6 +9,7 @@ import (
 )
 
 type PublicTrackView struct {
+	ID           uint
 	Name         string
 	KindLabel    string
 	SizeLabel    string

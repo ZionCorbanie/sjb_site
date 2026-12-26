@@ -298,19 +298,36 @@ func TestMusicPublicPageListsSectionsAndServesSeekableAudio(t *testing.T) {
 		"MP3",
 		"FLAC",
 		"WAV",
-		"Bijgewerkt 04-03-2026",
-		"<audio controls",
+		"04-03-2026",
+		`data-music-album`,
+		`data-album-title="Borrelnummers"`,
+		`data-play-album`,
+		"Album afspelen",
+		`data-music-track`,
+		`data-track-id="1"`,
+		`data-track-name="Mooi Liedje"`,
+		`data-track-url="/media/muziek/bestand/1"`,
+		`data-track-album="Borrelnummers"`,
+		`data-track-kind="MP3"`,
+		`data-play-track`,
+		`id="music-player-audio"`,
+		`id="music-player-bar"`,
 		`preload="metadata"`,
-		`src="/media/muziek/bestand/1"`,
-		`type="audio/mpeg"`,
-		`src="/media/muziek/bestand/2"`,
-		`type="audio/flac"`,
-		`src="/media/muziek/bestand/3"`,
-		`type="audio/wav"`,
+		`data-player-toggle`,
+		`data-player-prev`,
+		`data-player-next`,
+		`data-player-seek`,
+		`data-player-current`,
+		`data-player-duration`,
+		`data-player-close`,
+		`/static/script/music.js`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("music page does not contain %q", want)
 		}
+	}
+	if strings.Count(body, "<audio") != 1 || strings.Contains(body, "<audio controls") {
+		t.Fatalf("music page should have one shared audio element instead of a player per track")
 	}
 	if strings.Contains(body, "Muziek beheren") {
 		t.Fatalf("regular member should not see music management link")
@@ -349,6 +366,24 @@ func TestMusicPublicPageListsSectionsAndServesSeekableAudio(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
+		track    store.MusicTrack
+		wantType string
+		wantBody string
+	}{
+		{track: second, wantType: "audio/flac", wantBody: "flac-content"},
+		{track: third, wantType: "audio/wav", wantBody: "wav-content"},
+	} {
+		fileRec := httptest.NewRecorder()
+		f.handler.File(fileRec, musicRequest(http.MethodGet, "/media/muziek/bestand/x", nil, map[string]string{"trackId": strconv.FormatUint(uint64(tc.track.ID), 10)}, member))
+		if fileRec.Code != http.StatusOK || fileRec.Body.String() != tc.wantBody {
+			t.Fatalf("track %d status=%d body=%q", tc.track.ID, fileRec.Code, fileRec.Body.String())
+		}
+		if got := fileRec.Header().Get("Content-Type"); got != tc.wantType {
+			t.Fatalf("track %d Content-Type = %q, want %q", tc.track.ID, got, tc.wantType)
+		}
+	}
+
+	for _, tc := range []struct {
 		id string
 	}{
 		{id: "99"},
@@ -360,8 +395,6 @@ func TestMusicPublicPageListsSectionsAndServesSeekableAudio(t *testing.T) {
 			t.Fatalf("file id %q status=%d, want 404", tc.id, miss.Code)
 		}
 	}
-	_ = second
-	_ = third
 
 	empty := newMusicTestFixture(t)
 	emptyRec := httptest.NewRecorder()
