@@ -43,6 +43,21 @@ func renderNav(t *testing.T, user *store.User) string {
 	return output.String()
 }
 
+func TestMobileNavUsesAnimatedDrawerState(t *testing.T) {
+	body := renderNav(t, nil)
+	for _, want := range []string{
+		`data-nav-overlay`,
+		`data-nav-drawer`,
+		`data-open="false"`,
+		`mobile-nav-overlay`,
+		`mobile-nav-drawer`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("mobile nav does not contain %q", want)
+		}
+	}
+}
+
 func TestMediaNavIsInternalOnlyAndHasBothSubsections(t *testing.T) {
 	public := renderNav(t, nil)
 	if strings.Contains(public, `href="/media`) {

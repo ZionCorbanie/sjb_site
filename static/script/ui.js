@@ -85,9 +85,20 @@
     if (!root) {
       return;
     }
-    setVisible(root.querySelector("[data-nav-drawer]"), open);
-    setVisible(root.querySelector("[data-nav-overlay]"), open);
-    setExpanded(root.querySelector("[data-nav-open]"), open);
+    var drawer = root.querySelector("[data-nav-drawer]");
+    var overlay = root.querySelector("[data-nav-overlay]");
+    var navOpen = root.querySelector("[data-nav-open]");
+    var state = open ? "true" : "false";
+    if (drawer) {
+      drawer.setAttribute("data-open", state);
+      drawer.setAttribute("aria-hidden", open ? "false" : "true");
+    }
+    if (overlay) {
+      overlay.setAttribute("data-open", state);
+      overlay.setAttribute("aria-hidden", open ? "false" : "true");
+      overlay.tabIndex = open ? 0 : -1;
+    }
+    setExpanded(navOpen, open);
   }
 
   function syncPollOptions(container) {

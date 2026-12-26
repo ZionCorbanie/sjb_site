@@ -160,11 +160,12 @@ templ dropDown(title string, link string, items *[]dropDownItem) {
 }
 
 templ mobile(user *store.User) {
-	<button type="button" data-nav-overlay data-nav-close style="display: none" class="fixed inset-0 z-100 bg-black/30 lg:hidden" aria-label="Menu sluiten"></button>
+	<button type="button" data-nav-overlay data-nav-close data-open="false" aria-hidden="true" tabindex="-1" class="mobile-nav-overlay fixed inset-0 z-100 bg-black/30 lg:hidden" aria-label="Menu sluiten"></button>
 	<aside
 		data-nav-drawer
-		style="display: none"
-		class="fixed right-0 top-0 z-100 flex h-dvh w-72 flex-col justify-between overflow-y-auto bg-white shadow-xl lg:hidden"
+		data-open="false"
+		aria-hidden="true"
+		class="mobile-nav-drawer fixed right-0 top-0 z-100 flex h-dvh w-72 flex-col justify-between overflow-y-auto bg-white shadow-xl lg:hidden"
 	>
 		<div>
 			<div class="flex items-center justify-between border-b border-stone-200 px-4 py-3">
