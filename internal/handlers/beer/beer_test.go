@@ -1056,7 +1056,7 @@ func TestGroupPageAuthorizationAndRendering(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200 for group without account, got %d", rec.Code)
 	}
-	if !strings.Contains(html.UnescapeString(rec.Body.String()), "Voor deze groep is nog geen BEER-rekening gekoppeld.") {
+	if !strings.Contains(html.UnescapeString(rec.Body.String()), "nog geen beer/pas gekoppeld.") {
 		t.Fatalf("expected empty group account message")
 	}
 

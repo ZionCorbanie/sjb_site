@@ -64,11 +64,11 @@ templ BeerResults(view PageView) {
 
 		if view.Account == nil {
 			<div class="rounded-xl border border-stone-200 bg-stone-50 p-6">
-				<h2 class="text-lg font-semibold text-neutral-900">Nog geen BEER-rekening gekoppeld</h2>
+				<h2 class="text-lg font-semibold text-neutral-900">Nog geen pas gekoppeld</h2>
 				if view.IsGroup {
-					<p class="mt-2 text-sm/6 text-neutral-600">Voor deze groep is nog geen BEER-rekening gekoppeld.</p>
+					<p class="mt-2 text-sm/6 text-neutral-600">Nog geen BEER/pas gekoppeld.</p>
 				} else {
-					<p class="mt-2 text-sm/6 text-neutral-600">Zodra je BEER-rekening is ingesteld, verschijnen hier je saldo en consumpties.</p>
+					<p class="mt-2 text-sm/6 text-neutral-600">Zodra je rekening is ingesteld, verschijnen hier je saldo en consumpties.</p>
 				}
 			</div>
 		} else {

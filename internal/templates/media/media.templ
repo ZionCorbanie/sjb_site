@@ -20,7 +20,7 @@ templ IndexPage() {
 templ PhotosPage(view PhotosView) {
 	@templates.ContentLayout("Foto's en video's", "Media ablums van feesten en evenementen. Open een album om alle foto's en video's te bekijken.", "/static/img/DSC04328.JPG") {
 		<div class="flex flex-wrap items-center justify-between gap-3">
-			<p class="text-sm text-neutral-600">Alle mediabestanden zijn alleen zichtbaar voor ingelogde leden.</p>
+			<a href="/media" class="link text-sm font-medium">Terug naar media</a>
 			if view.CanManage {
 				<a href="/media/beheer" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Albums beheren</a>
 			}
@@ -28,7 +28,7 @@ templ PhotosPage(view PhotosView) {
 
 		if len(view.Albums) == 0 {
 			@components.Callout("Nog geen albums", "icon-[material-symbols-light--photo-library-outline]") {
-				<p>Er zijn nog geen media-albums toegevoegd. De XpoCie vult deze pagina zodra er foto's of video's klaarstaan.</p>
+				<p>Er zijn nog geen media-albums toegevoegd.</p>
 			}
 		} else {
 			<div class="flex flex-wrap gap-6">
