@@ -1,10 +1,17 @@
 package handlers
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"image"
+	stddraw "image/draw"
+	_ "image/gif"
+	"image/jpeg"
+	_ "image/png"
 	"io"
 	"io/fs"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"path"
@@ -12,7 +19,28 @@ import (
 	"strings"
 	"sync"
 
+	"sjb_site/internal/store"
+
 	"github.com/google/uuid"
+	xdraw "golang.org/x/image/draw"
+	_ "golang.org/x/image/webp"
+)
+
+const (
+	profileImageSize         = 512
+	profileImageJPEGQuality  = 85
+	maxProfileImageBytes     = 20 << 20
+	maxProfileImagePixels    = 50_000_000
+	profileImagePublicPrefix = "/static/uploads/user/"
+)
+
+var (
+	// ErrInvalidProfileImage is returned when an uploaded profile picture
+	// cannot be decoded as a supported image format.
+	ErrInvalidProfileImage = errors.New("Kies een geldige afbeelding (JPG, PNG, GIF of WebP).")
+	// ErrProfileImageTooLarge is returned when an uploaded profile picture
+	// exceeds the size or pixel limit.
+	ErrProfileImageTooLarge = errors.New("De profielfoto is te groot.")
 )
 
 var (
@@ -123,6 +151,8 @@ func uploadRootCandidates() []string {
 // SaveUploadedImage stores an uploaded file below the configured uploads root
 // and removes the previous image when it lives in the same category. It returns
 // the public path (/static/uploads/...) and whether a new file was saved.
+// Uploads in the "user" category are processed into square JPEG profile
+// pictures; other categories keep their original format.
 func SaveUploadedImage(r *http.Request, field string, uploadDir string, oldImage string) (string, bool, error) {
 	file, header, err := r.FormFile(field)
 	if err != nil {
@@ -146,6 +176,10 @@ func SaveUploadedImage(r *http.Request, field string, uploadDir string, oldImage
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", false, err
+	}
+
+	if category == "user" {
+		return saveProfileImage(file, header, dir, oldImage, uploadDir)
 	}
 
 	ext := strings.ToLower(filepath.Ext(header.Filename))
@@ -176,6 +210,203 @@ func SaveUploadedImage(r *http.Request, field string, uploadDir string, oldImage
 		publicPath = "/static/uploads/" + path.Join(category, fileName)
 	}
 	return publicPath, true, nil
+}
+
+func saveProfileImage(file io.Reader, header *multipart.FileHeader, dir string, oldImage string, uploadDir string) (string, bool, error) {
+	if header.Size > maxProfileImageBytes {
+		return "", false, ErrProfileImageTooLarge
+	}
+	data, err := io.ReadAll(io.LimitReader(file, maxProfileImageBytes+1))
+	if err != nil {
+		return "", false, err
+	}
+	if int64(len(data)) > maxProfileImageBytes {
+		return "", false, ErrProfileImageTooLarge
+	}
+	encoded, err := encodeProfileJPEG(data)
+	if err != nil {
+		return "", false, err
+	}
+	fileName, err := writeProfileJPEG(dir, encoded)
+	if err != nil {
+		return "", false, err
+	}
+
+	RemoveUploadedImage(oldImage, uploadDir)
+	return profileImagePublicPrefix + fileName, true, nil
+}
+
+func encodeProfileJPEG(data []byte) ([]byte, error) {
+	config, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || config.Width <= 0 || config.Height <= 0 {
+		return nil, ErrInvalidProfileImage
+	}
+	if int64(config.Width)*int64(config.Height) > maxProfileImagePixels {
+		return nil, ErrProfileImageTooLarge
+	}
+	source, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, ErrInvalidProfileImage
+	}
+
+	bounds := source.Bounds()
+	width, height := bounds.Dx(), bounds.Dy()
+	side := width
+	if height < side {
+		side = height
+	}
+	if side <= 0 {
+		return nil, ErrInvalidProfileImage
+	}
+	offsetX := bounds.Min.X + (width-side)/2
+	offsetY := bounds.Min.Y + (height-side)/2
+	crop := image.Rect(offsetX, offsetY, offsetX+side, offsetY+side)
+
+	processed := image.NewRGBA(image.Rect(0, 0, profileImageSize, profileImageSize))
+	stddraw.Draw(processed, processed.Bounds(), image.White, image.Point{}, stddraw.Src)
+	xdraw.CatmullRom.Scale(processed, processed.Bounds(), source, crop, xdraw.Over, nil)
+
+	var encoded bytes.Buffer
+	if err := jpeg.Encode(&encoded, processed, &jpeg.Options{Quality: profileImageJPEGQuality}); err != nil {
+		return nil, err
+	}
+	return encoded.Bytes(), nil
+}
+
+func writeProfileJPEG(dir string, encoded []byte) (string, error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	fileName := uuid.NewString() + ".jpg"
+	temp, err := os.CreateTemp(dir, ".profile-*.tmp")
+	if err != nil {
+		return "", err
+	}
+	tempPath := temp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tempPath)
+		}
+	}()
+	if _, err := temp.Write(encoded); err != nil {
+		_ = temp.Close()
+		return "", err
+	}
+	if err := temp.Chmod(0o644); err != nil {
+		_ = temp.Close()
+		return "", err
+	}
+	if err := temp.Close(); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tempPath, filepath.Join(dir, fileName)); err != nil {
+		return "", err
+	}
+	cleanup = false
+	return fileName, nil
+}
+
+// ProfileImageStore is implemented by the user store for the one-time
+// migration of existing profile pictures to processed JPEG files.
+type ProfileImageStore interface {
+	ListUsersWithUploadedProfileImage() ([]store.User, error)
+	UpdateUserImage(userID uint, imagePath string) error
+}
+
+// MigrateProfileImages converts existing uploaded user profile pictures to
+// processed JPEG files below the configured uploads directory and updates
+// their stored public paths. Already processed files are left untouched.
+func MigrateProfileImages(imageStore ProfileImageStore) error {
+	if imageStore == nil {
+		return nil
+	}
+	users, err := imageStore.ListUsersWithUploadedProfileImage()
+	if err != nil {
+		return err
+	}
+	var migrationErrors []error
+	for _, user := range users {
+		newPath, changed, err := migrateProfileImage(user.Image)
+		if err != nil {
+			migrationErrors = append(migrationErrors, fmt.Errorf("lid %d: %w", user.ID, err))
+			continue
+		}
+		if !changed {
+			continue
+		}
+		if err := imageStore.UpdateUserImage(user.ID, newPath); err != nil {
+			RemoveUploadedImage(newPath, "user")
+			migrationErrors = append(migrationErrors, fmt.Errorf("lid %d: %w", user.ID, err))
+			continue
+		}
+		RemoveUploadedImage(user.Image, "user")
+	}
+	return errors.Join(migrationErrors...)
+}
+
+func migrateProfileImage(imagePath string) (string, bool, error) {
+	const prefix = "static/uploads/"
+	clean := strings.TrimPrefix(filepath.ToSlash(imagePath), "/")
+	if !strings.HasPrefix(clean, prefix+"user/") {
+		return imagePath, false, nil
+	}
+	relative := path.Clean(strings.TrimPrefix(clean, prefix))
+	if !strings.HasPrefix(relative, "user/") || strings.Contains(relative, "..") {
+		return imagePath, false, nil
+	}
+	if isProcessedProfileImagePath(imagePath) {
+		if _, found := findUploadedFile(relative); found {
+			return imagePath, false, nil
+		}
+	}
+	source, found := findUploadedFile(relative)
+	if !found {
+		return imagePath, false, nil
+	}
+	data, err := os.ReadFile(source)
+	if err != nil {
+		return "", false, err
+	}
+	if len(data) > maxProfileImageBytes {
+		return "", false, ErrProfileImageTooLarge
+	}
+	encoded, err := encodeProfileJPEG(data)
+	if err != nil {
+		return "", false, err
+	}
+	fileName, err := writeProfileJPEG(filepath.Join(configuredUploadsRoot(), "user"), encoded)
+	if err != nil {
+		return "", false, err
+	}
+	return profileImagePublicPrefix + fileName, true, nil
+}
+
+func isProcessedProfileImagePath(imagePath string) bool {
+	base := filepath.Base(filepath.ToSlash(imagePath))
+	if !strings.HasSuffix(base, ".jpg") {
+		return false
+	}
+	_, err := uuid.Parse(strings.TrimSuffix(base, ".jpg"))
+	return err == nil
+}
+
+func findUploadedFile(relative string) (string, bool) {
+	for _, root := range uploadRootCandidates() {
+		target := filepath.Join(root, filepath.FromSlash(relative))
+		if !withinUploadRoot(root, target) {
+			continue
+		}
+		resolved, err := filepath.EvalSymlinks(target)
+		if err != nil || !withinUploadRoot(root, resolved) {
+			continue
+		}
+		info, err := os.Stat(resolved)
+		if err == nil && info.Mode().IsRegular() {
+			return resolved, true
+		}
+	}
+	return "", false
 }
 
 func RemoveUploadedImage(imagePath string, uploadDir string) {

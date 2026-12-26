@@ -101,11 +101,13 @@ Media staan op een gemounte mediaopslag (mass storage). Zet `MEDIA_ROOT` op het 
 * `bromtols/` - de PDF's van De Bromtol en hun gegenereerde thumbnails in `bromtols/thumbnails/`.
 * `downloads/` - de documenten voor de ledenpagina Downloads en documenten.
 * `muziek/` - de audiobestanden voor de muziekpagina.
-* `uploads/` - geüploade afbeeldingen voor profielen, groepen, posts en promo's.
+* `uploads/` - geüploade afbeeldingen voor profielen, groepen, posts en promo's. Profielfoto's worden verwerkt tot vierkante JPEG-afbeeldingen van 512×512 en opgeslagen in `<MEDIA_ROOT>/uploads/user/`.
 
 Bij het starten worden ontbrekende submappen automatisch aangemaakt. Bestaande albummappen die nog direct onder `MEDIA_ROOT` staan, worden bij de eerste start automatisch naar `albums/` verplaatst. Bestanden uit de oude map `static/uploads/` worden gekopieerd naar `<MEDIA_ROOT>/uploads/`; de publieke URL blijft `/static/uploads/...` en de oude map blijft als fallback bestaan voor nog niet gemigreerde bestanden. Ondersteunde fotoformaten zijn `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` en `.avif`; videoformaten zijn `.mp4`, `.webm`, `.mov`, `.m4v` en `.ogv`.
 
 In de productie-compose (`dev/docker-compose.yml`) wordt `${MEDIA_HOST_PATH:-../media}` schrijfbaar gemount op `/media` en is `MEDIA_ROOT=/media` ingesteld. Zet op de server `MEDIA_HOST_PATH` in de omgeving of `dev/.env` op het pad van de mediaopslag en zorg dat de container schrijfrechten heeft op de mount. De oude mount `../static/uploads` blijft aanwezig voor de eenmalige migratie en fallback van oude uploads. Een album verwijderen laat de mediabestanden op de mediaopslag staan; losse mediabestanden verwijder je expliciet via de album-bewerkpagina.
+
+Profielfoto's worden bij het uploaden gecentreerd bijgesneden, geschaald naar 512×512 en als JPEG (kwaliteit 85) opgeslagen als `<MEDIA_ROOT>/uploads/user/<uuid>.jpg`; transparante delen worden wit. De publieke afbeelding blijft bereikbaar via `/static/uploads/user/<uuid>.jpg`. Toegestane invoerformaten zijn JPG, PNG, GIF en WebP, met een maximum van 20 MB en 50 megapixels. Bij het starten worden bestaande profielfoto's in de uploadsmap die nog niet als verwerkte JPEG zijn opgeslagen automatisch naar dit formaat omgezet en wordt het beeldpad in de database bijgewerkt. Groeps-, post- en promo-afbeeldingen houden hun oorspronkelijke formaat.
 
 ### Bromtol
 

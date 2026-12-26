@@ -2,6 +2,13 @@ package handlers
 
 import (
 	"bytes"
+	"errors"
+	"image"
+	"image/color"
+	stddraw "image/draw"
+	"image/gif"
+	"image/jpeg"
+	"image/png"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +16,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"sjb_site/internal/store"
 )
 
 func configureTestUploadRoots(t *testing.T) (uploadsDir string, legacyDir string) {
@@ -29,7 +38,7 @@ func configureTestUploadRoots(t *testing.T) (uploadsDir string, legacyDir string
 	return uploadsDir, legacyDir
 }
 
-func uploadImageRequest(t *testing.T, filename, content string) *http.Request {
+func uploadImageRequest(t *testing.T, filename string, content []byte) *http.Request {
 	t.Helper()
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
@@ -37,7 +46,7 @@ func uploadImageRequest(t *testing.T, filename, content string) *http.Request {
 	if err != nil {
 		t.Fatalf("create image part: %v", err)
 	}
-	if _, err := part.Write([]byte(content)); err != nil {
+	if _, err := part.Write(content); err != nil {
 		t.Fatalf("write image part: %v", err)
 	}
 	if err := writer.Close(); err != nil {
@@ -48,25 +57,89 @@ func uploadImageRequest(t *testing.T, filename, content string) *http.Request {
 	return req
 }
 
-func TestSaveAndRemoveUploadedImageUsesMediaUploadsDirectory(t *testing.T) {
+func testImage(t *testing.T, width, height int, c color.Color) *image.RGBA {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, width, height))
+	stddraw.Draw(img, img.Bounds(), &image.Uniform{C: c}, image.Point{}, stddraw.Src)
+	return img
+}
+
+func testPNGBytes(t *testing.T, width, height int, c color.Color) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, testImage(t, width, height, c)); err != nil {
+		t.Fatalf("encode png: %v", err)
+	}
+	return buf.Bytes()
+}
+
+func testJPEGBytes(t *testing.T, width, height int, c color.Color) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, testImage(t, width, height, c), &jpeg.Options{Quality: 90}); err != nil {
+		t.Fatalf("encode jpeg: %v", err)
+	}
+	return buf.Bytes()
+}
+
+func testGIFBytes(t *testing.T, width, height int, c color.Color) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := gif.Encode(&buf, testImage(t, width, height, c), nil); err != nil {
+		t.Fatalf("encode gif: %v", err)
+	}
+	return buf.Bytes()
+}
+
+func TestSaveUploadedProfilePictureProcessesToJPEGInMediaUploadsDirectory(t *testing.T) {
 	uploadsDir, _ := configureTestUploadRoots(t)
 
-	publicPath, uploaded, err := SaveUploadedImage(uploadImageRequest(t, "profielfoto.PNG", "image-bytes"), "image", "user", "")
+	publicPath, uploaded, err := SaveUploadedImage(uploadImageRequest(t, "profielfoto.PNG", testPNGBytes(t, 1200, 800, color.RGBA{R: 200, G: 30, B: 40, A: 255})), "image", "user", "")
 	if err != nil || !uploaded {
 		t.Fatalf("SaveUploadedImage uploaded=%v err=%v", uploaded, err)
 	}
-	if !strings.HasPrefix(publicPath, "/static/uploads/user/") || !strings.HasSuffix(publicPath, ".png") {
+	if !strings.HasPrefix(publicPath, "/static/uploads/user/") || !strings.HasSuffix(publicPath, ".jpg") {
 		t.Fatalf("unexpected public path %q", publicPath)
 	}
 	relative := strings.TrimPrefix(publicPath, "/static/uploads/")
 	filePath := filepath.Join(uploadsDir, filepath.FromSlash(relative))
 	content, err := os.ReadFile(filePath)
-	if err != nil || string(content) != "image-bytes" {
-		t.Fatalf("stored upload = %q err=%v", content, err)
+	if err != nil {
+		t.Fatalf("read profile picture: %v", err)
+	}
+	if len(content) < 2 || content[0] != 0xff || content[1] != 0xd8 {
+		t.Fatalf("profile picture should be a JPEG, got prefix %x", content[:min(4, len(content))])
+	}
+	config, err := jpeg.DecodeConfig(bytes.NewReader(content))
+	if err != nil || config.Width != profileImageSize || config.Height != profileImageSize {
+		t.Fatalf("profile picture config = %+v err=%v, want %dx%d", config, err, profileImageSize, profileImageSize)
 	}
 
-	legacyPublic, legacyUploaded, err := SaveUploadedImage(uploadImageRequest(t, "oud.gif", "legacy-category"), "image", "static/uploads/user", "")
-	if err != nil || !legacyUploaded || !strings.HasPrefix(legacyPublic, "/static/uploads/user/") {
+	// Replacing a profile picture processes the new upload and removes the old
+	// JPEG from the media uploads directory.
+	replacementPath, uploaded, err := SaveUploadedImage(uploadImageRequest(t, "nieuw.gif", testGIFBytes(t, 300, 600, color.RGBA{R: 20, G: 120, B: 220, A: 255})), "image", "user", publicPath)
+	if err != nil || !uploaded {
+		t.Fatalf("replacement uploaded=%v err=%v", uploaded, err)
+	}
+	if replacementPath == publicPath || !strings.HasSuffix(replacementPath, ".jpg") {
+		t.Fatalf("unexpected replacement path %q", replacementPath)
+	}
+	if _, err := os.Stat(filePath); !os.IsNotExist(err) {
+		t.Fatalf("old profile picture should be removed, stat err=%v", err)
+	}
+	replacementFile := filepath.Join(uploadsDir, "user", filepath.Base(replacementPath))
+	replacementContent, err := os.ReadFile(replacementFile)
+	if err != nil {
+		t.Fatalf("read replacement profile picture: %v", err)
+	}
+	replacementConfig, err := jpeg.DecodeConfig(bytes.NewReader(replacementContent))
+	if err != nil || replacementConfig.Width != profileImageSize || replacementConfig.Height != profileImageSize {
+		t.Fatalf("replacement config = %+v err=%v", replacementConfig, err)
+	}
+
+	// The configured media storage also accepts the legacy category notation.
+	legacyPublic, legacyUploaded, err := SaveUploadedImage(uploadImageRequest(t, "oud.jpg", testJPEGBytes(t, 400, 300, color.RGBA{R: 10, G: 150, B: 80, A: 255})), "image", "static/uploads/user", "")
+	if err != nil || !legacyUploaded || !strings.HasPrefix(legacyPublic, "/static/uploads/user/") || !strings.HasSuffix(legacyPublic, ".jpg") {
 		t.Fatalf("legacy category save path=%q uploaded=%v err=%v", legacyPublic, legacyUploaded, err)
 	}
 	RemoveUploadedImage(legacyPublic, "user")
@@ -74,9 +147,220 @@ func TestSaveAndRemoveUploadedImageUsesMediaUploadsDirectory(t *testing.T) {
 		t.Fatalf("removed upload should be deleted")
 	}
 
-	RemoveUploadedImage(publicPath, "user")
-	if _, err := os.Stat(filePath); !os.IsNotExist(err) {
+	RemoveUploadedImage(replacementPath, "user")
+	if _, err := os.Stat(replacementFile); !os.IsNotExist(err) {
 		t.Fatalf("uploaded file should be deleted")
+	}
+}
+
+func TestSaveUploadedProfilePictureFlattensTransparencyToWhite(t *testing.T) {
+	configureTestUploadRoots(t)
+	transparent := image.NewRGBA(image.Rect(0, 0, 100, 100))
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, transparent); err != nil {
+		t.Fatalf("encode transparent png: %v", err)
+	}
+	publicPath, uploaded, err := SaveUploadedImage(uploadImageRequest(t, "transparant.png", buf.Bytes()), "image", "user", "")
+	if err != nil || !uploaded {
+		t.Fatalf("SaveUploadedImage uploaded=%v err=%v", uploaded, err)
+	}
+	defer RemoveUploadedImage(publicPath, "user")
+
+	stored, err := os.ReadFile(filepath.Join(configuredUploadsRoot(), "user", filepath.Base(publicPath)))
+	if err != nil {
+		t.Fatalf("read stored image: %v", err)
+	}
+	img, err := jpeg.Decode(bytes.NewReader(stored))
+	if err != nil {
+		t.Fatalf("decode jpeg: %v", err)
+	}
+	r, g, b, _ := img.At(profileImageSize/2, profileImageSize/2).RGBA()
+	if r < 0xf000 || g < 0xf000 || b < 0xf000 {
+		t.Fatalf("transparent pixels should be flattened onto white, got r=%d g=%d b=%d", r, g, b)
+	}
+}
+
+func TestSaveUploadedProfilePictureRejectsInvalidImageAndKeepsOldFile(t *testing.T) {
+	uploadsDir, _ := configureTestUploadRoots(t)
+	oldRel := "user/oud.jpg"
+	oldPath := filepath.Join(uploadsDir, filepath.FromSlash(oldRel))
+	if err := os.MkdirAll(filepath.Dir(oldPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(oldPath, []byte("oude-foto"), 0o644); err != nil {
+		t.Fatalf("write old image: %v", err)
+	}
+
+	_, uploaded, err := SaveUploadedImage(uploadImageRequest(t, "geen-foto.png", []byte("geen-afbeelding")), "image", "user", "/static/uploads/"+oldRel)
+	if uploaded || !errors.Is(err, ErrInvalidProfileImage) {
+		t.Fatalf("expected ErrInvalidProfileImage, got uploaded=%v err=%v", uploaded, err)
+	}
+	if content, err := os.ReadFile(oldPath); err != nil || string(content) != "oude-foto" {
+		t.Fatalf("old image should remain after invalid upload: %q %v", content, err)
+	}
+	entries, err := os.ReadDir(filepath.Join(uploadsDir, "user"))
+	if err != nil {
+		t.Fatalf("read user upload dir: %v", err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "oud.jpg" {
+		t.Fatalf("invalid upload should not create files, entries=%v", entries)
+	}
+}
+
+func TestSaveUploadedImageKeepsRawFormatForOtherCategories(t *testing.T) {
+	uploadsDir, _ := configureTestUploadRoots(t)
+	content := []byte("groeps-afbeelding")
+	publicPath, uploaded, err := SaveUploadedImage(uploadImageRequest(t, "groep.png", content), "image", "group", "")
+	if err != nil || !uploaded || !strings.HasPrefix(publicPath, "/static/uploads/group/") || !strings.HasSuffix(publicPath, ".png") {
+		t.Fatalf("SaveUploadedImage path=%q uploaded=%v err=%v", publicPath, uploaded, err)
+	}
+	stored, err := os.ReadFile(filepath.Join(uploadsDir, "group", filepath.Base(publicPath)))
+	if err != nil || !bytes.Equal(stored, content) {
+		t.Fatalf("non-profile upload should keep raw content, got %q err=%v", stored, err)
+	}
+	RemoveUploadedImage(publicPath, "group")
+}
+
+type fakeProfileImageStore struct {
+	users     []store.User
+	updates   map[uint]string
+	updateErr error
+}
+
+func (s *fakeProfileImageStore) ListUsersWithUploadedProfileImage() ([]store.User, error) {
+	result := make([]store.User, len(s.users))
+	copy(result, s.users)
+	return result, nil
+}
+
+func (s *fakeProfileImageStore) UpdateUserImage(userID uint, imagePath string) error {
+	if s.updateErr != nil {
+		return s.updateErr
+	}
+	if s.updates == nil {
+		s.updates = make(map[uint]string)
+	}
+	s.updates[userID] = imagePath
+	for i := range s.users {
+		if s.users[i].ID == userID {
+			s.users[i].Image = imagePath
+		}
+	}
+	return nil
+}
+
+func TestMigrateProfileImagesProcessesExistingUploadsToJPEG(t *testing.T) {
+	uploadsDir, legacyDir := configureTestUploadRoots(t)
+	writeUpload := func(root, name string, content []byte) {
+		t.Helper()
+		path := filepath.Join(root, "user", name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatalf("mkdir: %v", err)
+		}
+		if err := os.WriteFile(path, content, 0o644); err != nil {
+			t.Fatalf("write %s: %v", path, err)
+		}
+	}
+	writeUpload(uploadsDir, "123.png", testPNGBytes(t, 800, 600, color.RGBA{R: 200, G: 30, B: 40, A: 255}))
+	writeUpload(legacyDir, "456.gif", testGIFBytes(t, 300, 300, color.RGBA{R: 20, G: 120, B: 220, A: 255}))
+	writeUpload(uploadsDir, "789.jpg", testJPEGBytes(t, 640, 480, color.RGBA{R: 10, G: 150, B: 80, A: 255}))
+
+	imageStore := &fakeProfileImageStore{users: []store.User{
+		{ID: 7, Image: "/static/uploads/user/123.png"},
+		{ID: 8, Image: "/static/uploads/user/456.gif"},
+		{ID: 9, Image: "/static/uploads/user/789.jpg"},
+	}}
+	if err := MigrateProfileImages(imageStore); err != nil {
+		t.Fatalf("MigrateProfileImages: %v", err)
+	}
+	if len(imageStore.updates) != 3 {
+		t.Fatalf("updates = %+v, want 3 converted images", imageStore.updates)
+	}
+	for userID, images := range map[uint]string{
+		7: "/static/uploads/user/123.png",
+		8: "/static/uploads/user/456.gif",
+		9: "/static/uploads/user/789.jpg",
+	} {
+		newPath := imageStore.updates[userID]
+		if !strings.HasPrefix(newPath, "/static/uploads/user/") || !strings.HasSuffix(newPath, ".jpg") {
+			t.Fatalf("user %d new path = %q, want jpg in user uploads", userID, newPath)
+		}
+		newFile := filepath.Join(uploadsDir, "user", filepath.Base(newPath))
+		stored, err := os.ReadFile(newFile)
+		if err != nil {
+			t.Fatalf("read converted image %q: %v", newFile, err)
+		}
+		config, err := jpeg.DecodeConfig(bytes.NewReader(stored))
+		if err != nil || config.Width != profileImageSize || config.Height != profileImageSize {
+			t.Fatalf("user %d converted config=%+v err=%v, want %dx%d", userID, config, err, profileImageSize, profileImageSize)
+		}
+		oldFile := filepath.Join(uploadsDir, "user", filepath.Base(images))
+		if _, err := os.Stat(oldFile); !os.IsNotExist(err) {
+			t.Fatalf("old image %q should be removed, stat err=%v", oldFile, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(legacyDir, "user", "456.gif")); !os.IsNotExist(err) {
+		t.Fatalf("legacy source image should be removed after migration, stat err=%v", err)
+	}
+
+	// Running again on the processed paths is a no-op.
+	firstUpdates := len(imageStore.updates)
+	if err := MigrateProfileImages(imageStore); err != nil {
+		t.Fatalf("second MigrateProfileImages: %v", err)
+	}
+	if len(imageStore.updates) != firstUpdates {
+		t.Fatalf("already processed profile images should not be converted again: %+v", imageStore.updates)
+	}
+}
+
+func TestMigrateProfileImagesLeavesInvalidFilesUntouched(t *testing.T) {
+	uploadsDir, _ := configureTestUploadRoots(t)
+	oldPath := filepath.Join(uploadsDir, "user", "kapot.png")
+	if err := os.MkdirAll(filepath.Dir(oldPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := []byte("geen-afbeelding")
+	if err := os.WriteFile(oldPath, content, 0o644); err != nil {
+		t.Fatalf("write invalid image: %v", err)
+	}
+	imageStore := &fakeProfileImageStore{users: []store.User{{ID: 7, Image: "/static/uploads/user/kapot.png"}}}
+	err := MigrateProfileImages(imageStore)
+	if !errors.Is(err, ErrInvalidProfileImage) {
+		t.Fatalf("MigrateProfileImages error = %v, want ErrInvalidProfileImage", err)
+	}
+	if len(imageStore.updates) != 0 {
+		t.Fatalf("invalid image should not update user: %+v", imageStore.updates)
+	}
+	if stored, err := os.ReadFile(oldPath); err != nil || !bytes.Equal(stored, content) {
+		t.Fatalf("invalid source should remain untouched: %q %v", stored, err)
+	}
+}
+
+func TestMigrateProfileImagesRollsBackWhenDatabaseUpdateFails(t *testing.T) {
+	uploadsDir, _ := configureTestUploadRoots(t)
+	oldPath := filepath.Join(uploadsDir, "user", "123.png")
+	if err := os.MkdirAll(filepath.Dir(oldPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(oldPath, testPNGBytes(t, 300, 300, color.RGBA{R: 10, G: 20, B: 30, A: 255}), 0o644); err != nil {
+		t.Fatalf("write source: %v", err)
+	}
+	imageStore := &fakeProfileImageStore{
+		users:     []store.User{{ID: 7, Image: "/static/uploads/user/123.png"}},
+		updateErr: errors.New("db kapot"),
+	}
+	if err := MigrateProfileImages(imageStore); err == nil {
+		t.Fatalf("expected database update error")
+	}
+	if _, err := os.Stat(oldPath); err != nil {
+		t.Fatalf("original image should remain after rollback: %v", err)
+	}
+	entries, err := os.ReadDir(filepath.Join(uploadsDir, "user"))
+	if err != nil {
+		t.Fatalf("read user dir: %v", err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "123.png" {
+		t.Fatalf("failed migration should not leave converted files behind, entries=%v", entries)
 	}
 }
 

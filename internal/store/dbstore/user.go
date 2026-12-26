@@ -266,6 +266,26 @@ func (s *UserStore) GetWoonkaartMembers() ([]store.User, error) {
 	return users, nil
 }
 
+// ListUsersWithUploadedProfileImage returns the users whose profile image is
+// an uploaded file below the uploads directory.
+func (s *UserStore) ListUsersWithUploadedProfileImage() ([]store.User, error) {
+	var users []store.User
+	err := s.db.
+		Select("id", "image").
+		Where("image LIKE ?", "/static/uploads/user/%").
+		Order("id ASC").
+		Find(&users).Error
+	if err != nil {
+		return nil, err
+	}
+	return users, nil
+}
+
+// UpdateUserImage updates only the profile image path of a user.
+func (s *UserStore) UpdateUserImage(userID uint, imagePath string) error {
+	return s.db.Model(&store.User{}).Where("id = ?", userID).Update("image", imagePath).Error
+}
+
 func (s *UserStore) PatchUser(user store.User) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		if user.ClearDebtorNumber {

@@ -205,6 +205,10 @@ func (h *UserHandler) Patch(w http.ResponseWriter, r *http.Request) {
 
 	newImage, uploaded, err := handlers.SaveUploadedImage(r, "image", "user", oldUser.Image)
 	if err != nil {
+		if errors.Is(err, handlers.ErrInvalidProfileImage) || errors.Is(err, handlers.ErrProfileImageTooLarge) {
+			handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, components.StatusMessage(err, ""))
+			return
+		}
 		handlers.RenderStatusTemplate(w, r, http.StatusInternalServerError, components.StatusMessage(errors.New("Afbeelding opslaan mislukt"), ""))
 		return
 	}

@@ -3,15 +3,21 @@ package webalmanak
 import (
 	"bytes"
 	"context"
+	"image"
+	"image/jpeg"
+	"image/png"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"sjb_site/internal/address"
 	"sjb_site/internal/geocoding"
+	"sjb_site/internal/handlers"
 	"sjb_site/internal/handlers/handlertest"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
@@ -298,5 +304,90 @@ func TestUserEditRendersStructuredAddressFields(t *testing.T) {
 	}
 	if strings.Contains(body, `name="address"`) {
 		t.Fatalf("legacy free-text address field should no longer be rendered")
+	}
+}
+
+func TestUserPatchProcessesProfilePictureToJPEG(t *testing.T) {
+	temp := t.TempDir()
+	uploadsDir := filepath.Join(temp, "uploads")
+	legacyDir := filepath.Join(temp, "legacy-uploads")
+	if err := handlers.ConfigureUploadsRoot(uploadsDir); err != nil {
+		t.Fatalf("ConfigureUploadsRoot: %v", err)
+	}
+	if err := handlers.ConfigureLegacyUploadsRoot(legacyDir); err != nil {
+		t.Fatalf("ConfigureLegacyUploadsRoot: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = handlers.ConfigureUploadsRoot("static/uploads")
+		_ = handlers.ConfigureLegacyUploadsRoot("static/uploads")
+	})
+
+	oldPath := filepath.Join(uploadsDir, "user", "oud.png")
+	if err := os.MkdirAll(filepath.Dir(oldPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(oldPath, []byte("oude-upload"), 0o644); err != nil {
+		t.Fatalf("write old image: %v", err)
+	}
+
+	base := &stubPublicUserStore{users: []store.User{{
+		ID: 7, FirstName: "Emma", LastName: "Smit", Email: "oud@sjb.local", PhoneNumber: "0611111111", UserType: "lid",
+		Image: "/static/uploads/user/oud.png",
+	}}}
+	userStore := &recordingPublicUserStore{stubPublicUserStore: base}
+	handler := newAddressTestUserHandler(userStore, nil)
+
+	var imageBuf bytes.Buffer
+	if err := png.Encode(&imageBuf, image.NewRGBA(image.Rect(0, 0, 300, 200))); err != nil {
+		t.Fatalf("encode png: %v", err)
+	}
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	for key, value := range map[string]string{
+		"email": "nieuw@sjb.local",
+		"phone": "0698765432",
+	} {
+		if err := writer.WriteField(key, value); err != nil {
+			t.Fatalf("write field: %v", err)
+		}
+	}
+	part, err := writer.CreateFormFile("image", "avatar.png")
+	if err != nil {
+		t.Fatalf("create image part: %v", err)
+	}
+	if _, err := part.Write(imageBuf.Bytes()); err != nil {
+		t.Fatalf("write image part: %v", err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("close multipart writer: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodPatch, "/webalmanak/leden/7/edit", &body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("userId", "7")
+	ctx := context.WithValue(req.Context(), chi.RouteCtxKey, rctx)
+	ctx = context.WithValue(ctx, middleware.UserKey, &store.User{ID: 7, UserType: "lid"})
+	rec := httptest.NewRecorder()
+	handler.Patch(rec, req.WithContext(ctx))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(userStore.patches) != 1 {
+		t.Fatalf("expected 1 patch, got %d", len(userStore.patches))
+	}
+	imagePath := userStore.patches[0].Image
+	if !strings.HasPrefix(imagePath, "/static/uploads/user/") || !strings.HasSuffix(imagePath, ".jpg") {
+		t.Fatalf("unexpected saved profile image path %q", imagePath)
+	}
+	if _, err := os.Stat(oldPath); !os.IsNotExist(err) {
+		t.Fatalf("old profile image should be removed, stat err=%v", err)
+	}
+	stored, err := os.ReadFile(filepath.Join(uploadsDir, "user", filepath.Base(imagePath)))
+	if err != nil {
+		t.Fatalf("read processed profile image: %v", err)
+	}
+	config, err := jpeg.DecodeConfig(bytes.NewReader(stored))
+	if err != nil || config.Width != 512 || config.Height != 512 {
+		t.Fatalf("processed profile image config=%+v err=%v, want 512x512", config, err)
 	}
 }

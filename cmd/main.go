@@ -81,6 +81,9 @@ func main() {
 	}
 
 	stores := newAppStores(db, passwordHash)
+	if err := sitehandlers.MigrateProfileImages(stores.users); err != nil {
+		logger.Warn("Bestaande profielfoto's verwerken naar JPEG mislukt", slog.Any("err", err))
+	}
 	go func() {
 		cleanup := func() {
 			deleted, err := stores.afschrijf.DeleteStaleReservations(time.Now().Add(-afschrijfdomain.StaleReservationRetention))
