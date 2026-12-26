@@ -29,8 +29,6 @@ type PublicPageView struct {
 	MemberCount          int
 	HouseCount           int
 	AmbassadorHouseCount int
-	UnlocatedMemberCount int
-	UnlocatedHouseCount  int
 }
 
 // MapPoint is a marker rendered on the OpenStreetMap map.
@@ -65,7 +63,6 @@ func NewPublicPageView(members []store.User, houses []store.Group, now time.Time
 			name = "Huis"
 		}
 		if house.House == nil || !validCoordinates(house.House.Latitude, house.House.Longitude) {
-			view.UnlocatedHouseCount++
 			continue
 		}
 		kind := PointKindHouse
@@ -90,7 +87,6 @@ func NewPublicPageView(members []store.User, houses []store.Group, now time.Time
 			continue
 		}
 		if !validCoordinates(member.Latitude, member.Longitude) {
-			view.UnlocatedMemberCount++
 			continue
 		}
 		name := format.PersonNameOr(member.FirstName, member.LastName, member.Username)
@@ -137,24 +133,4 @@ func validCoordinates(latitude, longitude *float64) bool {
 		return false
 	}
 	return lat != 0 || lon != 0
-}
-
-// MissingAddressDescription explains which members and houses cannot be
-// placed on the map yet.
-func (v PublicPageView) MissingAddressDescription() string {
-	parts := make([]string, 0, 2)
-	if v.UnlocatedMemberCount == 1 {
-		parts = append(parts, "1 lid")
-	} else if v.UnlocatedMemberCount > 1 {
-		parts = append(parts, fmt.Sprintf("%d leden", v.UnlocatedMemberCount))
-	}
-	if v.UnlocatedHouseCount == 1 {
-		parts = append(parts, "1 huis")
-	} else if v.UnlocatedHouseCount > 1 {
-		parts = append(parts, fmt.Sprintf("%d huizen", v.UnlocatedHouseCount))
-	}
-	if len(parts) == 0 {
-		return ""
-	}
-	return "Nog niet alle adressen zijn bekend: " + strings.Join(parts, " en ") + " zonder volledig adres met coördinaten. Vul postcode, straatnaam en huisnummer in via je profiel of het groepsbeheer."
 }

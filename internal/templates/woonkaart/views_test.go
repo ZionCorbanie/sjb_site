@@ -38,11 +38,8 @@ func TestNewPublicPageViewBuildsMarkersAndFiltersOldMembers(t *testing.T) {
 	if view.MemberCount != 3 {
 		t.Fatalf("MemberCount = %d, want 3 (current members with coordinates)", view.MemberCount)
 	}
-	if view.UnlocatedMemberCount != 1 {
-		t.Fatalf("UnlocatedMemberCount = %d, want 1", view.UnlocatedMemberCount)
-	}
-	if view.HouseCount != 1 || view.AmbassadorHouseCount != 1 || view.UnlocatedHouseCount != 1 {
-		t.Fatalf("unexpected house counts: house=%d ambassador=%d unlocated=%d", view.HouseCount, view.AmbassadorHouseCount, view.UnlocatedHouseCount)
+	if view.HouseCount != 1 || view.AmbassadorHouseCount != 1 {
+		t.Fatalf("unexpected house counts: house=%d ambassador=%d", view.HouseCount, view.AmbassadorHouseCount)
 	}
 
 	var points []MapPoint
@@ -95,10 +92,6 @@ func TestNewPublicPageViewBuildsMarkersAndFiltersOldMembers(t *testing.T) {
 	if _, ok := byID["house-13"]; ok {
 		t.Fatalf("non-house group should not have a marker")
 	}
-
-	if got := view.MissingAddressDescription(); !strings.Contains(got, "1 lid") || !strings.Contains(got, "1 huis") {
-		t.Fatalf("unexpected missing address description: %q", got)
-	}
 }
 
 func TestPublicPageRendersMapAndData(t *testing.T) {
@@ -131,17 +124,16 @@ func TestPublicPageRendersMapAndData(t *testing.T) {
 	}
 }
 
-func TestPublicPageShowsMissingAddressNoteOnlyWhenNeeded(t *testing.T) {
+func TestPublicPageDoesNotRenderMissingAddressCallout(t *testing.T) {
 	view := PublicPageView{}
 	body := templatetest.Render(t, PublicPage(view))
-	if strings.Contains(body, "Niet alle adressen staan op de kaart") {
-		t.Fatalf("did not expect missing address callout when all addresses are present")
-	}
-
-	view.UnlocatedMemberCount = 2
-	view.UnlocatedHouseCount = 1
-	body = templatetest.Render(t, PublicPage(view))
-	if !strings.Contains(body, "Nog niet alle adressen zijn bekend: 2 leden en 1 huis zonder volledig adres") {
-		t.Fatalf("expected missing address callout, got %s", body)
+	for _, forbidden := range []string{
+		"Niet alle adressen staan op de kaart",
+		"Nog niet alle adressen zijn bekend",
+		"hebben nog geen volledig adres",
+	} {
+		if strings.Contains(body, forbidden) {
+			t.Fatalf("did not expect missing address callout %q in woonkaart page", forbidden)
+		}
 	}
 }

@@ -84,11 +84,13 @@ func TestHandlerRendersMemberAndHouseMarkers(t *testing.T) {
 		`"name":"Fort Fox"`,
 		`"url":"/webalmanak/groep/11"`,
 		`"kind":"sint_jansbrug"`,
-		"Nog niet alle adressen zijn bekend: 1 lid zonder volledig adres",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in woonkaart response, got %s", want, body)
 		}
+	}
+	if strings.Contains(body, "Niet alle adressen staan op de kaart") || strings.Contains(body, "Nog niet alle adressen zijn bekend") {
+		t.Fatalf("woonkaart response should not contain the missing address callout")
 	}
 	for _, forbidden := range []string{`"name":"Oud Lid"`, `"id":"member-8"`} {
 		if strings.Contains(body, forbidden) {

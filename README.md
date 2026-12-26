@@ -184,13 +184,13 @@ De woonkaart op `/leden/woonkaart` is alleen voor ingelogde leden en staat in he
 * ambassadeurshuizen als huisicoon in een afwijkende kleur;
 * Sint Jansbrug zelf op Oude Delft 50-52 met het logo-bestand `/static/img/sjb-kippebrug.svg`.
 
-Oud-leden (`user_type = oud_lid`) en leden met een verstreken einddatum worden niet op de kaart gezet. Klikken op een marker opent een popup met de naam en een link naar het bijbehorende lid of de groep. De kaartpagina toont ook hoeveel leden of huizen nog geen volledig adres met coördinaten hebben.
+Oud-leden (`user_type = oud_lid`) en leden met een verstreken einddatum worden niet op de kaart gezet. Klikken op een marker opent een popup met de naam en een link naar het bijbehorende lid of de groep. Leden of huizen zonder volledig adres met coördinaten verschijnen niet op de kaart.
 
 ### Adressen en geocoding
 
 Leden geven hun adres in als postcode, straatnaam en huisnummer. Dezelfde drie velden staan bij het bewerken van een groep, maar alleen voor het groepstype **Huis**. De huisgegevens (adres, coördinaten en de vlag **Ambassadeurshuis**) staan in de aparte tabel `houses`, gekoppeld aan `groups.id`; niet-huisgroepen krijgen dus geen adreskolommen. De oude vrije-tekst `adres`-kolom van leden blijft bestaan als fallback voor bestaande data en wordt bij een gestructureerd adres bijgewerkt.
 
-Bij het opslaan van een volledig adres wordt het geocodificeerd via de OpenStreetMap Nominatim Search API. De coördinaten worden in de database opgeslagen zodat de kaart niet bij elk bezoek opnieuw hoeft te geocoderen. Bij een ongewijzigd adres worden bestaande coördinaten hergebruikt; bij leegmaken van het adres worden de coördinaten gewist. Als Nominatim niet bereikbaar is, wordt het adres alsnog opgeslagen zonder coördinaten en verschijnt het lid of huis in de melding op de kaart.
+Bij het opslaan van een volledig adres wordt het geocodificeerd via de OpenStreetMap Nominatim Search API. De coördinaten worden in de database opgeslagen zodat de kaart niet bij elk bezoek opnieuw hoeft te geocoderen. Bij een ongewijzigd adres worden bestaande coördinaten hergebruikt; bij leegmaken van het adres worden de coördinaten gewist. Als Nominatim niet bereikbaar is, wordt het adres alsnog opgeslagen zonder coördinaten en verschijnt het lid of huis niet op de kaart.
 
 Nominatim-instellingen komen uit omgevingsvariabelen:
 

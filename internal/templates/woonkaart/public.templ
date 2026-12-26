@@ -2,7 +2,6 @@ package woonkaart
 
 import (
 	"sjb_site/internal/templates"
-	"sjb_site/internal/templates/components"
 )
 
 templ PublicPage(view PublicPageView) {
@@ -46,12 +45,6 @@ templ PublicPage(view PublicPageView) {
 					<span>Sint Jansbrug</span>
 				</span>
 			</div>
-
-			if view.UnlocatedMemberCount > 0 || view.UnlocatedHouseCount > 0 {
-				@components.Callout("Niet alle adressen staan op de kaart", "icon-[material-symbols-light--info-outline]") {
-					<p class="text-sm text-neutral-700">{ view.MissingAddressDescription() }</p>
-				}
-			}
 		</div>
 	}
 }
