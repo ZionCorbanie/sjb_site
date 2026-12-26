@@ -202,6 +202,14 @@ Nominatim-instellingen komen uit omgevingsvariabelen:
 
 Het logo op de Sint Jansbrug-pin is een tijdelijke placeholder in `static/img/sjb-kippebrug.svg`. Vervang dat bestand door het echte kip-op-de-brug-logo; de kaart gebruikt hetzelfde pad automatisch.
 
+## Posts
+
+Op de homepagina staan de drie nieuwste berichten onder **Recente berichten** verticaal onder elkaar. Elke kaart toont de afbeelding, datum, auteur, titel en een tekstpreview van de inhoud zonder HTML-opmaak.
+
+De pagina `/posts` toont alle berichten als kaarten met een zoekbalk. Zoeken gebeurt via HTMX in de titel en inhoud van berichten; de gevonden resultaten, teller en paginering (5 berichten per pagina) worden verversingvrij bijgewerkt en de zoekterm blijft bij het wisselen van pagina behouden.
+
+De zichtbaarheid blijft gelijk aan de rest van de site: bezoekers zien alleen gepubliceerde externe berichten, ingelogde leden zien alle gepubliceerde berichten en beheerders zien ook concepten en interne berichten.
+
 ## Veiligheid
 
 Met gorm en templ zijn we volledig beschermd tegen sql injection en xss attacks.

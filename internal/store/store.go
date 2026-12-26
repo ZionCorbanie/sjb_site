@@ -187,12 +187,15 @@ type Post struct {
 }
 
 type PostFilter struct {
-	Search   string
-	DateMode string
-	Date     time.Time
-	Sort     string
-	Page     int
-	PerPage  int
+	Search        string
+	SearchContent bool
+	PublishedOnly bool
+	ExternalOnly  bool
+	DateMode      string
+	Date          time.Time
+	Sort          string
+	Page          int
+	PerPage       int
 }
 
 type ActivityLog struct {

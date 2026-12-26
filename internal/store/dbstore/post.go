@@ -53,8 +53,19 @@ func (s *PostStore) GetPostsRange(start int, length int, admin bool, external bo
 func (s *PostStore) GetAdminPosts(filter store.PostFilter) (*[]store.Post, int64, error) {
 	base := func() *gorm.DB {
 		query := s.db.Model(&store.Post{})
+		if filter.PublishedOnly {
+			query = query.Where("published = ?", true)
+		}
+		if filter.ExternalOnly {
+			query = query.Where("external = ?", true)
+		}
 		if filter.Search != "" {
-			query = query.Where("title LIKE ?", "%"+filter.Search+"%")
+			pattern := "%" + filter.Search + "%"
+			if filter.SearchContent {
+				query = query.Where("title LIKE ? OR content LIKE ?", pattern, pattern)
+			} else {
+				query = query.Where("title LIKE ?", pattern)
+			}
 		}
 		if !filter.Date.IsZero() {
 			if filter.DateMode == "before" {

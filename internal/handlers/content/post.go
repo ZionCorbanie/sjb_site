@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/middleware"
@@ -14,6 +15,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 )
+
+const postsPerPage = 5
 
 type PostHandler struct {
 	postStore store.PostStore
@@ -54,32 +57,47 @@ func (h *PostHandler) Show(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *PostHandler) List(w http.ResponseWriter, r *http.Request) {
-	page := r.URL.Query().Get("page")
-	if page == "" {
-		page = "0"
-	}
-	pageInt, err := strconv.Atoi(page)
-	if err != nil {
+	query := r.URL.Query()
+	pageInt, err := strconv.Atoi(query.Get("page"))
+	if err != nil || pageInt < 0 {
 		pageInt = 0
 	}
-	if pageInt < 0 {
-		pageInt = 0
-	}
+	search := strings.TrimSpace(query.Get("q"))
 
 	user := middleware.GetUser(r.Context())
 	admin := middleware.IsAdmin(r.Context())
 	external := user == nil
 
-	posts, err := h.postStore.GetPostsRange(pageInt*5, 5, admin, external)
+	filter := store.PostFilter{
+		Search:        search,
+		SearchContent: search != "",
+		PublishedOnly: !admin,
+		ExternalOnly:  external,
+		Page:          pageInt,
+		PerPage:       postsPerPage,
+	}
+	posts, total, err := h.postStore.GetAdminPosts(filter)
 	if err != nil {
 		http.Error(w, "Error getting posts", http.StatusInternalServerError)
 		return
 	}
 
-	if handlers.IsHTMX(r) {
-		handlers.RenderTemplate(w, r, posttemplates.PostsPage(posts, pageInt))
-		return
+	postList := []store.Post{}
+	if posts != nil {
+		postList = *posts
+	}
+	totalPages := int((total + postsPerPage - 1) / postsPerPage)
+	view := posttemplates.PostListView{
+		Posts:      postList,
+		Page:       pageInt,
+		Total:      total,
+		TotalPages: totalPages,
+		Query:      search,
 	}
 
-	handlers.RenderCardPage(w, r, "Posts", posttemplates.Posts(posts, pageInt))
+	if handlers.IsHTMX(r) {
+		handlers.RenderTemplate(w, r, posttemplates.PostListResults(view))
+		return
+	}
+	handlers.RenderTemplate(w, r, posttemplates.PostListPage(view))
 }

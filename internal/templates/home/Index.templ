@@ -52,12 +52,17 @@ templ Index(posts *[]store.Post, menu templ.Component) {
 
 templ recentPosts(posts *[]store.Post) {
 	<div class="mt-5">
-		<h1 class="text-center font-serif text-3xl font-weight-medium text-red-800">Recente berichten</h1>
-		<div class="mt-5 flex flex-wrap justify-around">
-			if posts != nil {
+		<div class="flex flex-wrap items-end justify-between gap-3">
+			<h1 class="font-serif text-3xl font-weight-medium text-red-800">Recente berichten</h1>
+			<a href="/posts" class="link text-sm font-medium">Alle berichten</a>
+		</div>
+		<div class="mt-5 flex flex-col gap-4">
+			if posts != nil && len(*posts) > 0 {
 				for _, post := range *posts {
-					@posttemplates.PostThumbnailCard(post)
+					@posttemplates.PostPreviewCard(post)
 				}
+			} else {
+				<p class="rounded-xl border border-dashed border-stone-300 bg-stone-50 px-6 py-8 text-center text-sm text-neutral-500">Nog geen berichten geplaatst.</p>
 			}
 		</div>
 
