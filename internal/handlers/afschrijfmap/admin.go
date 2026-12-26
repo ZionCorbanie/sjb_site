@@ -49,7 +49,7 @@ func (h *Handler) AdminIndex(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) loadReservationForAdmin(w http.ResponseWriter, r *http.Request) (*store.AfschrijfReservation, bool) {
-	id, err := parseID(r, "reservationId")
+	id, err := handlers.ParsePathID(r, "reservationId")
 	if err != nil {
 		http.NotFound(w, r)
 		return nil, false
@@ -216,7 +216,7 @@ func (h *Handler) AdminCreateResource(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) loadResourceForAdmin(w http.ResponseWriter, r *http.Request) (*store.AfschrijfResource, bool) {
-	id, err := parseID(r, "resourceId")
+	id, err := handlers.ParsePathID(r, "resourceId")
 	if err != nil {
 		http.NotFound(w, r)
 		return nil, false
@@ -534,7 +534,7 @@ func (h *Handler) AdminCreateBlock(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) loadBlockForAdmin(w http.ResponseWriter, r *http.Request) (*store.AfschrijfBlock, bool) {
-	id, err := parseID(r, "blockId")
+	id, err := handlers.ParsePathID(r, "blockId")
 	if err != nil {
 		http.NotFound(w, r)
 		return nil, false

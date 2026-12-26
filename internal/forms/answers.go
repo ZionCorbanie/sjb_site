@@ -32,7 +32,7 @@ func (e *AnswerValidationError) Add(fieldID string, message string) {
 	e.Messages = append(e.Messages, message)
 }
 
-func conditionMatches(condition Condition, refField Field, answers map[string][]string) bool {
+func conditionMatches(condition Condition, answers map[string][]string) bool {
 	values := nonEmptyValues(answers[condition.FieldID])
 	answered := len(values) > 0
 	switch condition.Operator {
@@ -79,7 +79,7 @@ func IsFieldVisible(schema Schema, fieldIndex int, answers map[string][]string) 
 		if refIndex < 0 {
 			return false
 		}
-		if !conditionMatches(condition, schema.Fields[refIndex], answers) {
+		if !conditionMatches(condition, answers) {
 			return false
 		}
 	}

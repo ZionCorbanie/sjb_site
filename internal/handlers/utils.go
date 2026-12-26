@@ -2,13 +2,16 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"sjb_site/internal/templates"
 	"sjb_site/internal/templates/components"
 
 	"github.com/a-h/templ"
+	"github.com/go-chi/chi/v5"
 )
 
 func IsHTMX(r *http.Request) bool {
@@ -52,4 +55,23 @@ func SendPopup(w http.ResponseWriter, message string) {
 		return
 	}
 	w.Header().Set("HX-Trigger", string(payload))
+}
+
+// MultipartUploadErrorMessage returns the user-facing message for a failed
+// multipart form parse, including requests that exceed the upload cap.
+func MultipartUploadErrorMessage(err error) string {
+	var maxErr *http.MaxBytesError
+	if errors.As(err, &maxErr) {
+		return "De upload is te groot (maximaal 512 MB)."
+	}
+	return "Het uploadformulier kon niet worden gelezen."
+}
+
+// ParsePathID parses a positive numeric chi URL parameter.
+func ParsePathID(r *http.Request, param string) (uint, error) {
+	value, err := strconv.ParseUint(chi.URLParam(r, param), 10, 64)
+	if err != nil || value == 0 {
+		return 0, errors.New("ongeldig id")
+	}
+	return uint(value), nil
 }

@@ -63,10 +63,6 @@ func validateMusicName(name string) string {
 	return ""
 }
 
-func parseMusicPathID(r *http.Request, param string) (uint, error) {
-	return parseTrackID(r, param)
-}
-
 func (h *ManageHandler) renderSectionForm(w http.ResponseWriter, r *http.Request, status int, view musictemplates.AdminSectionFormView) {
 	title := "Sint Jansbrug - Muziekkop bewerken"
 	if view.IsNew {
@@ -202,7 +198,7 @@ func (h *ManageHandler) CreateSection(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ManageHandler) EditSection(w http.ResponseWriter, r *http.Request) {
-	id, err := parseMusicPathID(r, "sectionId")
+	id, err := handlers.ParsePathID(r, "sectionId")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -220,7 +216,7 @@ func (h *ManageHandler) EditSection(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ManageHandler) UpdateSection(w http.ResponseWriter, r *http.Request) {
-	id, err := parseMusicPathID(r, "sectionId")
+	id, err := handlers.ParsePathID(r, "sectionId")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -265,7 +261,7 @@ func (h *ManageHandler) UpdateSection(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ManageHandler) DeleteSection(w http.ResponseWriter, r *http.Request) {
-	id, err := parseMusicPathID(r, "sectionId")
+	id, err := handlers.ParsePathID(r, "sectionId")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -301,7 +297,7 @@ func (h *ManageHandler) DeleteSection(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ManageHandler) moveSection(w http.ResponseWriter, r *http.Request, direction int) {
-	id, err := parseMusicPathID(r, "sectionId")
+	id, err := handlers.ParsePathID(r, "sectionId")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -354,7 +350,7 @@ func (h *ManageHandler) MoveSectionDown(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *ManageHandler) moveTrack(w http.ResponseWriter, r *http.Request, direction int) {
-	id, err := parseMusicPathID(r, "trackId")
+	id, err := handlers.ParsePathID(r, "trackId")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -485,16 +481,8 @@ func (h *ManageHandler) trackFormView(section store.MusicSection, track store.Mu
 	return view
 }
 
-func requestMusicUploadError(err error) (int, string) {
-	var maxErr *http.MaxBytesError
-	if errors.As(err, &maxErr) {
-		return http.StatusBadRequest, "De upload is te groot (maximaal 512 MB)."
-	}
-	return http.StatusBadRequest, "Het uploadformulier kon niet worden gelezen."
-}
-
 func (h *ManageHandler) loadSection(w http.ResponseWriter, r *http.Request) (*store.MusicSection, bool) {
-	sectionID, err := parseMusicPathID(r, "sectionId")
+	sectionID, err := handlers.ParsePathID(r, "sectionId")
 	if err != nil {
 		http.NotFound(w, r)
 		return nil, false
@@ -530,8 +518,7 @@ func (h *ManageHandler) CreateTrack(w http.ResponseWriter, r *http.Request) {
 		defer r.MultipartForm.RemoveAll()
 	}
 	if parseErr != nil {
-		status, message := requestMusicUploadError(parseErr)
-		h.renderTrackForm(w, r, status, h.trackFormView(*section, store.MusicTrack{}, true, message))
+		h.renderTrackForm(w, r, http.StatusBadRequest, h.trackFormView(*section, store.MusicTrack{}, true, handlers.MultipartUploadErrorMessage(parseErr)))
 		return
 	}
 	name := strings.TrimSpace(r.FormValue("name"))
@@ -564,7 +551,7 @@ func (h *ManageHandler) CreateTrack(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ManageHandler) loadTrackContext(w http.ResponseWriter, r *http.Request) (*store.MusicTrack, *store.MusicSection, bool) {
-	id, err := parseMusicPathID(r, "trackId")
+	id, err := handlers.ParsePathID(r, "trackId")
 	if err != nil {
 		http.NotFound(w, r)
 		return nil, nil, false
@@ -609,8 +596,7 @@ func (h *ManageHandler) UpdateTrack(w http.ResponseWriter, r *http.Request) {
 		defer r.MultipartForm.RemoveAll()
 	}
 	if parseErr != nil {
-		status, message := requestMusicUploadError(parseErr)
-		h.renderTrackForm(w, r, status, h.trackFormView(*section, *existing, false, message))
+		h.renderTrackForm(w, r, http.StatusBadRequest, h.trackFormView(*section, *existing, false, handlers.MultipartUploadErrorMessage(parseErr)))
 		return
 	}
 	name := strings.TrimSpace(r.FormValue("name"))

@@ -10,7 +10,6 @@ import (
 	"net/url"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -75,14 +74,6 @@ func (h *Handler) enqueue(directory string) {
 	if h.processor != nil {
 		h.processor.Enqueue(directory)
 	}
-}
-
-func parseAlbumID(r *http.Request) (uint, error) {
-	value, err := strconv.ParseUint(chi.URLParam(r, "albumId"), 10, 64)
-	if err != nil || value == 0 {
-		return 0, errors.New("ongeldig album")
-	}
-	return uint(value), nil
 }
 
 func escapeMediaPath(filename string) string {
@@ -305,7 +296,7 @@ func (h *Handler) Photos(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Album(w http.ResponseWriter, r *http.Request) {
-	albumID, err := parseAlbumID(r)
+	albumID, err := handlers.ParsePathID(r, "albumId")
 	if err != nil {
 		handlers.RenderStatusCardPage(w, r, http.StatusNotFound, "Niet gevonden", templates.NotFound())
 		return
@@ -355,7 +346,7 @@ func (h *Handler) Album(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Viewer(w http.ResponseWriter, r *http.Request) {
-	albumID, err := parseAlbumID(r)
+	albumID, err := handlers.ParsePathID(r, "albumId")
 	if err != nil {
 		http.Error(w, "Media niet gevonden", http.StatusNotFound)
 		return
@@ -448,7 +439,7 @@ func (h *Handler) Viewer(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Thumbnail(w http.ResponseWriter, r *http.Request) {
-	albumID, err := parseAlbumID(r)
+	albumID, err := handlers.ParsePathID(r, "albumId")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -481,7 +472,7 @@ func (h *Handler) Thumbnail(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) File(w http.ResponseWriter, r *http.Request) {
-	albumID, err := parseAlbumID(r)
+	albumID, err := handlers.ParsePathID(r, "albumId")
 	if err != nil {
 		http.NotFound(w, r)
 		return

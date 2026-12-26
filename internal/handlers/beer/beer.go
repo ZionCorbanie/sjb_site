@@ -20,7 +20,6 @@ import (
 	pagetemplates "sjb_site/internal/templates/pages"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/goodsign/monday"
 )
 
 const (
@@ -161,7 +160,7 @@ func (h *MemberHandler) renderMemberBeer(w http.ResponseWriter, r *http.Request,
 	}
 
 	from, to, rangeErr := parseDateRange(r, h.now())
-	view, err := h.buildView(r, account, from, to, pageOptions{
+	view, err := h.buildView(account, from, to, pageOptions{
 		isGroup:      selection.IsGroup,
 		filterAction: "/leden/beer-en-pas",
 		exportBase:   exportBase,
@@ -207,7 +206,7 @@ func (h *MemberHandler) ExportPersonalCSV(w http.ResponseWriter, r *http.Request
 	if identifier == "" {
 		identifier = fmt.Sprintf("lid-%d", user.ID)
 	}
-	h.exportCSV(w, r, account.ID, from, to, identifier)
+	h.exportCSV(w, account.ID, from, to, identifier)
 }
 
 func (h *MemberHandler) ExportGroupCSV(w http.ResponseWriter, r *http.Request) {
@@ -230,10 +229,10 @@ func (h *MemberHandler) ExportGroupCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	identifier := fmt.Sprintf("groep-%d-%s", group.ID, format.GroupName(group))
-	h.exportCSV(w, r, account.ID, from, to, identifier)
+	h.exportCSV(w, account.ID, from, to, identifier)
 }
 
-func (h *MemberHandler) exportCSV(w http.ResponseWriter, r *http.Request, accountID uint, from time.Time, to time.Time, identifier string) {
+func (h *MemberHandler) exportCSV(w http.ResponseWriter, accountID uint, from time.Time, to time.Time, identifier string) {
 	transactions, _, _, err := h.beerStore.GetBeerTransactions(accountID, from, to, 0, 0)
 	if err != nil {
 		http.Error(w, "Error getting BEER transactions", http.StatusInternalServerError)
@@ -390,7 +389,7 @@ func summarizeTransactionsByDay(transactions []store.BeerTransaction) []beertemp
 }
 
 func formatDaySummaryLabel(day time.Time) string {
-	parts := strings.Fields(monday.Format(day, "Monday 2 January 2006", monday.LocaleNlNL))
+	parts := strings.Fields(format.DateLongNL(day))
 	for i, part := range parts {
 		runes := []rune(part)
 		if len(runes) > 0 {
@@ -401,7 +400,7 @@ func formatDaySummaryLabel(day time.Time) string {
 	return strings.Join(parts, " ")
 }
 
-func (h *MemberHandler) buildView(r *http.Request, account *store.BeerAccount, from time.Time, to time.Time, options pageOptions) (beertemplates.PageView, error) {
+func (h *MemberHandler) buildView(account *store.BeerAccount, from time.Time, to time.Time, options pageOptions) (beertemplates.PageView, error) {
 	viewMode := options.viewMode
 	if viewMode != beertemplates.ViewModeTable {
 		viewMode = beertemplates.ViewModeSummary

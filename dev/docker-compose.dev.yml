@@ -1,6 +1,4 @@
 networks:
-  localprom:
-    driver: bridge
   db:
     driver: bridge
 
@@ -20,9 +18,7 @@ services:
         condition: service_healthy
     ports:
       - "80:4000"
-      - "9091:9091"
     networks:
-      - localprom
       - db
     tty: true
 
@@ -57,12 +53,3 @@ services:
     environment:
       PMA_HOST: db
       MYSQL_ROOT_PASSWORD: password
-
-  prometheus:
-    image: prom/prometheus:v3.17.0
-    volumes:
-      - "./prometheus.yml:/etc/prometheus/prometheus.yml"
-    networks:
-      - localprom
-    ports:
-      - 9090:9090

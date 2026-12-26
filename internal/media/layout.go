@@ -41,24 +41,6 @@ func isReservedLayoutName(name string) bool {
 	}
 }
 
-func ensureLayoutSubdirectory(realRoot string, name string) (string, error) {
-	dir := filepath.Join(realRoot, name)
-	info, err := os.Lstat(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		if err := os.Mkdir(dir, 0o755); err != nil {
-			return "", err
-		}
-		return dir, nil
-	}
-	if err != nil {
-		return "", err
-	}
-	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() || !withinRoot(realRoot, dir) {
-		return "", fmt.Errorf("%w: %s is geen veilige map", ErrInvalidPath, name)
-	}
-	return dir, nil
-}
-
 // EnsureLayout creates the fixed media root layout (albums, bromtols, muziek
 // and uploads) and migrates legacy top-level album directories into albums/.
 func (s *Service) EnsureLayout() error {
@@ -70,7 +52,7 @@ func (s *Service) EnsureLayout() error {
 		return err
 	}
 	for _, name := range reservedLayoutDirectories() {
-		if _, err := ensureLayoutSubdirectory(realRoot, name); err != nil {
+		if _, err := ensureSubdirectory(realRoot, name, true, name); err != nil {
 			return err
 		}
 	}
@@ -101,27 +83,10 @@ func (s *Service) EnsureLayout() error {
 	return nil
 }
 
-func (s *Service) albumsBaseDirectory(create bool) (string, string, error) {
+func (s *Service) albumsBaseDirectory(create bool) (string, error) {
 	realRoot, err := s.realRoot()
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
-	dir := filepath.Join(realRoot, AlbumsDirectory)
-	info, err := os.Lstat(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		if !create {
-			return "", "", err
-		}
-		if err := os.Mkdir(dir, 0o755); err != nil {
-			return "", "", err
-		}
-		return realRoot, dir, nil
-	}
-	if err != nil {
-		return "", "", err
-	}
-	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() || !withinRoot(realRoot, dir) {
-		return "", "", fmt.Errorf("%w: %s is geen veilige map", ErrInvalidPath, AlbumsDirectory)
-	}
-	return realRoot, dir, nil
+	return ensureSubdirectory(realRoot, AlbumsDirectory, create, AlbumsDirectory)
 }

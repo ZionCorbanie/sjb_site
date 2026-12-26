@@ -267,15 +267,6 @@ func (s *fakeAfschrijfStore) DeleteStaleReservations(cutoff time.Time) (int64, e
 	return deleted, nil
 }
 
-func (s *fakeAfschrijfStore) idsContain(ids []uint, target uint) bool {
-	for _, id := range ids {
-		if id == target {
-			return true
-		}
-	}
-	return false
-}
-
 func (s *fakeAfschrijfStore) HasReservationConflict(resourceIDs []uint, date string, startSlot, endSlot int, excludeReservationID uint) (bool, error) {
 	if len(resourceIDs) == 0 {
 		return false, nil

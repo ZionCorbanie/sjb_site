@@ -717,9 +717,7 @@ func TestPersonalBuildViewAppliesDisplayLimitAndLabels(t *testing.T) {
 	handler := newMemberTestHandler(beerStore, nil, nil)
 	from, _ := beerdomain.ParseDate("2026-11-21")
 	to, _ := beerdomain.ParseDate("2026-12-20")
-	req := memberRequest(http.MethodGet, "/leden/beer-en-pas", &store.User{ID: 7, UserType: "lid"})
-
-	view, err := handler.buildView(req, &account, from, to, pageOptions{
+	view, err := handler.buildView(&account, from, to, pageOptions{
 		filterAction: "/leden/beer-en-pas",
 		exportBase:   "/leden/beer-en-pas/export.csv",
 		viewMode:     beertemplates.ViewModeTable,
@@ -744,7 +742,7 @@ func TestPersonalBuildViewAppliesDisplayLimitAndLabels(t *testing.T) {
 	}
 
 	// Default summary view aggregates all rows and is not capped at 500.
-	req = memberRequest(http.MethodGet, "/leden/beer-en-pas?from=2026-11-21&to=2026-12-20", &store.User{ID: 7, DebtorNumber: uintPtr(501), UserType: "lid"})
+	req := memberRequest(http.MethodGet, "/leden/beer-en-pas?from=2026-11-21&to=2026-12-20", &store.User{ID: 7, DebtorNumber: uintPtr(501), UserType: "lid"})
 	rec := httptest.NewRecorder()
 	handler.Personal(rec, req)
 	if rec.Code != http.StatusOK {
@@ -777,7 +775,7 @@ func TestPersonalBuildViewAppliesDisplayLimitAndLabels(t *testing.T) {
 	other := account
 	other.DebtorNumber = nil
 	other.UpdatedAt = time.Date(2026, 12, 20, 10, 16, 0, 0, beerdomain.Amsterdam())
-	view, err = handler.buildView(req, &other, from, to, pageOptions{})
+	view, err = handler.buildView(&other, from, to, pageOptions{})
 	if err != nil {
 		t.Fatalf("buildView other: %v", err)
 	}
@@ -786,7 +784,7 @@ func TestPersonalBuildViewAppliesDisplayLimitAndLabels(t *testing.T) {
 	}
 
 	// Nil account returns early without transactions.
-	view, err = handler.buildView(req, nil, from, to, pageOptions{})
+	view, err = handler.buildView(nil, from, to, pageOptions{})
 	if err != nil {
 		t.Fatalf("buildView nil account: %v", err)
 	}

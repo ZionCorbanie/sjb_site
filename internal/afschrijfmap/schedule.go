@@ -10,7 +10,7 @@ import (
 	"time"
 	_ "time/tzdata"
 
-	"github.com/goodsign/monday"
+	"sjb_site/internal/format"
 )
 
 const (
@@ -143,7 +143,7 @@ func DateShortLabel(date string) string {
 	if err != nil {
 		return date
 	}
-	return monday.Format(parsed, "Mon 2 Jan", monday.LocaleNlNL)
+	return format.DateShortNL(parsed)
 }
 
 func DateLongLabel(date string) string {
@@ -151,7 +151,7 @@ func DateLongLabel(date string) string {
 	if err != nil {
 		return date
 	}
-	return monday.Format(parsed, "Monday 2 January 2006", monday.LocaleNlNL)
+	return format.DateLongNL(parsed)
 }
 
 func DateCompactLabel(date string) string {
@@ -159,7 +159,7 @@ func DateCompactLabel(date string) string {
 	if err != nil {
 		return date
 	}
-	return monday.Format(parsed, "Mon 2", monday.LocaleNlNL)
+	return format.DateCompactNL(parsed)
 }
 
 func DateRangeLabel(startDate, endDate string) string {
@@ -175,15 +175,6 @@ func RecurrenceOptions() []RecurrenceOption {
 		{Value: RecurrenceBiweekly, Label: "Om de week"},
 		{Value: RecurrenceMonthly, Label: "Maandelijks"},
 	}
-}
-
-func RecurrenceLabel(value string) string {
-	for _, option := range RecurrenceOptions() {
-		if option.Value == strings.TrimSpace(value) {
-			return option.Label
-		}
-	}
-	return "Onbekend"
 }
 
 // RecurrenceDates expands a reservation date into occurrence dates.

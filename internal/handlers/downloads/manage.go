@@ -63,10 +63,6 @@ func validateDownloadName(name string) string {
 	return ""
 }
 
-func parseDownloadPathID(r *http.Request, param string) (uint, error) {
-	return parseDownloadID(r, param)
-}
-
 func (h *ManageHandler) renderSectionForm(w http.ResponseWriter, r *http.Request, status int, view downloadtemplates.AdminSectionFormView) {
 	title := "Sint Jansbrug - Downloadkop bewerken"
 	if view.IsNew {
@@ -202,7 +198,7 @@ func (h *ManageHandler) CreateSection(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ManageHandler) EditSection(w http.ResponseWriter, r *http.Request) {
-	id, err := parseDownloadPathID(r, "sectionId")
+	id, err := handlers.ParsePathID(r, "sectionId")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -220,7 +216,7 @@ func (h *ManageHandler) EditSection(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ManageHandler) UpdateSection(w http.ResponseWriter, r *http.Request) {
-	id, err := parseDownloadPathID(r, "sectionId")
+	id, err := handlers.ParsePathID(r, "sectionId")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -265,7 +261,7 @@ func (h *ManageHandler) UpdateSection(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ManageHandler) DeleteSection(w http.ResponseWriter, r *http.Request) {
-	id, err := parseDownloadPathID(r, "sectionId")
+	id, err := handlers.ParsePathID(r, "sectionId")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -301,7 +297,7 @@ func (h *ManageHandler) DeleteSection(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ManageHandler) moveSection(w http.ResponseWriter, r *http.Request, direction int) {
-	id, err := parseDownloadPathID(r, "sectionId")
+	id, err := handlers.ParsePathID(r, "sectionId")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -346,7 +342,7 @@ func (h *ManageHandler) moveSection(w http.ResponseWriter, r *http.Request, dire
 }
 
 func (h *ManageHandler) moveDownload(w http.ResponseWriter, r *http.Request, direction int) {
-	id, err := parseDownloadPathID(r, "downloadId")
+	id, err := handlers.ParsePathID(r, "downloadId")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -485,16 +481,8 @@ func (h *ManageHandler) downloadFormView(section store.DownloadSection, item sto
 	return view
 }
 
-func requestUploadError(err error) (int, string) {
-	var maxErr *http.MaxBytesError
-	if errors.As(err, &maxErr) {
-		return http.StatusBadRequest, "De upload is te groot (maximaal 512 MB)."
-	}
-	return http.StatusBadRequest, "Het uploadformulier kon niet worden gelezen."
-}
-
 func (h *ManageHandler) loadSection(w http.ResponseWriter, r *http.Request) (*store.DownloadSection, bool) {
-	sectionID, err := parseDownloadPathID(r, "sectionId")
+	sectionID, err := handlers.ParsePathID(r, "sectionId")
 	if err != nil {
 		http.NotFound(w, r)
 		return nil, false
@@ -530,8 +518,7 @@ func (h *ManageHandler) CreateDownload(w http.ResponseWriter, r *http.Request) {
 		defer r.MultipartForm.RemoveAll()
 	}
 	if parseErr != nil {
-		status, message := requestUploadError(parseErr)
-		h.renderDownloadForm(w, r, status, h.downloadFormView(*section, store.DownloadItem{}, true, message))
+		h.renderDownloadForm(w, r, http.StatusBadRequest, h.downloadFormView(*section, store.DownloadItem{}, true, handlers.MultipartUploadErrorMessage(parseErr)))
 		return
 	}
 	name := strings.TrimSpace(r.FormValue("name"))
@@ -564,7 +551,7 @@ func (h *ManageHandler) CreateDownload(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ManageHandler) loadDownloadContext(w http.ResponseWriter, r *http.Request) (*store.DownloadItem, *store.DownloadSection, bool) {
-	id, err := parseDownloadPathID(r, "downloadId")
+	id, err := handlers.ParsePathID(r, "downloadId")
 	if err != nil {
 		http.NotFound(w, r)
 		return nil, nil, false
@@ -609,8 +596,7 @@ func (h *ManageHandler) UpdateDownload(w http.ResponseWriter, r *http.Request) {
 		defer r.MultipartForm.RemoveAll()
 	}
 	if parseErr != nil {
-		status, message := requestUploadError(parseErr)
-		h.renderDownloadForm(w, r, status, h.downloadFormView(*section, *existing, false, message))
+		h.renderDownloadForm(w, r, http.StatusBadRequest, h.downloadFormView(*section, *existing, false, handlers.MultipartUploadErrorMessage(parseErr)))
 		return
 	}
 	name := strings.TrimSpace(r.FormValue("name"))

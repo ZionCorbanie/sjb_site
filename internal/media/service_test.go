@@ -550,7 +550,7 @@ func TestExtractZipAlbumRejectsUnsafeAndInvalidArchives(t *testing.T) {
 			if _, statErr := os.Stat(filepath.Join(filepath.Dir(root), "evil.jpg")); !errors.Is(statErr, fs.ErrNotExist) {
 				t.Fatalf("archive escaped media root")
 			}
-			if tc.wantErr != ErrDirectoryExists {
+			if !errors.Is(tc.wantErr, ErrDirectoryExists) {
 				if _, statErr := os.Stat(filepath.Join(root, AlbumsDirectory, "feest")); !errors.Is(statErr, fs.ErrNotExist) {
 					t.Fatalf("target directory should not be created on failure")
 				}
