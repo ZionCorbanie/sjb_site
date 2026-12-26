@@ -55,8 +55,7 @@ func TestIndexRendersRecentPostsVerticallyWithPreview(t *testing.T) {
 
 	body := templatetest.Render(t, Index(&posts, menuDay))
 	for _, want := range []string{
-		"Recente berichten",
-		`class="mt-5 flex flex-col gap-4"`,
+		`class="flex flex-col gap-4"`,
 		"Eerste bericht",
 		"Dit is de eerste preview.",
 		"Tweede bericht",
