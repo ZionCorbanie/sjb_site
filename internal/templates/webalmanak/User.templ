@@ -14,6 +14,7 @@ import (
 templ User(User *store.User, Groups *[]store.GroupUser) {
 	{{ currentUser := middleware.GetUser(ctx) }}
 	{{ addressText := address.Format(User.PostalCode, User.Street, User.HouseNumber, User.Adres) }}
+	{{ sortedGroups := groupMembersByType(Groups) }}
 	<div class="flex flex-col-reverse justify-between lg:flex-row">
 		<div class="flex flex-col lg:flex-row lg:space-x-8">
 			@components.Avatar(User.Image, fmt.Sprintf("Foto van %s", User.Username), "size-48 shrink-0")
@@ -34,23 +35,21 @@ templ User(User *store.User, Groups *[]store.GroupUser) {
 
 				<div class="mt-5 flex flex-col">
 					{{ groupType := "" }}
-					if Groups != nil {
-						for _, groupUser := range *Groups {
-							if groupType != groupUser.Group.GroupType {
-								{{ groupType = groupUser.Group.GroupType }}
-								<span class="mt-4 flex items-center space-x-4 text-stone-600">
-									@groupEmoji(&groupUser.Group)
-									<div>{ groupText[groupType] }</div>
-								</span>
-							}
-							<span class="flex items-center space-x-4">
-								<a class="link ml-10" href={ templ.URL(format.GroupLink(groupUser.Group.ID)) }>{ groupUser.Group.Name }</a>
-								if groupUser.Function != "" {
-									<p>{ groupUser.Function },</p>
-								}
-								<p>{ groupUser.Title }</p>
+					for _, groupUser := range sortedGroups {
+						if groupType != groupUser.Group.GroupType {
+							{{ groupType = groupUser.Group.GroupType }}
+							<span class="mt-4 flex items-center space-x-4 text-stone-600">
+								@groupEmoji(&groupUser.Group)
+								<div>{ groupText[groupType] }</div>
 							</span>
 						}
+						<span class="flex items-center space-x-4">
+							<a class="link ml-10" href={ templ.URL(format.GroupLink(groupUser.Group.ID)) }>{ groupUser.Group.Name }</a>
+							if groupUser.Function != "" {
+								<p>{ groupUser.Function },</p>
+							}
+							<p>{ groupUser.Title }</p>
+						</span>
 					}
 				</div>
 			</div>

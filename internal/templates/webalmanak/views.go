@@ -196,6 +196,41 @@ func GroupTypeLabel(groupType string) string {
 	return groupType
 }
 
+var groupTypeRanks = func() map[string]int {
+	ranks := make(map[string]int, len(AdminGroupTypeOptions()))
+	for index, option := range AdminGroupTypeOptions() {
+		ranks[option.Value] = index
+	}
+	return ranks
+}()
+
+// groupMembersByType returns memberships ordered by group type and then group
+// name so the member profile renders one heading per type.
+func groupMembersByType(groups *[]store.GroupUser) []store.GroupUser {
+	if groups == nil || len(*groups) == 0 {
+		return nil
+	}
+	ordered := append([]store.GroupUser(nil), (*groups)...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		left, right := ordered[i].Group, ordered[j].Group
+		leftRank, leftKnown := groupTypeRanks[left.GroupType]
+		rightRank, rightKnown := groupTypeRanks[right.GroupType]
+		if leftRank != rightRank {
+			return leftRank < rightRank
+		}
+		if !leftKnown && !rightKnown && left.GroupType != right.GroupType {
+			return left.GroupType < right.GroupType
+		}
+		leftName := strings.ToLower(strings.TrimSpace(left.Name))
+		rightName := strings.ToLower(strings.TrimSpace(right.Name))
+		if leftName != rightName {
+			return leftName < rightName
+		}
+		return left.ID < right.ID
+	})
+	return ordered
+}
+
 func adminGroupStatusLabel(status string) string {
 	for _, option := range AdminGroupStatusOptions() {
 		if option.Value == status {
