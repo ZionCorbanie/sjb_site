@@ -547,8 +547,8 @@ func TestPersonalWithoutDebtorShowsEmptyState(t *testing.T) {
 		}
 		body := html.UnescapeString(rec.Body.String())
 		for _, want := range []string{
-			"Nog geen BEER-rekening gekoppeld",
-			"Zodra je BEER-rekening is ingesteld, verschijnen hier je saldo en consumpties.",
+			"Nog geen pas gekoppeld",
+			"Zodra je rekening is ingesteld, verschijnen hier je saldo en consumpties.",
 		} {
 			if !strings.Contains(body, want) {
 				t.Fatalf("expected %q in empty state", want)
@@ -1056,7 +1056,7 @@ func TestGroupPageAuthorizationAndRendering(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200 for group without account, got %d", rec.Code)
 	}
-	if !strings.Contains(html.UnescapeString(rec.Body.String()), "nog geen beer/pas gekoppeld.") {
+	if !strings.Contains(html.UnescapeString(rec.Body.String()), "Nog geen BEER/pas gekoppeld.") {
 		t.Fatalf("expected empty group account message")
 	}
 
