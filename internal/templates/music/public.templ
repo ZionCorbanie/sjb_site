@@ -8,7 +8,7 @@ import (
 )
 
 templ PublicPage(view PublicPageView) {
-	@templates.ContentLayout("Muziek", "Muziek binnen Sint Jansbrug, ingedeeld per kop en direct in je browser te beluisteren. Deze pagina is alleen toegankelijk voor leden.", "/static/img/soosieteit.jpg") {
+	@templates.ContentLayout("Muziek", "Muziek gemaakt door en voor Sint Jansbrug, ingedeeld per album en direct in je browser te beluisteren.", "/static/img/soosieteit.jpg") {
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<a href="/media" class="link text-sm font-medium">Terug naar media</a>
 			if view.CanManage {
