@@ -2,9 +2,12 @@ package auth
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -72,6 +75,21 @@ func (s *stubPasswordHash) ComparePasswordAndHash(password, encodedHash string) 
 
 func (s *stubPasswordHash) GenerateFromPassword(string) (string, error) { return "", nil }
 
+type stubTurnstileVerifier struct {
+	valid    bool
+	err      error
+	calls    int
+	token    string
+	remoteIP string
+}
+
+func (s *stubTurnstileVerifier) Verify(_ context.Context, token, remoteIP string) (bool, error) {
+	s.calls++
+	s.token = token
+	s.remoteIP = remoteIP
+	return s.valid, s.err
+}
+
 func TestLoginPageUsesFixedWidthFormContainer(t *testing.T) {
 	handler := NewLoginHandler(LoginHandlerParams{})
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
@@ -91,6 +109,169 @@ func TestLoginPageUsesFixedWidthFormContainer(t *testing.T) {
 	if strings.Contains(body, `class="mt-10 sm:mx-auto sm:w-full sm:max-w-sm"`) {
 		t.Fatalf("login form container still uses breakpoint-dependent width classes")
 	}
+}
+
+func TestLoginPageLoadsTurnstileOnlyWhenConfigured(t *testing.T) {
+	renderPage := func(t *testing.T, siteKey string) string {
+		t.Helper()
+		handler := NewLoginHandler(LoginHandlerParams{TurnstileSiteKey: siteKey})
+		req := httptest.NewRequest(http.MethodGet, "/login", nil)
+		rec := httptest.NewRecorder()
+		handler.Show(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+		}
+		return rec.Body.String()
+	}
+
+	body := renderPage(t, "  site-key  ")
+	for _, want := range []string{
+		`src="https://challenges.cloudflare.com/turnstile/v0/api.js"`,
+		`class="cf-turnstile"`,
+		`data-sitekey="site-key"`,
+		`data-language="nl"`,
+		`hx-on::response-error`,
+		`window.turnstile.reset()`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in configured login page, got %s", want, body)
+		}
+	}
+
+	withoutCaptcha := renderPage(t, "")
+	for _, forbidden := range []string{
+		"challenges.cloudflare.com",
+		"cf-turnstile",
+		"data-sitekey",
+	} {
+		if strings.Contains(withoutCaptcha, forbidden) {
+			t.Fatalf("unconfigured login page must not contain %q", forbidden)
+		}
+	}
+}
+
+func TestLoginRequiresValidTurnstileToken(t *testing.T) {
+	user := &store.User{ID: 1, Email: "test@example.com", Password: "password"}
+
+	t.Run("valid token logs in", func(t *testing.T) {
+		userStore := &stubUserStore{user: user}
+		sessionStore := &stubSessionStore{session: &store.Session{UserID: user.ID, SessionID: "sessionId"}}
+		passwordHash := &stubPasswordHash{matches: true}
+		verifier := &stubTurnstileVerifier{valid: true}
+
+		handler := NewLoginHandler(LoginHandlerParams{
+			UserStore:         userStore,
+			SessionStore:      sessionStore,
+			PasswordHash:      passwordHash,
+			SessionCookieName: "session",
+			TurnstileVerifier: verifier,
+		})
+		form := url.Values{"username": {"test@example.com"}, "password": {"password"}, "cf-turnstile-response": {"token-123"}}
+		req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.RemoteAddr = "203.0.113.5:4321"
+		rec := httptest.NewRecorder()
+
+		handler.Login(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+		}
+		if rec.Header().Get("HX-Redirect") != "/" {
+			t.Fatalf("HX-Redirect = %q, want /", rec.Header().Get("HX-Redirect"))
+		}
+		if verifier.calls != 1 || verifier.token != "token-123" || verifier.remoteIP != "203.0.113.5" {
+			t.Fatalf("verifier call = calls:%d token:%q remoteIP:%q", verifier.calls, verifier.token, verifier.remoteIP)
+		}
+		if userStore.gotUsername != "test@example.com" || passwordHash.calls != 1 || sessionStore.created == nil {
+			t.Fatalf("login did not continue after valid captcha: username=%q passwordCalls=%d session=%+v", userStore.gotUsername, passwordHash.calls, sessionStore.created)
+		}
+	})
+
+	t.Run("rejected token stops before credential lookup", func(t *testing.T) {
+		userStore := &stubUserStore{user: user}
+		sessionStore := &stubSessionStore{session: &store.Session{UserID: user.ID, SessionID: "sessionId"}}
+		passwordHash := &stubPasswordHash{matches: true}
+		verifier := &stubTurnstileVerifier{valid: false}
+
+		handler := NewLoginHandler(LoginHandlerParams{
+			UserStore:         userStore,
+			SessionStore:      sessionStore,
+			PasswordHash:      passwordHash,
+			SessionCookieName: "session",
+			TurnstileVerifier: verifier,
+		})
+		form := url.Values{"username": {"test@example.com"}, "password": {"password"}, "cf-turnstile-response": {"bad-token"}}
+		req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec := httptest.NewRecorder()
+
+		handler.Login(rec, req)
+
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want 401", rec.Code)
+		}
+		if !strings.Contains(rec.Body.String(), "De captcha-controle is mislukt.") {
+			t.Fatalf("unexpected captcha error body: %s", rec.Body.String())
+		}
+		if verifier.calls != 1 || verifier.token != "bad-token" {
+			t.Fatalf("verifier call = calls:%d token:%q", verifier.calls, verifier.token)
+		}
+		if userStore.gotUsername != "" || passwordHash.calls != 0 || sessionStore.created != nil {
+			t.Fatalf("credentials should not be checked after failed captcha")
+		}
+	})
+
+	t.Run("verification error rejects login", func(t *testing.T) {
+		userStore := &stubUserStore{user: user}
+		verifier := &stubTurnstileVerifier{err: errors.New("siteverify down")}
+		handler := NewLoginHandler(LoginHandlerParams{
+			UserStore:         userStore,
+			PasswordHash:      &stubPasswordHash{matches: true},
+			SessionCookieName: "session",
+			TurnstileVerifier: verifier,
+		})
+		form := url.Values{"username": {"test@example.com"}, "password": {"password"}, "cf-turnstile-response": {"token-123"}}
+		req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec := httptest.NewRecorder()
+
+		handler.Login(rec, req)
+
+		if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "De captcha-controle is mislukt.") {
+			t.Fatalf("unexpected response: status=%d body=%s", rec.Code, rec.Body.String())
+		}
+		if userStore.gotUsername != "" {
+			t.Fatalf("user lookup should not happen after verification error")
+		}
+	})
+
+	t.Run("missing token is rejected without calling verifier", func(t *testing.T) {
+		userStore := &stubUserStore{user: user}
+		verifier := &stubTurnstileVerifier{valid: true}
+		handler := NewLoginHandler(LoginHandlerParams{
+			UserStore:         userStore,
+			PasswordHash:      &stubPasswordHash{matches: true},
+			SessionCookieName: "session",
+			TurnstileVerifier: verifier,
+		})
+		form := url.Values{"username": {"test@example.com"}, "password": {"password"}}
+		req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec := httptest.NewRecorder()
+
+		handler.Login(rec, req)
+
+		if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "De captcha-controle is mislukt.") {
+			t.Fatalf("unexpected response: status=%d body=%s", rec.Code, rec.Body.String())
+		}
+		if verifier.calls != 0 {
+			t.Fatalf("verifier called %d times for missing token, want 0", verifier.calls)
+		}
+		if userStore.gotUsername != "" {
+			t.Fatalf("user lookup should not happen without captcha token")
+		}
+	})
 }
 
 func TestLogin(t *testing.T) {

@@ -17,6 +17,7 @@ import (
 	mediafiles "sjb_site/internal/media"
 	m "sjb_site/internal/middleware"
 	database "sjb_site/internal/store/db"
+	"sjb_site/internal/turnstile"
 	"time"
 )
 
@@ -33,6 +34,21 @@ func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	cfg := config.MustLoadConfig()
 	development := os.Getenv("ENVIRONMENT") == "development"
+
+	turnstileSiteKey := strings.TrimSpace(cfg.TurnstileSiteKey)
+	turnstileSecretKey := strings.TrimSpace(cfg.TurnstileSecretKey)
+	if (turnstileSiteKey == "") != (turnstileSecretKey == "") {
+		logger.Error("Cloudflare Turnstile-configuratie is onvolledig",
+			slog.Bool("site_key_ingesteld", turnstileSiteKey != ""),
+			slog.Bool("secret_key_ingesteld", turnstileSecretKey != ""))
+		os.Exit(1)
+	}
+	var turnstileVerifier turnstile.Verifier
+	if turnstileSecretKey != "" {
+		turnstileVerifier = turnstile.NewClient(turnstile.Config{SecretKey: turnstileSecretKey})
+	} else {
+		logger.Warn("Cloudflare Turnstile is niet geconfigureerd; captcha op de loginpagina is uitgeschakeld")
+	}
 
 	mailDriver := strings.ToLower(strings.TrimSpace(cfg.MailDriver))
 	if mailDriver == "" {
@@ -174,6 +190,8 @@ func main() {
 		mailer:             mailer,
 		appBaseURL:         cfg.AppBaseURL,
 		passwordResetTTL:   cfg.PasswordResetTTL,
+		turnstileSiteKey:   turnstileSiteKey,
+		turnstileVerifier:  turnstileVerifier,
 		mediaFiles:         mediaService,
 		mediaProcessor:     mediaProcessor,
 		bromtolThumbnailer: mediafiles.NewPDPopplerThumbnailer(),

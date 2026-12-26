@@ -79,6 +79,18 @@ In development (`ENVIRONMENT=development`) logt de `log`-mailer de volledige e-m
 
 Op het beheerdashboard staat onder **Systeem** de knop **Testmail sturen**. Die verstuurt via de ingestelde mailer een testmail naar `itb@sintjansbrug.nl` en legt de actie vast in het activiteitenlog. In development verschijnt de testmail in de applicatie-output; in productie gaat hij via SMTP.
 
+## Cloudflare Turnstile op de login
+
+De loginpagina `/login` gebruikt Cloudflare Turnstile als captcha. Het Turnstile-script wordt uitsluitend op de loginpagina geladen en niet in de globale layout. De captcha wordt ingeschakeld met deze omgevingsvariabelen:
+
+* `TURNSTILE_SITE_KEY` - publieke site key voor de widget op de loginpagina.
+* `TURNSTILE_SECRET_KEY` - geheime sleutel voor server-side verificatie via Cloudflare siteverify.
+
+Stel beide sleutels in om de captcha te activeren. Als beide leeg zijn, is de captcha uitgeschakeld en logt de applicatie een waarschuwing; als slechts één van de twee is ingesteld, stopt de applicatie bij het starten met een configuratiefout. Voor lokaal ontwikkelen kun je Cloudflare's testkeys gebruiken (deze keuren altijd goed en zijn niet voor productie bedoeld):
+
+* `TURNSTILE_SITE_KEY=1x00000000000000000000AA`
+* `TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA`
+
 ## Media en XpoCie
 
 De mediaomgeving is **alleen voor ingelogde leden** en staat niet openbaar. In de navigatie staat voor leden het kopje **Media** met de subkoppen **Foto's (en video's)**, **Muziek** en **Bromtol**:

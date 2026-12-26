@@ -38,6 +38,11 @@ type Config struct {
 	AppBaseURL       string        `env:"APP_BASE_URL"`
 	PasswordResetTTL time.Duration `env:"PASSWORD_RESET_TTL" default:"1h"`
 
+	// Cloudflare Turnstile protects the login form. Leave both keys empty to
+	// disable captcha verification.
+	TurnstileSiteKey   string `env:"TURNSTILE_SITE_KEY"`
+	TurnstileSecretKey string `env:"TURNSTILE_SECRET_KEY"`
+
 	// MediaRoot is the mounted storage directory containing album directories.
 	MediaRoot         string        `env:"MEDIA_ROOT" default:"./media"`
 	MediaScanInterval time.Duration `env:"MEDIA_SCAN_INTERVAL" default:"5m"`
@@ -68,6 +73,8 @@ func loadConfig() (*Config, error) {
 		SMTPFrom:           envString("SMTP_FROM", ""),
 		SMTPTLSMode:        envString("SMTP_TLS_MODE", "starttls"),
 		AppBaseURL:         envString("APP_BASE_URL", ""),
+		TurnstileSiteKey:   envString("TURNSTILE_SITE_KEY", ""),
+		TurnstileSecretKey: envString("TURNSTILE_SECRET_KEY", ""),
 		MediaRoot:          envString("MEDIA_ROOT", "./media"),
 		NominatimURL:       envString("NOMINATIM_URL", "https://nominatim.openstreetmap.org"),
 		NominatimUserAgent: envString("NOMINATIM_USER_AGENT", "SintJansbrugWoonkaart/1.0 (https://www.sintjansbrug.nl)"),

@@ -6,7 +6,7 @@ import (
 	"sjb_site/internal/templates/components"
 )
 
-templ Login(target string) {
+templ Login(target string, turnstileSiteKey string) {
 	<div class="flex min-h-full w-full flex-col justify-center px-6 py-12 lg:px-8">
 		<div class="mx-auto w-full max-w-sm">
 			<h2 class="mt-10 text-center text-2xl/9 font-bold tracking-tight text-gray-900">Inloggen</h2>
@@ -17,21 +17,32 @@ templ Login(target string) {
 				hx-post={ fmt.Sprintf("/login?redirect=%s", target) }
 				hx-trigger="submit"
 				hx-target-error="#login-error"
-				hx-swap="innerHTML">
+				hx-swap="innerHTML"
+				hx-on::response-error="window.turnstile && window.turnstile.reset()">
 				<div id="login-error"></div>
 				@components.InputField("Gebruikersnaam", "username", "username", "", "text", "", templ.Attributes{"autocomplete": "username", "required": true})
 				@components.InputField("Wachtwoord", "password", "password", "", "password", "", templ.Attributes{"autocomplete": "current-password", "required": true})
 				<div class="text-sm">
 					<a href="/wachtwoord-vergeten" class="font-semibold text-red-600 hover:text-red-500">Wachtwoord vergeten?</a>
 				</div>
+				if turnstileSiteKey != "" {
+					<div class="cf-turnstile" data-sitekey={ turnstileSiteKey } data-theme="light" data-language="nl"></div>
+				}
 				<div>
 					@components.SubmitButton("Inloggen", templ.Attributes{})
 				</div>
 			</form>
 		</div>
 	</div>
+	if turnstileSiteKey != "" {
+		<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+	}
 }
 
 templ LoginError() {
 	<p class="text-sm text-red-600" role="alert">Ongeldige gebruikersnaam of wachtwoord</p>
+}
+
+templ LoginCaptchaError() {
+	<p class="text-sm text-red-600" role="alert">De captcha-controle is mislukt. Probeer het opnieuw.</p>
 }

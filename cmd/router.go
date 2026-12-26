@@ -25,6 +25,7 @@ import (
 	m "sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 	pagetemplates "sjb_site/internal/templates/pages"
+	"sjb_site/internal/turnstile"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -40,6 +41,8 @@ type routerDeps struct {
 	mailer             mail.Mailer
 	appBaseURL         string
 	passwordResetTTL   time.Duration
+	turnstileSiteKey   string
+	turnstileVerifier  turnstile.Verifier
 	mediaFiles         *mediafiles.Service
 	mediaProcessor     mediafiles.AlbumEnqueuer
 	bromtolThumbnailer mediafiles.PDFThumbnailer
@@ -133,6 +136,8 @@ func registerAuthRoutes(r chi.Router, d routerDeps) {
 		SessionStore:      d.stores.sessions,
 		PasswordHash:      d.passwordHash,
 		SessionCookieName: d.sessionCookieName,
+		TurnstileSiteKey:  d.turnstileSiteKey,
+		TurnstileVerifier: d.turnstileVerifier,
 	})
 	r.Get("/login", loginHandler.Show)
 	r.Post("/login", loginHandler.Login)

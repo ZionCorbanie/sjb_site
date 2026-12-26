@@ -3,6 +3,8 @@ package auth
 import (
 	b64 "encoding/base64"
 	"fmt"
+	"log/slog"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -11,6 +13,7 @@ import (
 	"sjb_site/internal/hash"
 	"sjb_site/internal/store"
 	authtemplates "sjb_site/internal/templates/auth"
+	"sjb_site/internal/turnstile"
 )
 
 type LoginHandler struct {
@@ -18,6 +21,8 @@ type LoginHandler struct {
 	sessionStore      store.SessionStore
 	passwordhash      hash.PasswordHash
 	sessionCookieName string
+	turnstileSiteKey  string
+	turnstileVerifier turnstile.Verifier
 }
 
 type LoginHandlerParams struct {
@@ -25,6 +30,8 @@ type LoginHandlerParams struct {
 	SessionStore      store.SessionStore
 	PasswordHash      hash.PasswordHash
 	SessionCookieName string
+	TurnstileSiteKey  string
+	TurnstileVerifier turnstile.Verifier
 }
 
 func NewLoginHandler(params LoginHandlerParams) *LoginHandler {
@@ -33,6 +40,8 @@ func NewLoginHandler(params LoginHandlerParams) *LoginHandler {
 		sessionStore:      params.SessionStore,
 		passwordhash:      params.PasswordHash,
 		sessionCookieName: params.SessionCookieName,
+		turnstileSiteKey:  strings.TrimSpace(params.TurnstileSiteKey),
+		turnstileVerifier: params.TurnstileVerifier,
 	}
 }
 
@@ -45,10 +54,15 @@ func safeRedirectTarget(target string) string {
 
 func (h *LoginHandler) Show(w http.ResponseWriter, r *http.Request) {
 	target := safeRedirectTarget(r.URL.Query().Get("redirect"))
-	handlers.RenderPage(w, r, "Sint Jansbrug - Login", authtemplates.Login(target))
+	handlers.RenderPage(w, r, "Sint Jansbrug - Login", authtemplates.Login(target, h.turnstileSiteKey))
 }
 
 func (h *LoginHandler) Login(w http.ResponseWriter, r *http.Request) {
+	if !h.verifyTurnstile(r) {
+		handlers.RenderStatusTemplate(w, r, http.StatusUnauthorized, authtemplates.LoginCaptchaError())
+		return
+	}
+
 	username := r.FormValue("username")
 	password := r.FormValue("password")
 
@@ -86,6 +100,31 @@ func (h *LoginHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("HX-Redirect", safeRedirectTarget(r.URL.Query().Get("redirect")))
 	w.WriteHeader(http.StatusOK)
+}
+
+func (h *LoginHandler) verifyTurnstile(r *http.Request) bool {
+	if h.turnstileVerifier == nil {
+		return true
+	}
+	token := strings.TrimSpace(r.FormValue("cf-turnstile-response"))
+	if token == "" {
+		return false
+	}
+	valid, err := h.turnstileVerifier.Verify(r.Context(), token, requestIP(r))
+	if err != nil {
+		slog.Warn("Cloudflare Turnstile-verificatie mislukt", slog.Any("err", err))
+		return false
+	}
+	return valid
+}
+
+func requestIP(r *http.Request) string {
+	address := strings.TrimSpace(r.RemoteAddr)
+	host, _, err := net.SplitHostPort(address)
+	if err == nil {
+		return host
+	}
+	return address
 }
 
 func (h *LoginHandler) Logout(w http.ResponseWriter, r *http.Request) {

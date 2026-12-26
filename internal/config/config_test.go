@@ -36,12 +36,17 @@ func TestEnvHelpers(t *testing.T) {
 func TestLoadConfigReadsOverridesAndRejectsInvalidValues(t *testing.T) {
 	t.Setenv("NOMINATIM_CITY", "Rotterdam")
 	t.Setenv("BEER_SYNC_TIME", "11:30")
+	t.Setenv("TURNSTILE_SITE_KEY", "site-key")
+	t.Setenv("TURNSTILE_SECRET_KEY", "secret-key")
 	cfg, err := loadConfig()
 	if err != nil {
 		t.Fatalf("loadConfig: %v", err)
 	}
 	if cfg.NominatimCity != "Rotterdam" || cfg.BeerSyncTime != "11:30" {
 		t.Fatalf("unexpected config overrides: city=%q sync=%q", cfg.NominatimCity, cfg.BeerSyncTime)
+	}
+	if cfg.TurnstileSiteKey != "site-key" || cfg.TurnstileSecretKey != "secret-key" {
+		t.Fatalf("unexpected turnstile config: site=%q secret=%q", cfg.TurnstileSiteKey, cfg.TurnstileSecretKey)
 	}
 	if !cfg.BeerSyncEnabled || cfg.POSAppName != "SintJansbrug" || cfg.MediaRoot != "./media" {
 		t.Fatalf("unexpected config defaults: %+v", cfg)
