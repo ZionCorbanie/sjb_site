@@ -20,6 +20,8 @@
     var titleEl = bar.querySelector("[data-player-title]");
     var subtitleEl = bar.querySelector("[data-player-subtitle]");
     var toggleBtn = bar.querySelector("[data-player-toggle]");
+    var playIcon = toggleBtn.querySelector("[data-player-icon-play]");
+    var pauseIcon = toggleBtn.querySelector("[data-player-icon-pause]");
     var prevBtn = bar.querySelector("[data-player-prev]");
     var nextBtn = bar.querySelector("[data-player-next]");
     var closeBtn = bar.querySelector("[data-player-close]");
@@ -50,7 +52,12 @@
 
     function updateToggle(playing) {
       var label = playing ? "Pauzeren" : "Afspelen";
-      toggleBtn.textContent = playing ? "⏸" : "▶";
+      if (playIcon) {
+        playIcon.classList.toggle("hidden", playing);
+      }
+      if (pauseIcon) {
+        pauseIcon.classList.toggle("hidden", !playing);
+      }
       toggleBtn.setAttribute("aria-label", label);
       toggleBtn.setAttribute("title", label);
     }

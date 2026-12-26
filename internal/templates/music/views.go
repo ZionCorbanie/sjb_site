@@ -15,6 +15,7 @@ type PublicTrackView struct {
 	SizeLabel    string
 	UpdatedLabel string
 	FileURL      string
+	DownloadURL  string
 	MimeType     string
 }
 
@@ -72,6 +73,10 @@ type AdminTrackFormView struct {
 
 func TrackURL(id uint) string {
 	return fmt.Sprintf("/media/muziek/bestand/%d", id)
+}
+
+func TrackDownloadURL(id uint) string {
+	return fmt.Sprintf("/media/muziek/bestand/%d/download", id)
 }
 
 func TrackDisplayName(name, originalName string) string {

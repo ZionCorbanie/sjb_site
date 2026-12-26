@@ -307,6 +307,8 @@ func TestMusicPublicPageListsSectionsAndServesSeekableAudio(t *testing.T) {
 		`data-track-id="1"`,
 		`data-track-name="Mooi Liedje"`,
 		`data-track-url="/media/muziek/bestand/1"`,
+		`href="/media/muziek/bestand/1/download"`,
+		`material-symbols-light--download-outline`,
 		`data-track-album="Borrelnummers"`,
 		`data-track-kind="MP3"`,
 		`data-play-track`,
@@ -314,6 +316,13 @@ func TestMusicPublicPageListsSectionsAndServesSeekableAudio(t *testing.T) {
 		`id="music-player-bar"`,
 		`preload="metadata"`,
 		`data-player-toggle`,
+		`data-player-icon-play`,
+		`data-player-icon-pause`,
+		`material-symbols-light--play-arrow-rounded`,
+		`material-symbols-light--pause-rounded`,
+		`material-symbols-light--skip-previous-rounded`,
+		`material-symbols-light--skip-next-rounded`,
+		`material-symbols-light--close-rounded`,
 		`data-player-prev`,
 		`data-player-next`,
 		`data-player-seek`,
@@ -355,6 +364,24 @@ func TestMusicPublicPageListsSectionsAndServesSeekableAudio(t *testing.T) {
 	}
 	if got := docRec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
 		t.Fatalf("X-Content-Type-Options = %q", got)
+	}
+	if got := docRec.Header().Get("Content-Disposition"); got != "" {
+		t.Fatalf("inline audio response should not force a download, got Content-Disposition %q", got)
+	}
+
+	downloadRec := httptest.NewRecorder()
+	f.handler.Download(downloadRec, musicRequest(http.MethodGet, "/media/muziek/bestand/1/download", nil, map[string]string{"trackId": "1"}, member))
+	if downloadRec.Code != http.StatusOK || downloadRec.Body.String() != "mp3-content" {
+		t.Fatalf("music download status=%d body=%q", downloadRec.Code, downloadRec.Body.String())
+	}
+	if got := downloadRec.Header().Get("Content-Type"); got != "audio/mpeg" {
+		t.Fatalf("download Content-Type = %q, want audio/mpeg", got)
+	}
+	if got := downloadRec.Header().Get("Content-Disposition"); !strings.HasPrefix(got, "attachment;") || !strings.Contains(got, "mooi-liedje.mp3") {
+		t.Fatalf("download Content-Disposition = %q, want attachment with filename", got)
+	}
+	if got := downloadRec.Header().Get("Cache-Control"); !strings.Contains(got, "no-cache") {
+		t.Fatalf("download Cache-Control = %q, want no-cache", got)
 	}
 
 	rangeReq := musicRequest(http.MethodGet, "/media/muziek/bestand/1", nil, map[string]string{"trackId": "1"}, member)

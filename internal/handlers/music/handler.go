@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -70,6 +71,7 @@ func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
 				SizeLabel:    musictemplates.FileSizeLabel(track.Size),
 				UpdatedLabel: musictemplates.TrackUpdatedLabel(track.UpdatedAt),
 				FileURL:      musictemplates.TrackURL(track.ID),
+				DownloadURL:  musictemplates.TrackDownloadURL(track.ID),
 				MimeType:     mediafiles.MusicContentType(track.OriginalName),
 			})
 		}
@@ -87,6 +89,14 @@ func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) File(w http.ResponseWriter, r *http.Request) {
+	h.serveTrack(w, r, false)
+}
+
+func (h *Handler) Download(w http.ResponseWriter, r *http.Request) {
+	h.serveTrack(w, r, true)
+}
+
+func (h *Handler) serveTrack(w http.ResponseWriter, r *http.Request, attachment bool) {
 	id, err := parseTrackID(r, "trackId")
 	if err != nil {
 		http.NotFound(w, r)
@@ -120,5 +130,16 @@ func (h *Handler) File(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "private, no-cache")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if attachment {
+		name := strings.TrimSpace(track.OriginalName)
+		if name == "" {
+			name = track.Filename
+		}
+		disposition := mime.FormatMediaType("attachment", map[string]string{"filename": name})
+		if disposition == "" {
+			disposition = "attachment"
+		}
+		w.Header().Set("Content-Disposition", disposition)
+	}
 	http.ServeContent(w, r, strings.TrimSpace(info.Name()), info.ModTime(), file)
 }

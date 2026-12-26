@@ -274,6 +274,7 @@ func registerMediaRoutes(r chi.Router, d routerDeps) {
 		r.Get("/fotos/{albumId}", mediaHandler.Album)
 		r.Get("/muziek", musicHandler.Index)
 		r.Get("/muziek/bestand/{trackId}", musicHandler.File)
+		r.Get("/muziek/bestand/{trackId}/download", musicHandler.Download)
 		r.Get("/bestand/{albumId}/*", mediaHandler.File)
 		r.Get("/thumbnail/{albumId}/{thumbnail}", mediaHandler.Thumbnail)
 		r.Get("/foto/{albumId}/*", mediaHandler.Viewer)
