@@ -38,11 +38,9 @@ templ Index(posts *[]store.Post, menu templ.Component) {
 			</div>
 		</div>
 
-		<div id="posts" class="flex w-full justify-center border-t-2 border-neutral bg-stone-100 transition-opacity duration-700 ease-in">
-			<div class="flex h-full w-full max-w-6xl flex-grow flex-col justify-between p-8">
-				<div>
-					@recentPosts(posts)
-				</div>
+		<div id="posts" class="flex w-full justify-center border-neutral bg-stone-100 transition-opacity duration-700 ease-in">
+			<div class="flex h-full w-full max-w-6xl flex-grow flex-col justify-between px-8">
+				@recentPosts(posts)
 			</div>
 		</div>
 
@@ -51,12 +49,12 @@ templ Index(posts *[]store.Post, menu templ.Component) {
 }
 
 templ recentPosts(posts *[]store.Post) {
-	<div class="mt-5">
-		<div class="flex flex-wrap items-end justify-between gap-3">
-			<h1 class="text-3xl font-weight-medium text-red-700">Recente berichten</h1>
-			<a href="/posts" class="link text-sm font-medium">Alle berichten</a>
-		</div>
-		<div class="mt-5 flex flex-col gap-4">
+	<div class="">
+		//<div class="flex flex-wrap items-end justify-between gap-3">
+		//	<h1 class="text-3xl font-weight-medium text-red-700">Recente berichten</h1>
+		//	<a href="/posts" class="link text-sm font-medium">Alle berichten</a>
+		//</div>
+		<div class="flex flex-col gap-4">
 			if posts != nil && len(*posts) > 0 {
 				for _, post := range *posts {
 					@posttemplates.PostPreviewCard(post)
@@ -66,7 +64,7 @@ templ recentPosts(posts *[]store.Post) {
 			}
 		</div>
 
-		<div class="mt-5 flex justify-center">
+		<div class="my-5 flex justify-center">
 			@components.ArrowLink("Bekijk alle posts", "/posts", false, templ.Attributes{})
 		</div>
 	</div>
