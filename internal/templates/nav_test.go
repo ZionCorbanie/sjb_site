@@ -79,3 +79,17 @@ func TestMediaNavIsInternalOnlyAndHasBothSubsections(t *testing.T) {
 		}
 	}
 }
+
+func TestPrintPortalNavIsInternalOnly(t *testing.T) {
+	public := html.UnescapeString(renderNav(t, nil))
+	if strings.Contains(public, `href="/leden/print"`) || strings.Contains(public, "Printportaal") {
+		t.Fatalf("public navigation must not expose the print portal: %s", public)
+	}
+
+	internal := html.UnescapeString(renderNav(t, &store.User{ID: 1, UserType: "lid"}))
+	for _, want := range []string{"Printportaal", `href="/leden/print"`} {
+		if !strings.Contains(internal, want) {
+			t.Fatalf("internal navigation does not contain %q", want)
+		}
+	}
+}
