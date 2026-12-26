@@ -676,7 +676,7 @@ func loadManifestFromDir(thumbDir string) (*Manifest, error) {
 	}
 	var manifest Manifest
 	if err := json.Unmarshal(data, &manifest); err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalidFile, err)
+		return nil, fmt.Errorf("%w: %w", ErrInvalidFile, err)
 	}
 	if manifest.Version != manifestVersion {
 		return nil, fmt.Errorf("%w: onbekende manifestversie", ErrInvalidFile)

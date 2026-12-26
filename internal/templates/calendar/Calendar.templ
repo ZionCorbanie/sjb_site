@@ -3,9 +3,8 @@ package calendar
 import (
 	"fmt"
 
+	"sjb_site/internal/format"
 	"sjb_site/internal/store"
-
-	"github.com/goodsign/monday"
 )
 
 templ Calendar() {
@@ -28,7 +27,7 @@ templ CalendarContent(event *store.CalendarItem) {
 templ CalendarDay(index int, events *[]store.CalendarItem) {
 	if events != nil && len(*events) > 0 {
 		<h3 class="sticky top-0 border-b-2 bg-white px-2 py-1 text-xl font-medium text-red-700">
-			{ monday.Format((*events)[0].StartDate, "Mon 2 Jan", monday.LocaleNlNL) }
+			{ format.DateShortNL((*events)[0].StartDate) }
 		</h3>
 		<div class="bg-white pb-3 pt-2">
 			for _, event := range *events {

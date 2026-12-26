@@ -108,7 +108,7 @@ func (e *Engine) QueueRange(ctx context.Context, from time.Time, to time.Time, n
 		return err
 	}
 	if err := e.store.QueueBeerSyncDays(days, now); err != nil {
-		e.recordError(now, err)
+		e.recordError(err)
 		return err
 	}
 	return nil
@@ -260,12 +260,12 @@ func (e *Engine) dailyDue(state *store.BeerSyncState, now time.Time) bool {
 
 func (e *Engine) syncSetupLocked(ctx context.Context, now time.Time, markScheduled bool) error {
 	if err := e.syncCatalogsLocked(ctx, now); err != nil {
-		e.recordError(now, err)
+		e.recordError(err)
 		return err
 	}
 	for _, day := range RecentClosedDays(now, e.correctionDays) {
 		if err := e.store.EnqueueBeerSyncJob(day, now, true); err != nil {
-			e.recordError(now, err)
+			e.recordError(err)
 			return err
 		}
 	}
@@ -371,13 +371,13 @@ func (e *Engine) refreshRequestedCatalogLocked(ctx context.Context, now time.Tim
 		return nil
 	}
 	if err := e.syncCatalogsLocked(ctx, now); err != nil {
-		e.recordError(now, err)
+		e.recordError(err)
 		return err
 	}
 	return nil
 }
 
-func (e *Engine) recordError(now time.Time, cause error) {
+func (e *Engine) recordError(cause error) {
 	if cause == nil {
 		return
 	}
@@ -418,11 +418,11 @@ func (e *Engine) processDueLocked(ctx context.Context, now time.Time, limit int)
 			break
 		}
 		processed++
-		if err := e.syncDay(ctx, job.BusinessDate, now); err != nil {
+		if err := e.syncDay(ctx, job.BusinessDate); err != nil {
 			if firstErr == nil {
 				firstErr = err
 			}
-			e.recordError(now, err)
+			e.recordError(err)
 			nextAttempt := now.Add(retryDelay(job.Attempts))
 			if failErr := e.store.FailBeerSyncJob(job.ID, err.Error(), nextAttempt, now); failErr != nil {
 				return processed, failErr
@@ -452,7 +452,7 @@ func retryDelay(attempts int) time.Duration {
 	}
 }
 
-func (e *Engine) syncDay(ctx context.Context, day time.Time, now time.Time) error {
+func (e *Engine) syncDay(ctx context.Context, day time.Time) error {
 	day = NormalizeDate(day)
 	start, end := BusinessDayBounds(day)
 	lines, err := e.pos.GetTurnoverLines(ctx, start, end, true)

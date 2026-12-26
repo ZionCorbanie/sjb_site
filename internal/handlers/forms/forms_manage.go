@@ -38,14 +38,6 @@ func NewFormsManageHandler(params FormsManageHandlerParams) *FormsManageHandler 
 	}
 }
 
-func parseFormIDParam(r *http.Request) (uint, error) {
-	value, err := strconv.ParseUint(chi.URLParam(r, "formId"), 10, 64)
-	if err != nil || value == 0 {
-		return 0, errors.New("invalid form id")
-	}
-	return uint(value), nil
-}
-
 func parseDateTimeLocal(raw string) (time.Time, error) {
 	raw = strings.TrimSpace(raw)
 	for _, layout := range []string{"2006-01-02T15:04", "2006-01-02T15:04:05", "2006-01-02 15:04"} {
@@ -145,7 +137,7 @@ func (h *FormsManageHandler) buildEditorView(r *http.Request, form store.Form, i
 }
 
 func (h *FormsManageHandler) Edit(w http.ResponseWriter, r *http.Request) {
-	formID, err := parseFormIDParam(r)
+	formID, err := handlers.ParsePathID(r, "formId")
 	if err != nil {
 		http.Error(w, "Ongeldig formulier", http.StatusBadRequest)
 		return
@@ -254,7 +246,7 @@ func (h *FormsManageHandler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *FormsManageHandler) Update(w http.ResponseWriter, r *http.Request) {
-	formID, err := parseFormIDParam(r)
+	formID, err := handlers.ParsePathID(r, "formId")
 	if err != nil {
 		http.Error(w, "Ongeldig formulier", http.StatusBadRequest)
 		return
@@ -294,7 +286,7 @@ func (h *FormsManageHandler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *FormsManageHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	formID, err := parseFormIDParam(r)
+	formID, err := handlers.ParsePathID(r, "formId")
 	if err != nil {
 		http.Error(w, "Ongeldig formulier", http.StatusBadRequest)
 		return
@@ -430,7 +422,7 @@ func formResponsesView(r *http.Request, form *store.Form, schema formcore.Schema
 }
 
 func (h *FormsManageHandler) loadFormAndSchema(w http.ResponseWriter, r *http.Request) (*store.Form, formcore.Schema, bool) {
-	formID, err := parseFormIDParam(r)
+	formID, err := handlers.ParsePathID(r, "formId")
 	if err != nil {
 		http.Error(w, "Ongeldig formulier", http.StatusBadRequest)
 		return nil, formcore.Schema{}, false

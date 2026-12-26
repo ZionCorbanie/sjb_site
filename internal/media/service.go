@@ -183,7 +183,7 @@ func (s *Service) safeDirectory(raw string) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	_, albumsDir, err := s.albumsBaseDirectory(false)
+	albumsDir, err := s.albumsBaseDirectory(false)
 	if err != nil {
 		return "", "", err
 	}
@@ -313,7 +313,7 @@ func (s *Service) ListFiles(directory string) ([]File, error) {
 // ListDirectories recursively finds non-hidden directories under the albums
 // directory that contain at least one supported photo or video.
 func (s *Service) ListDirectories() ([]string, error) {
-	_, albumsDir, err := s.albumsBaseDirectory(false)
+	albumsDir, err := s.albumsBaseDirectory(false)
 	if err != nil {
 		return nil, err
 	}
@@ -712,7 +712,7 @@ func (s *Service) ValidateNewDirectory(raw string) (string, error) {
 	if isReservedLayoutName(strings.SplitN(rel, "/", 2)[0]) {
 		return "", ErrInvalidPath
 	}
-	_, albumsDir, err := s.albumsBaseDirectory(true)
+	albumsDir, err := s.albumsBaseDirectory(true)
 	if err != nil {
 		return "", err
 	}
@@ -776,7 +776,7 @@ func cleanArchiveEntryPath(name string) (string, bool, error) {
 func extractZipFile(zf *zip.File, destination string, limit int64) (int64, error) {
 	src, err := zf.Open()
 	if err != nil {
-		return 0, fmt.Errorf("%w: %v", ErrInvalidArchive, err)
+		return 0, fmt.Errorf("%w: %w", ErrInvalidArchive, err)
 	}
 	defer src.Close()
 
@@ -788,7 +788,7 @@ func extractZipFile(zf *zip.File, destination string, limit int64) (int64, error
 	closeErr := dst.Close()
 	if copyErr != nil {
 		os.Remove(destination)
-		return 0, fmt.Errorf("%w: %v", ErrInvalidArchive, copyErr)
+		return 0, fmt.Errorf("%w: %w", ErrInvalidArchive, copyErr)
 	}
 	if closeErr != nil {
 		os.Remove(destination)
@@ -820,13 +820,13 @@ func (s *Service) ExtractZipAlbum(rawDirectory string, archive io.ReaderAt, arch
 		}
 		return "", 0, ErrInvalidArchive
 	}
-	_, albumsDir, err := s.albumsBaseDirectory(true)
+	albumsDir, err := s.albumsBaseDirectory(true)
 	if err != nil {
 		return "", 0, err
 	}
 	zipReader, err := zip.NewReader(archive, archiveSize)
 	if err != nil {
-		return "", 0, fmt.Errorf("%w: %v", ErrInvalidArchive, err)
+		return "", 0, fmt.Errorf("%w: %w", ErrInvalidArchive, err)
 	}
 	if len(zipReader.File) > maxArchiveEntries {
 		return "", 0, ErrArchiveTooLarge

@@ -20,7 +20,6 @@ import (
 	"sjb_site/internal/templates/components"
 
 	"github.com/a-h/templ"
-	"github.com/go-chi/chi/v5"
 )
 
 const (
@@ -67,14 +66,6 @@ func NewHandler(params HandlerParams) *Handler {
 		now:           now,
 		logger:        logger,
 	}
-}
-
-func parseID(r *http.Request, param string) (uint, error) {
-	value, err := strconv.ParseUint(chi.URLParam(r, param), 10, 64)
-	if err != nil || value == 0 {
-		return 0, errors.New("ongeldig id")
-	}
-	return uint(value), nil
 }
 
 func (h *Handler) currentOperationalDate() string {
@@ -692,7 +683,7 @@ func (h *Handler) Day(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Resource(w http.ResponseWriter, r *http.Request) {
-	id, err := parseID(r, "resourceId")
+	id, err := handlers.ParsePathID(r, "resourceId")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -755,7 +746,7 @@ func (h *Handler) Resource(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) ReservationPopup(w http.ResponseWriter, r *http.Request) {
-	id, err := parseID(r, "reservationId")
+	id, err := handlers.ParsePathID(r, "reservationId")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -788,7 +779,7 @@ func (h *Handler) ReservationPopup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) BlockPopup(w http.ResponseWriter, r *http.Request) {
-	id, err := parseID(r, "blockId")
+	id, err := handlers.ParsePathID(r, "blockId")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -973,7 +964,7 @@ func (h *Handler) CreateReservation(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) EditReservation(w http.ResponseWriter, r *http.Request) {
-	id, err := parseID(r, "reservationId")
+	id, err := handlers.ParsePathID(r, "reservationId")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -1014,7 +1005,7 @@ func (h *Handler) EditReservation(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) UpdateReservation(w http.ResponseWriter, r *http.Request) {
-	id, err := parseID(r, "reservationId")
+	id, err := handlers.ParsePathID(r, "reservationId")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -1082,7 +1073,7 @@ func (h *Handler) UpdateReservation(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) CancelReservation(w http.ResponseWriter, r *http.Request) {
-	id, err := parseID(r, "reservationId")
+	id, err := handlers.ParsePathID(r, "reservationId")
 	if err != nil {
 		http.NotFound(w, r)
 		return

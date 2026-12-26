@@ -7,7 +7,6 @@ import (
 	"mime"
 	"net/http"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"sjb_site/internal/handlers"
@@ -15,8 +14,6 @@ import (
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 	downloadtemplates "sjb_site/internal/templates/downloads"
-
-	"github.com/go-chi/chi/v5"
 )
 
 type Handler struct {
@@ -34,14 +31,6 @@ func NewHandler(params HandlerParams) *Handler {
 		downloadStore: params.DownloadStore,
 		files:         params.Files,
 	}
-}
-
-func parseDownloadID(r *http.Request, param string) (uint, error) {
-	value, err := strconv.ParseUint(chi.URLParam(r, param), 10, 64)
-	if err != nil || value == 0 {
-		return 0, errors.New("ongeldige download")
-	}
-	return uint(value), nil
 }
 
 func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
@@ -87,7 +76,7 @@ func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) File(w http.ResponseWriter, r *http.Request) {
-	id, err := parseDownloadID(r, "downloadId")
+	id, err := handlers.ParsePathID(r, "downloadId")
 	if err != nil {
 		http.NotFound(w, r)
 		return

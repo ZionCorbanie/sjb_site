@@ -471,7 +471,7 @@ func (h *ManageHandler) renderNotFound(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ManageHandler) Edit(w http.ResponseWriter, r *http.Request) {
-	albumID, err := parseAlbumID(r)
+	albumID, err := handlers.ParsePathID(r, "albumId")
 	if err != nil {
 		h.renderNotFound(w, r)
 		return
@@ -515,7 +515,7 @@ func (h *ManageHandler) renderEditMessage(w http.ResponseWriter, r *http.Request
 }
 
 func (h *ManageHandler) Update(w http.ResponseWriter, r *http.Request) {
-	albumID, err := parseAlbumID(r)
+	albumID, err := handlers.ParsePathID(r, "albumId")
 	if err != nil {
 		h.renderNotFound(w, r)
 		return
@@ -590,7 +590,7 @@ func (h *ManageHandler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ManageHandler) TogglePublication(w http.ResponseWriter, r *http.Request) {
-	albumID, err := parseAlbumID(r)
+	albumID, err := handlers.ParsePathID(r, "albumId")
 	if err != nil {
 		h.renderNotFound(w, r)
 		return
@@ -624,7 +624,7 @@ func (h *ManageHandler) TogglePublication(w http.ResponseWriter, r *http.Request
 }
 
 func (h *ManageHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	albumID, err := parseAlbumID(r)
+	albumID, err := handlers.ParsePathID(r, "albumId")
 	if err != nil {
 		h.renderNotFound(w, r)
 		return
@@ -831,7 +831,7 @@ func (h *ManageHandler) Upload(w http.ResponseWriter, r *http.Request) {
 // UploadFiles adds one or more extra photos/videos to an existing album
 // directory without overwriting existing files.
 func (h *ManageHandler) UploadFiles(w http.ResponseWriter, r *http.Request) {
-	albumID, err := parseAlbumID(r)
+	albumID, err := handlers.ParsePathID(r, "albumId")
 	if err != nil {
 		h.renderNotFound(w, r)
 		return
@@ -980,7 +980,7 @@ func (h *ManageHandler) UploadFiles(w http.ResponseWriter, r *http.Request) {
 // DeleteFile removes one media file from an album directory and updates the
 // album cover/date if needed.
 func (h *ManageHandler) DeleteFile(w http.ResponseWriter, r *http.Request) {
-	albumID, err := parseAlbumID(r)
+	albumID, err := handlers.ParsePathID(r, "albumId")
 	if err != nil {
 		h.renderNotFound(w, r)
 		return
@@ -1027,7 +1027,7 @@ func (h *ManageHandler) DeleteFile(w http.ResponseWriter, r *http.Request) {
 
 // SetThumbnail selects an existing photo in the album as its thumbnail.
 func (h *ManageHandler) SetThumbnail(w http.ResponseWriter, r *http.Request) {
-	albumID, err := parseAlbumID(r)
+	albumID, err := handlers.ParsePathID(r, "albumId")
 	if err != nil {
 		h.renderNotFound(w, r)
 		return
@@ -1071,7 +1071,7 @@ func (h *ManageHandler) SetThumbnail(w http.ResponseWriter, r *http.Request) {
 
 // RenameFile renames a media file inside the album directory.
 func (h *ManageHandler) RenameFile(w http.ResponseWriter, r *http.Request) {
-	albumID, err := parseAlbumID(r)
+	albumID, err := handlers.ParsePathID(r, "albumId")
 	if err != nil {
 		h.renderNotFound(w, r)
 		return

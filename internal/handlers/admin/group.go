@@ -52,8 +52,8 @@ func parseIDParam(r *http.Request, name string) (uint, error) {
 	return uint(value), nil
 }
 
-func parseHiddenCheckbox(r *http.Request) bool {
-	switch strings.ToLower(strings.TrimSpace(r.FormValue("hidden"))) {
+func parseCheckbox(r *http.Request, field string) bool {
+	switch strings.ToLower(strings.TrimSpace(r.FormValue(field))) {
 	case "1", "on", "true", "yes":
 		return true
 	default:
@@ -238,7 +238,7 @@ func (h *GroupHandler) saveGroup(w http.ResponseWriter, r *http.Request, groupID
 		renderFormError(w, r, "group-form-error", "Kies een geldig groepstype.")
 		return
 	}
-	hidden := parseHiddenCheckbox(r)
+	hidden := parseCheckbox(r, "hidden")
 	if groupType == "extra" {
 		hidden = true
 	}
@@ -294,11 +294,7 @@ func (h *GroupHandler) saveGroup(w http.ResponseWriter, r *http.Request, groupID
 			nextAddress = details.Address
 		}
 		latitude, longitude := geocoding.Resolve(r.Context(), h.geocoder, previousAddress, existingHouse.Latitude, existingHouse.Longitude, nextAddress)
-		ambassadorHouse := false
-		switch strings.ToLower(strings.TrimSpace(r.FormValue("ambassador_house"))) {
-		case "1", "on", "true", "yes":
-			ambassadorHouse = true
-		}
+		ambassadorHouse := parseCheckbox(r, "ambassador_house")
 		group.House = &store.House{
 			AmbassadorHouse: ambassadorHouse,
 			PostalCode:      nextAddress.PostalCode,

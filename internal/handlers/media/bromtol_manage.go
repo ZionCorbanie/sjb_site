@@ -150,7 +150,7 @@ func (h *BromtolManageHandler) New(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *BromtolManageHandler) getRecord(w http.ResponseWriter, r *http.Request) (*store.Bromtol, bool) {
-	id, err := parseBromtolID(r)
+	id, err := handlers.ParsePathID(r, "bromtolId")
 	if err != nil {
 		handlers.RenderStatusCardPage(w, r, http.StatusNotFound, "Niet gevonden", templates.NotFound())
 		return nil, false
@@ -173,14 +173,6 @@ func (h *BromtolManageHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.renderForm(w, r, http.StatusOK, h.editFormView(r, *record, "", r.URL.Query().Get("saved") == "1"))
-}
-
-func bromtolRequestError(err error) (int, string) {
-	var maxErr *http.MaxBytesError
-	if errors.As(err, &maxErr) {
-		return http.StatusBadRequest, "De upload is te groot (maximaal 512 MB)."
-	}
-	return http.StatusBadRequest, "Het uploadformulier kon niet worden gelezen."
 }
 
 func bromtolSaveError(err error) (int, string) {
@@ -248,8 +240,7 @@ func (h *BromtolManageHandler) Create(w http.ResponseWriter, r *http.Request) {
 		defer r.MultipartForm.RemoveAll()
 	}
 	if parseErr != nil {
-		status, message := bromtolRequestError(parseErr)
-		h.renderForm(w, r, status, h.newFormView(r, "", message))
+		h.renderForm(w, r, http.StatusBadRequest, h.newFormView(r, "", handlers.MultipartUploadErrorMessage(parseErr)))
 		return
 	}
 
@@ -303,8 +294,7 @@ func (h *BromtolManageHandler) Update(w http.ResponseWriter, r *http.Request) {
 		defer r.MultipartForm.RemoveAll()
 	}
 	if parseErr != nil {
-		status, message := bromtolRequestError(parseErr)
-		h.renderForm(w, r, status, h.editFormView(r, *existing, message, false))
+		h.renderForm(w, r, http.StatusBadRequest, h.editFormView(r, *existing, handlers.MultipartUploadErrorMessage(parseErr), false))
 		return
 	}
 

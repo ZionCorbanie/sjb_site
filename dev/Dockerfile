@@ -69,6 +69,6 @@ COPY --from=builder /out/app /app/app
 COPY --from=assets /src/static /app/static
 RUN mkdir -p /app/static/uploads /app/media /media
 
-EXPOSE 4000 9091
+EXPOSE 4000
 
 CMD ["/app/app"]

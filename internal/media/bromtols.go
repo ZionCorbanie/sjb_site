@@ -3,7 +3,6 @@ package media
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -40,45 +39,11 @@ func (s *Service) bromtolsDirectory(create bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dir := filepath.Join(realRoot, BromtolsDirectory)
-	info, err := os.Lstat(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		if !create {
-			return "", err
-		}
-		if err := os.Mkdir(dir, 0o755); err != nil {
-			return "", err
-		}
-		return dir, nil
-	}
-	if err != nil {
-		return "", err
-	}
-	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() || !withinRoot(realRoot, dir) {
-		return "", fmt.Errorf("%w: %s is geen veilige map", ErrInvalidPath, BromtolsDirectory)
-	}
-	return dir, nil
+	return ensureSubdirectory(realRoot, BromtolsDirectory, create, BromtolsDirectory)
 }
 
 func (s *Service) bromtolThumbnailsDirectory(bromtolsDir string, create bool) (string, error) {
-	dir := filepath.Join(bromtolsDir, ThumbnailsDirectory)
-	info, err := os.Lstat(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		if !create {
-			return "", err
-		}
-		if err := os.Mkdir(dir, 0o755); err != nil {
-			return "", err
-		}
-		return dir, nil
-	}
-	if err != nil {
-		return "", err
-	}
-	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
-		return "", fmt.Errorf("%w: %s/%s is geen veilige map", ErrInvalidPath, BromtolsDirectory, ThumbnailsDirectory)
-	}
-	return dir, nil
+	return ensureSubdirectory(bromtolsDir, ThumbnailsDirectory, create, BromtolsDirectory+"/"+ThumbnailsDirectory)
 }
 
 func validateBromtolPDFName(filename string) error {
@@ -99,38 +64,6 @@ func validateBromtolThumbnailName(filename string) error {
 	return nil
 }
 
-func bromtolSlug(originalName string) string {
-	name := path.Base(strings.ReplaceAll(strings.TrimSpace(originalName), "\\", "/"))
-	name = strings.TrimSuffix(name, path.Ext(name))
-	var builder strings.Builder
-	lastDash := false
-	for _, r := range strings.ToLower(name) {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
-			builder.WriteRune(r)
-			lastDash = false
-		} else if !lastDash && builder.Len() > 0 {
-			builder.WriteByte('-')
-			lastDash = true
-		}
-		if builder.Len() >= 80 {
-			break
-		}
-	}
-	slug := strings.Trim(builder.String(), "-")
-	if slug == "" {
-		return "bromtol"
-	}
-	return slug
-}
-
-func randomBromtolSuffix() (string, error) {
-	buf := make([]byte, 6)
-	if _, err := rand.Read(buf); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(buf), nil
-}
-
 // SaveBromtolPDF validates and stores a PDF below MEDIA_ROOT/bromtols/. Only
 // files starting with the %PDF- signature are accepted. Existing files are
 // never overwritten.
@@ -149,28 +82,9 @@ func (s *Service) SaveBromtolPDF(originalName string, src io.Reader, maxBytes in
 	if err != nil {
 		return "", err
 	}
-	slug := bromtolSlug(cleanOriginal)
-
-	var destination *os.File
-	var filename string
-	for attempt := 0; attempt < 5; attempt++ {
-		suffix, err := randomBromtolSuffix()
-		if err != nil {
-			return "", err
-		}
-		filename = slug + "-" + suffix + ".pdf"
-		file, openErr := os.OpenFile(filepath.Join(dir, filename), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-		if errors.Is(openErr, os.ErrExist) {
-			continue
-		}
-		if openErr != nil {
-			return "", openErr
-		}
-		destination = file
-		break
-	}
-	if destination == nil {
-		return "", errors.New("kon geen unieke bestandsnaam voor de pdf maken")
+	destination, filename, err := openUniqueFile(dir, fileSlug(cleanOriginal, "bromtol"), ".pdf", "pdf")
+	if err != nil {
+		return "", err
 	}
 
 	pathOnDisk := filepath.Join(dir, filename)
@@ -218,52 +132,24 @@ func (s *Service) bromtolPDFPath(filename string) (string, string, error) {
 // OpenBromtolPDF opens a stored Bromtol PDF safely below the reserved
 // bromtols directory.
 func (s *Service) OpenBromtolPDF(filename string) (*os.File, os.FileInfo, error) {
-	pathOnDisk, _, err := s.bromtolPDFPath(filename)
+	_, dir, err := s.bromtolPDFPath(filename)
 	if err != nil {
 		return nil, nil, err
 	}
-	info, err := os.Lstat(pathOnDisk)
-	if err != nil {
-		return nil, nil, err
-	}
-	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
-		return nil, nil, ErrInvalidPDF
-	}
-	realFile, err := filepath.EvalSymlinks(pathOnDisk)
-	if err != nil {
-		return nil, nil, err
-	}
-	if realFile != pathOnDisk {
-		return nil, nil, ErrInvalidPDF
-	}
-	file, err := os.Open(pathOnDisk)
-	if err != nil {
-		return nil, nil, err
-	}
-	return file, info, nil
+	return openStoredFile(dir, filename, ErrInvalidPDF)
 }
 
 // DeleteBromtolPDF removes a stored Bromtol PDF. A missing file is treated as
 // already deleted.
 func (s *Service) DeleteBromtolPDF(filename string) error {
-	pathOnDisk, _, err := s.bromtolPDFPath(filename)
+	_, dir, err := s.bromtolPDFPath(filename)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	info, err := os.Lstat(pathOnDisk)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
-		return ErrInvalidPDF
-	}
-	return os.Remove(pathOnDisk)
+	return deleteStoredFile(dir, filename, ErrInvalidPDF)
 }
 
 // PDFThumbnailer renders the first page of a PDF to a JPEG file.
@@ -395,19 +281,7 @@ func (s *Service) OpenBromtolThumbnail(filename string) (*os.File, os.FileInfo, 
 	if err != nil {
 		return nil, nil, err
 	}
-	pathOnDisk := filepath.Join(thumbDir, filename)
-	info, err := os.Lstat(pathOnDisk)
-	if err != nil {
-		return nil, nil, err
-	}
-	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
-		return nil, nil, ErrInvalidPDF
-	}
-	file, err := os.Open(pathOnDisk)
-	if err != nil {
-		return nil, nil, err
-	}
-	return file, info, nil
+	return openStoredFile(thumbDir, filename, ErrInvalidPDF)
 }
 
 // DeleteBromtolThumbnail removes a generated Bromtol thumbnail. A missing file
@@ -433,16 +307,5 @@ func (s *Service) DeleteBromtolThumbnail(filename string) error {
 	if err != nil {
 		return err
 	}
-	pathOnDisk := filepath.Join(thumbDir, filename)
-	info, err := os.Lstat(pathOnDisk)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
-		return ErrInvalidPDF
-	}
-	return os.Remove(pathOnDisk)
+	return deleteStoredFile(thumbDir, filename, ErrInvalidPDF)
 }

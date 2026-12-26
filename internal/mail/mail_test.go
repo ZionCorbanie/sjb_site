@@ -117,7 +117,6 @@ func TestNewSMTPMailerValidation(t *testing.T) {
 
 type fakeSMTPConfig struct {
 	authMethods string
-	expectLogin bool
 }
 
 type fakeSMTPResult struct {

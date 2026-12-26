@@ -7,15 +7,12 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
-	"strconv"
 
 	"sjb_site/internal/handlers"
 	mediafiles "sjb_site/internal/media"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 	mediatemplates "sjb_site/internal/templates/media"
-
-	"github.com/go-chi/chi/v5"
 )
 
 const defaultBromtolPlaceholder = "/static/img/placeholder-group.png"
@@ -37,14 +34,6 @@ func NewBromtolHandler(params BromtolHandlerParams) *BromtolHandler {
 	}
 }
 
-func parseBromtolID(r *http.Request) (uint, error) {
-	value, err := strconv.ParseUint(chi.URLParam(r, "bromtolId"), 10, 64)
-	if err != nil || value == 0 {
-		return 0, errors.New("ongeldige bromtol")
-	}
-	return uint(value), nil
-}
-
 func bromtolPDFURL(id uint) string {
 	return fmt.Sprintf("/media/bromtol/%d/pdf", id)
 }
@@ -58,7 +47,7 @@ func canManageBromtols(r *http.Request) bool {
 }
 
 func (h *BromtolHandler) getRecord(w http.ResponseWriter, r *http.Request) (*store.Bromtol, bool) {
-	id, err := parseBromtolID(r)
+	id, err := handlers.ParsePathID(r, "bromtolId")
 	if err != nil {
 		http.NotFound(w, r)
 		return nil, false

@@ -100,13 +100,13 @@ func migrateLegacyDownloads(db *gorm.DB) error {
 		`, table).Scan(&count).Error
 		return count > 0, err
 	}
-	columnExists := func(table, column string) (bool, error) {
+	columnExists := func(column string) (bool, error) {
 		var count int64
 		err := db.Raw(`
 			SELECT COUNT(*)
 			FROM information_schema.columns
-			WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?
-		`, table, column).Scan(&count).Error
+			WHERE table_schema = DATABASE() AND table_name = 'download_items' AND column_name = ?
+		`, column).Scan(&count).Error
 		return count > 0, err
 	}
 
@@ -115,12 +115,12 @@ func migrateLegacyDownloads(db *gorm.DB) error {
 		return err
 	}
 	if hasItems {
-		hasSubsectionID, err := columnExists("download_items", "subsection_id")
+		hasSubsectionID, err := columnExists("subsection_id")
 		if err != nil {
 			return err
 		}
 		if hasSubsectionID {
-			hasSectionID, err := columnExists("download_items", "section_id")
+			hasSectionID, err := columnExists("section_id")
 			if err != nil {
 				return err
 			}
@@ -151,11 +151,11 @@ func migrateLegacyDownloads(db *gorm.DB) error {
 			if err := db.Exec("ALTER TABLE download_items DROP COLUMN subsection_id").Error; err != nil {
 				return err
 			}
-			hasTitle, err := columnExists("download_items", "title")
+			hasTitle, err := columnExists("title")
 			if err != nil {
 				return err
 			}
-			hasName, err := columnExists("download_items", "name")
+			hasName, err := columnExists("name")
 			if err != nil {
 				return err
 			}
@@ -168,7 +168,7 @@ func migrateLegacyDownloads(db *gorm.DB) error {
 					return err
 				}
 			}
-			hasDescription, err := columnExists("download_items", "description")
+			hasDescription, err := columnExists("description")
 			if err != nil {
 				return err
 			}

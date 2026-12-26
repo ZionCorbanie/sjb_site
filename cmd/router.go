@@ -58,7 +58,6 @@ func newRouter(d routerDeps) chi.Router {
 			m.RequestLogger(),
 			m.TextHTMLMiddleware,
 			d.auth.AddUserToContext,
-			m.MetricsMiddleware,
 		)
 		r.NotFound(handlers.NewNotFoundHandler().ServeHTTP)
 

@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"sjb_site/internal/handlers"
@@ -14,8 +13,6 @@ import (
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 	musictemplates "sjb_site/internal/templates/music"
-
-	"github.com/go-chi/chi/v5"
 )
 
 type Handler struct {
@@ -33,14 +30,6 @@ func NewHandler(params HandlerParams) *Handler {
 		musicStore: params.MusicStore,
 		files:      params.Files,
 	}
-}
-
-func parseTrackID(r *http.Request, param string) (uint, error) {
-	value, err := strconv.ParseUint(chi.URLParam(r, param), 10, 64)
-	if err != nil || value == 0 {
-		return 0, errors.New("ongeldig muzieknummer")
-	}
-	return uint(value), nil
 }
 
 func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
@@ -97,7 +86,7 @@ func (h *Handler) Download(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) serveTrack(w http.ResponseWriter, r *http.Request, attachment bool) {
-	id, err := parseTrackID(r, "trackId")
+	id, err := handlers.ParsePathID(r, "trackId")
 	if err != nil {
 		http.NotFound(w, r)
 		return

@@ -2,9 +2,10 @@ package dbstore
 
 import (
 	"fmt"
+
+	"sjb_site/internal/id"
 	"sjb_site/internal/store"
 
-	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -24,7 +25,7 @@ func NewSessionStore(params NewSessionStoreParams) *SessionStore {
 
 func (s *SessionStore) CreateSession(session *store.Session) (*store.Session, error) {
 
-	session.SessionID = uuid.New().String()
+	session.SessionID = id.NewUUID()
 
 	result := s.db.Create(session)
 

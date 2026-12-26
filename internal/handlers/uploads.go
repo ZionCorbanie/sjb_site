@@ -19,9 +19,9 @@ import (
 	"strings"
 	"sync"
 
+	"sjb_site/internal/id"
 	"sjb_site/internal/store"
 
-	"github.com/google/uuid"
 	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 )
@@ -186,7 +186,7 @@ func SaveUploadedImage(r *http.Request, field string, uploadDir string, oldImage
 	if strings.ContainsAny(ext, `/\`) || strings.ContainsRune(ext, '\x00') {
 		ext = ""
 	}
-	fileName := fmt.Sprintf("%d%s", uuid.New().ID(), ext)
+	fileName := fmt.Sprintf("%s%s", id.NewShort(), ext)
 	filePath := filepath.Join(dir, fileName)
 
 	dst, err := os.OpenFile(filePath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
@@ -277,7 +277,7 @@ func writeProfileJPEG(dir string, encoded []byte) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	fileName := uuid.NewString() + ".jpg"
+	fileName := id.NewUUID() + ".jpg"
 	temp, err := os.CreateTemp(dir, ".profile-*.tmp")
 	if err != nil {
 		return "", err
@@ -387,8 +387,7 @@ func isProcessedProfileImagePath(imagePath string) bool {
 	if !strings.HasSuffix(base, ".jpg") {
 		return false
 	}
-	_, err := uuid.Parse(strings.TrimSuffix(base, ".jpg"))
-	return err == nil
+	return id.IsUUID(strings.TrimSuffix(base, ".jpg"))
 }
 
 func findUploadedFile(relative string) (string, bool) {

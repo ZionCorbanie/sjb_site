@@ -196,15 +196,6 @@ func GroupTypeLabel(groupType string) string {
 	return groupType
 }
 
-func adminGroupStatusLabel(status string) string {
-	for _, option := range AdminGroupStatusOptions() {
-		if option.Value == status {
-			return option.Label
-		}
-	}
-	return status
-}
-
 func adminGroupParentOptions(groups *[]store.Group, excludeID uint) []AdminGroupOption {
 	options := []AdminGroupOption{}
 	if groups == nil {
