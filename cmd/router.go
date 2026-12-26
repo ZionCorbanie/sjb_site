@@ -210,7 +210,6 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 
 		r.Route("/leden", func(r chi.Router) {
 			r.Get("/", handlers.StaticPage(pagetemplates.MemberHubPage()))
-			r.Get("/help", handlers.StaticPage(pagetemplates.MemberHelpPage()))
 			r.Get("/woonkaart", woonkaartHandler.Index)
 			r.Get("/downloads", downloadMemberHandler.Index)
 			r.Get("/downloads/bestand/{downloadId}", downloadMemberHandler.File)

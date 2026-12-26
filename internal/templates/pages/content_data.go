@@ -87,57 +87,6 @@ var faqLidWorden = []components.FAQEntry{
 	},
 }
 
-var faqHelp = []components.FAQEntry{
-	{
-		Question: "Hoe log ik in?",
-		Answer:   "Gebruik je gebruikersnaam en wachtwoord op de inlogpagina. Je account is gekoppeld aan je lidmaatschap. Wachtwoord vergeten? Vraag via de pagina Wachtwoord vergeten een herstellink aan; je ontvangt een e-mail met een eenmalige link om een nieuw wachtwoord te kiezen.",
-	},
-	{
-		Question: "Hoe pas ik mijn profielgegevens en profielfoto aan?",
-		Answer:   "Ga naar je eigen profiel via het accounticoon rechtsboven in de navigatie en klik op het potloodje. Daar kun je je profielfoto, e-mailadres, telefoonnummer en adres wijzigen.",
-	},
-	{
-		Question: "Hoe werkt de Webalmanak?",
-		Answer:   "De Webalmanak is het ledenoverzicht van de vereniging: leden, jaarclubs, gilden, commissies, besturen, werkgroepen en huizen. Via de zoekbalk op de ledenpagina vind je leden op naam of gebruikersnaam.",
-	},
-	{
-		Question: "Wat kan ik met posts en reacties?",
-		Answer:   "Op de homepagina zie je de nieuwste berichten. Je kunt reageren op posts en berichten van anderen lezen. Beheer en publicatie lopen via het bestuur en de redactie.",
-	},
-	{
-		Question: "Hoe werken polls en het prikbord?",
-		Answer:   "Polls vind je op de homepagina; je stem wordt direct verwerkt en je kunt je stem ook weer intrekken. Op het prikbord vind je aankondigingen en promoties van commissies en groepen.",
-	},
-	{
-		Question: "Hoe werkt de agenda?",
-		Answer:   "De agenda op de homepagina toont aankomende activiteiten. Klik op een activiteit voor meer informatie of open de volledige agendapagina via de knop Agenda.",
-	},
-	{
-		Question: "Waar vind ik het weekmenu en de openingstijden?",
-		Answer:   "Het weekmenu en de actuele openingstijden van de eettafel, Oele en de sociëteit vind je op de eettafelpagina. De eettafel is open van maandag tot en met vrijdag van 17:45 tot 19:30 uur; Oele is open van 17:00 tot 21:00 uur.",
-	},
-	{
-		Question: "Hoe reserveer ik een ruimte of object via de afschrijfmap?",
-		Answer:   "Open de afschrijfmap, kies een datum en tijdsvak en selecteer één of meerdere objecten. Vul de groepering, titel en eventueel een beschrijving in en dien je aanvraag in. Het bestuur keurt de aanvraag goed of wijst deze af; je ontvangt hierover e-mail. Zolang de aanvraag openstaat kun je deze aanpassen of annuleren via Mijn reserveringen.",
-	},
-	{
-		Question: "Wat zijn BEER en een huispas?",
-		Answer:   "BEER staat voor consumeren op rekening en is een mogelijkheid voor ambassadeurshuizen. Een huispas vraag je als verenigings- of ambassadeurshuis aan via het bestuur, zodat je met je huisgenoten kunt borrelen. Lees meer op de pagina BEER en pas.",
-	},
-	{
-		Question: "Ik wil iets organiseren of een commissie starten. Waar begin ik?",
-		Answer:   "Bespreek je idee met het bestuur of de commissaris intern. Zij vertellen je welke commissie bij je plan past, hoe je een begroting maakt en welke afspraken gelden. Ook een nieuwe ondervereniging of activiteit is vaak mogelijk.",
-	},
-	{
-		Question: "Ik zit ergens mee of heb iets heftigs meegemaakt. Bij wie kan ik terecht?",
-		Answer:   "De vertrouwenscontactpersonen van Sint Jansbrug bieden een luisterend oor en gaan vertrouwelijk met je verhaal om. Mail vertrouwenspersonen@sintjansbrug.nl of bekijk de contactgegevens in de Webalmanak. Voor externe hulp kun je terecht bij Stichting PraatErover!",
-	},
-	{
-		Question: "Er klopt iets niet op mijn profiel of de site werkt niet.",
-		Answer:   "Mail het bestuur via bestuur@sintjansbrug.nl met een korte omschrijving en, indien mogelijk, een screenshot. Zij zorgen dat je vraag bij de juiste persoon terechtkomt.",
-	},
-}
-
 var faqOudLeden = []components.FAQEntry{
 	{
 		Question: "Ik ben oud-lid en heb geen inloggegevens meer. Wat nu?",
