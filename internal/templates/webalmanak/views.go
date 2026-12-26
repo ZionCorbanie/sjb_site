@@ -196,10 +196,26 @@ func GroupTypeLabel(groupType string) string {
 	return groupType
 }
 
+// profileGroupTypeOrder is the display order of group types on a member's
+// Webalmanak profile.
+var profileGroupTypeOrder = []string{
+	"jaarclub",
+	"gilde",
+	"bestuur",
+	"commissie",
+	"huis",
+	"barploeg",
+	"ondervereniging",
+	"werkgroep",
+	"dispuut",
+	"overkoepelend",
+	"extra",
+}
+
 var groupTypeRanks = func() map[string]int {
-	ranks := make(map[string]int, len(AdminGroupTypeOptions()))
-	for index, option := range AdminGroupTypeOptions() {
-		ranks[option.Value] = index
+	ranks := make(map[string]int, len(profileGroupTypeOrder))
+	for index, groupType := range profileGroupTypeOrder {
+		ranks[groupType] = index
 	}
 	return ranks
 }()
@@ -215,7 +231,10 @@ func groupMembersByType(groups *[]store.GroupUser) []store.GroupUser {
 		left, right := ordered[i].Group, ordered[j].Group
 		leftRank, leftKnown := groupTypeRanks[left.GroupType]
 		rightRank, rightKnown := groupTypeRanks[right.GroupType]
-		if leftRank != rightRank {
+		if leftKnown != rightKnown {
+			return leftKnown
+		}
+		if leftKnown && leftRank != rightRank {
 			return leftRank < rightRank
 		}
 		if !leftKnown && !rightKnown && left.GroupType != right.GroupType {
