@@ -198,7 +198,9 @@ De woonkaart op `/leden/woonkaart` is alleen voor ingelogde leden en staat in he
 * ambassadeurshuizen als huisicoon in een afwijkende kleur;
 * Sint Jansbrug zelf op Oude Delft 50-52 met het logo-bestand `/static/img/sjb-kippebrug.svg`.
 
-Oud-leden (`user_type = oud_lid`) en leden met een verstreken einddatum worden niet op de kaart gezet. Klikken op een marker opent een popup met de naam en een link naar het bijbehorende lid of de groep. Leden of huizen zonder volledig adres met coördinaten verschijnen niet op de kaart.
+Leden met dezelfde wooncoördinaten (hetzelfde adres) krijgen samen één pin. De popup en tooltip tonen alle namen op dat adres, elk met een link naar de Webalmanak; bij meer dan één inwoner geeft een klein cijfertje op de pin het aantal aan. Ligt er op die coördinaten ook een verenigingshuis, ambassadeurshuis of Sint Jansbrug, dan blijft het huis- of SJB-icoon staan en worden de bewoners onderaan die pin opgesomd in plaats van overlappende pins.
+
+Oud-leden (`user_type = oud_lid`) en leden met een verstreken einddatum worden niet op de kaart gezet. Klikken op een marker opent een popup met de namen en links naar de bijbehorende leden of groep. Leden of huizen zonder volledig adres met coördinaten verschijnen niet op de kaart.
 
 ### Adressen en geocoding
 

@@ -48,17 +48,39 @@
       '<span class="woonkaart-sjb-logo"><img src="/static/img/sjb-kippebrug.svg" alt=""/></span>'
   };
 
-  function createIcon(kind, offset) {
-    var dx = offset ? offset[0] : 0;
-    var dy = offset ? offset[1] : 0;
+  function createElement(tag, className, text) {
+    var element = document.createElement(tag);
+    if (className) {
+      element.className = className;
+    }
+    if (text !== undefined) {
+      element.textContent = text;
+    }
+    return element;
+  }
+
+  function residentsOf(point) {
+    if (Array.isArray(point.residents) && point.residents.length) {
+      return point.residents;
+    }
+    if (point.kind === "member" && point.name) {
+      return [{ name: point.name, url: point.url }];
+    }
+    return [];
+  }
+
+  function createIcon(kind, residentCount) {
     var html = ICON_HTML[kind] || ICON_HTML.member;
+    if (residentCount > 1) {
+      html += '<span class="woonkaart-pin-badge">' + String(residentCount) + "</span>";
+    }
     if (kind === "sint_jansbrug") {
       return window.L.divIcon({
         className: "woonkaart-div-icon",
         html: html,
         iconSize: [48, 48],
-        iconAnchor: [24 - dx, 24 - dy],
-        popupAnchor: [dx, -24 + dy]
+        iconAnchor: [24, 24],
+        popupAnchor: [0, -24]
       });
     }
     if (kind === "house" || kind === "ambassador_house") {
@@ -66,39 +88,88 @@
         className: "woonkaart-div-icon",
         html: html,
         iconSize: [38, 38],
-        iconAnchor: [19 - dx, 19 - dy],
-        popupAnchor: [dx, -20 + dy]
+        iconAnchor: [19, 19],
+        popupAnchor: [0, -20]
       });
     }
     return window.L.divIcon({
       className: "woonkaart-div-icon",
       html: html,
       iconSize: [30, 41],
-      iconAnchor: [15 - dx, 41 - dy],
-      popupAnchor: [dx, -38 + dy]
+      iconAnchor: [15, 41],
+      popupAnchor: [0, -38]
     });
   }
 
-  function buildPopup(point) {
-    var wrapper = document.createElement("div");
-    wrapper.className = "woonkaart-popup";
+  function appendResidentList(parent, residents) {
+    var list = createElement("ul", "woonkaart-popup-residents");
+    residents.forEach(function (resident) {
+      var item = createElement("li");
+      var label = resident.name || "Onbekend";
+      if (resident.url) {
+        var link = createElement("a", "woonkaart-popup-resident", label);
+        link.href = resident.url;
+        link.title = "Bekijk " + label + " in de Webalmanak";
+        item.appendChild(link);
+      } else {
+        item.textContent = label;
+      }
+      list.appendChild(item);
+    });
+    parent.appendChild(list);
+  }
 
-    var kind = document.createElement("span");
-    kind.className = "woonkaart-popup-kind";
-    kind.textContent = KIND_LABELS[point.kind] || "Locatie";
+  function appendMainLink(parent, kind, url) {
+    if (!url) {
+      return;
+    }
+    var link = createElement("a", "woonkaart-popup-link", LINK_LABELS[kind] || "Openen");
+    link.href = url;
+    parent.appendChild(link);
+  }
+
+  function buildPopup(point) {
+    var wrapper = createElement("div", "woonkaart-popup");
+    var residents = residentsOf(point);
+    var isMemberPin = point.kind === "member";
+
+    var kind = createElement(
+      "span",
+      "woonkaart-popup-kind",
+      isMemberPin && residents.length > 1 ? "Bewoners" : KIND_LABELS[point.kind] || "Locatie"
+    );
     wrapper.appendChild(kind);
 
-    var name = document.createElement("strong");
-    name.className = "woonkaart-popup-name";
-    name.textContent = point.name || "Onbekend";
-    wrapper.appendChild(name);
+    if (isMemberPin) {
+      if (residents.length > 1) {
+        appendResidentList(wrapper, residents);
+        return wrapper;
+      }
+      var single = residents.length === 1 ? residents[0] : null;
+      var name = createElement(
+        "strong",
+        "woonkaart-popup-name",
+        (single && single.name) || point.name || "Onbekend"
+      );
+      wrapper.appendChild(name);
+      appendMainLink(wrapper, point.kind, (single && single.url) || point.url);
+      return wrapper;
+    }
 
-    if (point.url) {
-      var link = document.createElement("a");
-      link.className = "woonkaart-popup-link";
-      link.href = point.url;
-      link.textContent = LINK_LABELS[point.kind] || "Openen";
-      wrapper.appendChild(link);
+    wrapper.appendChild(createElement("strong", "woonkaart-popup-name", point.name || "Onbekend"));
+    appendMainLink(wrapper, point.kind, point.url);
+
+    if (residents.length) {
+      var section = createElement("div", "woonkaart-popup-residents-section");
+      section.appendChild(
+        createElement(
+          "span",
+          "woonkaart-popup-residents-title",
+          residents.length === 1 ? "Bewoner" : "Bewoners"
+        )
+      );
+      appendResidentList(section, residents);
+      wrapper.appendChild(section);
     }
     return wrapper;
   }
@@ -113,58 +184,35 @@
     }
   }
 
-  // Members often live at the same address (and therefore share exact
-  // coordinates). Fan out markers with identical coordinates so every pin
-  // remains clickable; the Sint Jansbrug logo stays at the centre.
-  function computeOffsets(points) {
-    var groups = {};
-    var byID = {};
-    var offsets = {};
+  function residentNames(point) {
+    return residentsOf(point)
+      .map(function (resident) {
+        return resident.name;
+      })
+      .filter(Boolean);
+  }
 
-    points.forEach(function (point) {
-      var latitude = Number(point.lat);
-      var longitude = Number(point.lng);
-      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-        return;
-      }
-      byID[point.id] = point;
-      var key = latitude.toFixed(7) + "," + longitude.toFixed(7);
-      if (!groups[key]) {
-        groups[key] = [];
-      }
-      groups[key].push(point.id);
-    });
+  function tooltipText(point) {
+    var names = residentNames(point);
+    if (point.kind === "member") {
+      return names.length ? names.join(", ") : point.name || "Locatie";
+    }
+    var label = point.name || "Locatie";
+    if (names.length) {
+      return label + " — " + names.join(", ");
+    }
+    return label;
+  }
 
-    Object.keys(groups).forEach(function (key) {
-      var ids = groups[key];
-      if (ids.length < 2) {
-        return;
-      }
-      var centreID = null;
-      ids.forEach(function (id) {
-        if (byID[id] && byID[id].kind === "sint_jansbrug") {
-          centreID = id;
-        }
-      });
-      var movable = ids.filter(function (id) {
-        return id !== centreID;
-      });
-      if (centreID) {
-        offsets[centreID] = [0, 0];
-      }
-      if (movable.length === 1) {
-        if (centreID) {
-          offsets[movable[0]] = [24, 0];
-        }
-        return;
-      }
-      var radius = Math.min(44, 16 + movable.length * 4);
-      movable.forEach(function (id, index) {
-        var angle = (2 * Math.PI * index) / movable.length - Math.PI / 2;
-        offsets[id] = [Math.round(Math.cos(angle) * radius), Math.round(Math.sin(angle) * radius)];
-      });
-    });
-    return offsets;
+  function buildTooltip(point) {
+    var names = residentNames(point);
+    if (point.kind === "member" || !names.length) {
+      return createElement("div", "woonkaart-tooltip", tooltipText(point));
+    }
+    var wrapper = createElement("div", "woonkaart-tooltip");
+    wrapper.appendChild(createElement("strong", "woonkaart-tooltip-title", point.name || "Locatie"));
+    wrapper.appendChild(createElement("span", "woonkaart-tooltip-residents", names.join(", ")));
+    return wrapper;
   }
 
   function normalizeWheelDelta(event) {
@@ -229,7 +277,6 @@
     }).addTo(map);
 
     var points = readPoints(container);
-    var offsets = computeOffsets(points);
     var bounds = window.L.latLngBounds([]);
 
     points.forEach(function (point) {
@@ -243,19 +290,20 @@
       }
 
       var kind = point.kind || "member";
-      var offset = offsets[point.id] || [0, 0];
+      var residents = residentsOf(point);
+      var label = tooltipText(point);
       var marker = window.L.marker([latitude, longitude], {
-        icon: createIcon(kind, offset),
-        title: point.name || "Locatie",
-        alt: point.name || "Locatie",
+        icon: createIcon(kind, residents.length),
+        title: label,
+        alt: label,
         keyboard: true,
         zIndexOffset: Z_INDEX_OFFSET[kind] || 0
       }).addTo(map);
 
-      marker.bindPopup(buildPopup(point), { maxWidth: 260 });
-      marker.bindTooltip(point.name || "Locatie", {
+      marker.bindPopup(buildPopup(point), { maxWidth: 280 });
+      marker.bindTooltip(buildTooltip(point), {
         direction: "top",
-        offset: [offset[0], -6 + offset[1]],
+        offset: [0, -6],
         opacity: 0.92
       });
       bounds.extend([latitude, longitude]);

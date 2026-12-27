@@ -3,6 +3,7 @@ package woonkaart
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -31,27 +32,97 @@ type PublicPageView struct {
 	AmbassadorHouseCount int
 }
 
-// MapPoint is a marker rendered on the OpenStreetMap map.
+// MapPoint is a marker rendered on the OpenStreetMap map. Points that share
+// the same coordinates are combined into one marker: a house or Sint Jansbrug
+// marker keeps its own name and link, while all members living at that address
+// are listed under Residents. Shared residential addresses without a house get
+// a single member marker with all residents.
 type MapPoint struct {
-	ID        string  `json:"id"`
-	Kind      string  `json:"kind"`
-	Name      string  `json:"name"`
-	URL       string  `json:"url,omitempty"`
-	Latitude  float64 `json:"lat"`
-	Longitude float64 `json:"lng"`
+	ID        string        `json:"id"`
+	Kind      string        `json:"kind"`
+	Name      string        `json:"name"`
+	URL       string        `json:"url,omitempty"`
+	Latitude  float64       `json:"lat"`
+	Longitude float64       `json:"lng"`
+	Residents []MapResident `json:"residents,omitempty"`
+}
+
+// MapResident is a member shown on a map pin.
+type MapResident struct {
+	Name string `json:"name"`
+	URL  string `json:"url,omitempty"`
+}
+
+type mapMember struct {
+	pointID  string
+	resident MapResident
+}
+
+type mapGroup struct {
+	latitude  float64
+	longitude float64
+	location  *MapPoint
+	members   []mapMember
+}
+
+// coordinateKey groups coordinates at roughly centimetre precision, matching
+// how geocoded addresses for the same location are stored.
+func coordinateKey(latitude, longitude float64) string {
+	return fmt.Sprintf("%.7f,%.7f", latitude, longitude)
+}
+
+func locationRank(kind string) int {
+	switch kind {
+	case PointKindSintJansbrug:
+		return 4
+	case PointKindAmbassadorHouse:
+		return 3
+	case PointKindHouse:
+		return 2
+	default:
+		return 1
+	}
+}
+
+func memberGroupID(members []mapMember) string {
+	if len(members) == 0 {
+		return "members"
+	}
+	if len(members) == 1 {
+		return members[0].pointID
+	}
+	ids := make([]string, len(members))
+	for i, member := range members {
+		ids[i] = strings.TrimPrefix(member.pointID, "member-")
+	}
+	return "members-" + strings.Join(ids, "-")
 }
 
 // NewPublicPageView builds the marker list from current members and houses.
 func NewPublicPageView(members []store.User, houses []store.Group, now time.Time) PublicPageView {
-	view := PublicPageView{
-		Points: []MapPoint{{
-			ID:        "sint-jansbrug",
-			Kind:      PointKindSintJansbrug,
-			Name:      SintJansbrugName,
-			URL:       SintJansbrugURL,
-			Latitude:  SintJansbrugLatitude,
-			Longitude: SintJansbrugLongitude,
-		}},
+	view := PublicPageView{}
+	groups := make(map[string]*mapGroup)
+	order := make([]string, 0)
+
+	groupFor := func(latitude, longitude float64) *mapGroup {
+		key := coordinateKey(latitude, longitude)
+		group, ok := groups[key]
+		if !ok {
+			group = &mapGroup{latitude: latitude, longitude: longitude}
+			groups[key] = group
+			order = append(order, key)
+		}
+		return group
+	}
+
+	sjbGroup := groupFor(SintJansbrugLatitude, SintJansbrugLongitude)
+	sjbGroup.location = &MapPoint{
+		ID:        "sint-jansbrug",
+		Kind:      PointKindSintJansbrug,
+		Name:      SintJansbrugName,
+		URL:       SintJansbrugURL,
+		Latitude:  SintJansbrugLatitude,
+		Longitude: SintJansbrugLongitude,
 	}
 
 	for _, house := range houses {
@@ -72,14 +143,18 @@ func NewPublicPageView(members []store.User, houses []store.Group, now time.Time
 		} else {
 			view.HouseCount++
 		}
-		view.Points = append(view.Points, MapPoint{
+		point := &MapPoint{
 			ID:        fmt.Sprintf("house-%d", house.ID),
 			Kind:      kind,
 			Name:      name,
 			URL:       format.GroupLink(house.ID),
 			Latitude:  *house.House.Latitude,
 			Longitude: *house.House.Longitude,
-		})
+		}
+		group := groupFor(point.Latitude, point.Longitude)
+		if group.location == nil || locationRank(point.Kind) > locationRank(group.location.Kind) {
+			group.location = point
+		}
 	}
 
 	for _, member := range members {
@@ -94,14 +169,56 @@ func NewPublicPageView(members []store.User, houses []store.Group, now time.Time
 			name = fmt.Sprintf("Lid #%d", member.ID)
 		}
 		view.MemberCount++
-		view.Points = append(view.Points, MapPoint{
-			ID:        fmt.Sprintf("member-%d", member.ID),
-			Kind:      PointKindMember,
-			Name:      name,
-			URL:       format.UserLink("/webalmanak/leden/", member.ID),
-			Latitude:  *member.Latitude,
-			Longitude: *member.Longitude,
+		group := groupFor(*member.Latitude, *member.Longitude)
+		group.members = append(group.members, mapMember{
+			pointID: fmt.Sprintf("member-%d", member.ID),
+			resident: MapResident{
+				Name: name,
+				URL:  format.UserLink("/webalmanak/leden/", member.ID),
+			},
 		})
+	}
+
+	for _, key := range order {
+		group := groups[key]
+		groupID := memberGroupID(group.members)
+		members := append([]mapMember(nil), group.members...)
+		sort.SliceStable(members, func(i, j int) bool {
+			return strings.ToLower(members[i].resident.Name) < strings.ToLower(members[j].resident.Name)
+		})
+		residents := make([]MapResident, 0, len(members))
+		for _, member := range members {
+			residents = append(residents, member.resident)
+		}
+
+		if group.location != nil {
+			point := *group.location
+			if len(residents) > 0 {
+				point.Residents = residents
+			}
+			view.Points = append(view.Points, point)
+			continue
+		}
+		if len(members) == 0 {
+			continue
+		}
+
+		names := make([]string, len(members))
+		for i, member := range members {
+			names[i] = member.resident.Name
+		}
+		point := MapPoint{
+			ID:        groupID,
+			Kind:      PointKindMember,
+			Name:      strings.Join(names, ", "),
+			Latitude:  group.latitude,
+			Longitude: group.longitude,
+			Residents: residents,
+		}
+		if len(members) == 1 {
+			point.URL = members[0].resident.URL
+		}
+		view.Points = append(view.Points, point)
 	}
 
 	encoded, err := json.Marshal(view.Points)

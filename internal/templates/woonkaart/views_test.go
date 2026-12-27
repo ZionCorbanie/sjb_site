@@ -199,3 +199,98 @@ func TestPublicPageDoesNotRenderMissingAddressCallout(t *testing.T) {
 		}
 	}
 }
+
+func TestNewPublicPageViewMergesSharedAddressesIntoOnePin(t *testing.T) {
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	members := []store.User{
+		{ID: 1, FirstName: "Emma", LastName: "Smit", UserType: "lid", Latitude: ptr(52.01), Longitude: ptr(4.36)},
+		{ID: 2, FirstName: "Daan", LastName: "Visser", UserType: "lid", Latitude: ptr(52.01), Longitude: ptr(4.36)},
+		{ID: 3, FirstName: "Sanne", LastName: "Bakker", UserType: "lid", Latitude: ptr(52.0083), Longitude: ptr(4.3583)},
+		{ID: 4, FirstName: "Lucas", LastName: "Meijer", UserType: "lid", Latitude: ptr(52.0094), Longitude: ptr(4.3579)},
+		{ID: 5, FirstName: "Anna", LastName: "de Wit", UserType: "lid", Latitude: ptr(SintJansbrugLatitude), Longitude: ptr(SintJansbrugLongitude)},
+		{ID: 6, FirstName: "Tim", LastName: "Vos", UserType: "oud_lid", Latitude: ptr(52.01), Longitude: ptr(4.36)},
+	}
+	houses := []store.Group{
+		{ID: 10, Name: "Huis aan de Oude Delft", GroupType: "huis", House: &store.House{Latitude: ptr(52.0083), Longitude: ptr(4.3583)}},
+		{ID: 11, Name: "Fort Fox", GroupType: "huis", House: &store.House{AmbassadorHouse: true, Latitude: ptr(52.0094), Longitude: ptr(4.3579)}},
+	}
+
+	view := NewPublicPageView(members, houses, now)
+	if view.MemberCount != 5 {
+		t.Fatalf("MemberCount = %d, want 5", view.MemberCount)
+	}
+	if view.HouseCount != 1 || view.AmbassadorHouseCount != 1 {
+		t.Fatalf("unexpected house counts: house=%d ambassador=%d", view.HouseCount, view.AmbassadorHouseCount)
+	}
+
+	var points []MapPoint
+	if err := json.Unmarshal([]byte(view.PointsJSON), &points); err != nil {
+		t.Fatalf("unmarshal points JSON: %v", err)
+	}
+	if len(points) != 4 {
+		t.Fatalf("points = %d, want 4 (SJB + 2 houses + 1 shared member pin): %+v", len(points), points)
+	}
+
+	byID := make(map[string]MapPoint, len(points))
+	for _, point := range points {
+		byID[point.ID] = point
+	}
+
+	shared, ok := byID["members-1-2"]
+	if !ok {
+		t.Fatalf("expected a single shared member pin, got %+v", points)
+	}
+	if shared.Kind != PointKindMember || shared.URL != "" {
+		t.Fatalf("unexpected shared member pin: %+v", shared)
+	}
+	if got := []string{shared.Residents[0].Name, shared.Residents[1].Name}; got[0] != "Daan Visser" || got[1] != "Emma Smit" {
+		t.Fatalf("shared residents = %v, want Daan Visser and Emma Smit", got)
+	}
+	if shared.Residents[0].URL != "/webalmanak/leden/2" || shared.Residents[1].URL != "/webalmanak/leden/1" {
+		t.Fatalf("unexpected resident links: %+v", shared.Residents)
+	}
+	if shared.Name != "Daan Visser, Emma Smit" {
+		t.Fatalf("shared pin name = %q, want all resident names", shared.Name)
+	}
+
+	house, ok := byID["house-10"]
+	if !ok || len(house.Residents) != 1 || house.Residents[0].Name != "Sanne Bakker" || house.Residents[0].URL != "/webalmanak/leden/3" {
+		t.Fatalf("expected member to be listed on the house pin, got %+v", house)
+	}
+	ambassador, ok := byID["house-11"]
+	if !ok || len(ambassador.Residents) != 1 || ambassador.Residents[0].Name != "Lucas Meijer" {
+		t.Fatalf("expected member to be listed on the ambassador house pin, got %+v", ambassador)
+	}
+	sjb, ok := byID["sint-jansbrug"]
+	if !ok || len(sjb.Residents) != 1 || sjb.Residents[0].Name != "Anna de Wit" {
+		t.Fatalf("expected member to be listed on the Sint Jansbrug pin, got %+v", sjb)
+	}
+	for _, id := range []string{"member-1", "member-2", "member-3", "member-4", "member-5"} {
+		if _, ok := byID[id]; ok {
+			t.Fatalf("member %q should be merged into its location pin", id)
+		}
+	}
+}
+
+func TestWoonkaartScriptRendersResidentsOnMergedPins(t *testing.T) {
+	js, err := os.ReadFile("../../../static/script/woonkaart.js")
+	if err != nil {
+		t.Fatalf("read woonkaart.js: %v", err)
+	}
+	jsSource := string(js)
+	for _, want := range []string{
+		"point.residents",
+		"woonkaart-pin-badge",
+		"woonkaart-popup-residents",
+		"woonkaart-popup-resident",
+		"appendResidentList",
+		"tooltipText(point)",
+	} {
+		if !strings.Contains(jsSource, want) {
+			t.Fatalf("expected %q in woonkaart.js", want)
+		}
+	}
+	if strings.Contains(jsSource, "computeOffsets") {
+		t.Fatalf("woonkaart.js should no longer fan out markers at shared coordinates")
+	}
+}
