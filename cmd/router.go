@@ -271,8 +271,10 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 				ActivityStore: s.activity,
 			})
 			r.Get("/", handler.Show)
+			r.Get("/export.ics", handler.ExportICS)
 			r.Get("/{day}", handler.Day)
 			r.Get("/{eventId}/popup", handler.Popup)
+			r.Get("/{eventId}/agenda.ics", handler.EventICS)
 			r.Post("/{eventId}/aanwezigheid", handler.SetAttendance)
 			r.Get("/{eventId}/reacties", handler.Comments)
 			r.Post("/{eventId}/reacties", handler.CreateComment)

@@ -208,6 +208,12 @@ Aanmeldingen, reacties en herinneringen staan in `calendar_attendances`, `calend
 
 Achtergrondtaak: leden die **Ik ga** of **Misschien** hebben gekozen, ontvangen twee e-mails en bijbehorende in-app meldingen: de dag ervoor (zodra een activiteit binnen 24 uur begint) en nog een keer binnen 4 uur voor aanvang. Elke herinnering wordt per activiteit, lid en soort vastgelegd, zodat iemand niet dubbel gemaild wordt. De taak gebruikt dezelfde mailer als de afschrijfmap en controleert elke minuut.
 
+### Toevoegen aan agenda
+
+In de popup van een activiteit staat de knop **Voeg toe aan agenda**. Die downloadt een `.ics`-bestand voor die activiteit (`/agenda/{eventId}/agenda.ics`) met titel, datum en tijd, locatie, omschrijving en de gekoppelde groep. Op de agendapagina zelf staat **Download agenda (.ics)** (`/agenda/export.ics`) voor alle aankomende activiteiten in één bestand. Op mobiel kunnen Google Agenda en Apple Agenda deze `.ics`-bestanden openen en importeren.
+
+Dit is een statische momentopname: de metadata (titel, tijd, locatie, omschrijving en groep) wordt op het moment van downloaden in het bestand gezet. Latere wijzigingen of annuleringen op de site worden niet automatisch doorgegeven aan een al geïmporteerde agenda. Elke activiteit heeft wel een vaste UID (`sjb-event-{id}@sintjansbrug.nl`), zodat opnieuw importeren dezelfde afspraak kan bijwerken. Echte live-synchronisatie zou kunnen via een abonnement op een beveiligde ICS-feed-URL per lid; dat is nog niet ingebouwd.
+
 ## Meldingen
 
 Alle in-app meldingen komen samen op `/meldingen`. Ingelogde leden zien in de navigatie een belletje met een ongelezen-teller; de teller wordt via HTMX geladen en periodiek bijgewerkt. Op de meldingenpagina staan meldingen nieuwste eerst, kunnen ze één voor één geopend worden (waarbij ze als gelezen worden gemarkeerd) en kan alles in één keer als gelezen worden gemarkeerd.

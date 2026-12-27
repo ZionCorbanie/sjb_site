@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	agendadomain "sjb_site/internal/agenda"
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
@@ -139,6 +140,33 @@ func (h *CalendarHandler) Popup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	handlers.RenderTemplate(w, r, components.Popup(event.Title, calendartemplates.CalendarPopup(event, view)))
+}
+
+func (h *CalendarHandler) EventICS(w http.ResponseWriter, r *http.Request) {
+	eventID := chi.URLParam(r, "eventId")
+	event, err := h.calendarStore.GetCalendarItem(eventID)
+	if err != nil || event == nil {
+		http.Error(w, "Event not found", http.StatusNotFound)
+		return
+	}
+	now := h.now()
+	w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", agendadomain.EventICSFilename(event.ID)))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write(agendadomain.EventICS(*event, now))
+}
+
+func (h *CalendarHandler) ExportICS(w http.ResponseWriter, r *http.Request) {
+	now := h.now()
+	events, err := h.calendarStore.GetUpcomingCalendarItems(now, 200)
+	if err != nil {
+		http.Error(w, "Error getting upcoming events", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", agendadomain.AgendaICSFilename()))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write(agendadomain.AgendaICS(events, now))
 }
 
 func (h *CalendarHandler) SetAttendance(w http.ResponseWriter, r *http.Request) {

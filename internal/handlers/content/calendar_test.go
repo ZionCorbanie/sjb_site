@@ -78,8 +78,14 @@ func (s *calendarTestStore) GetCalendarItem(id string) (*store.CalendarItem, err
 	}
 	return &event, nil
 }
-func (s *calendarTestStore) GetUpcomingCalendarItems(time.Time, int) ([]store.CalendarItem, error) {
-	return nil, nil
+func (s *calendarTestStore) GetUpcomingCalendarItems(from time.Time, limit int) ([]store.CalendarItem, error) {
+	items := []store.CalendarItem{}
+	for _, event := range s.events {
+		if !event.StartDate.Before(from) {
+			items = append(items, event)
+		}
+	}
+	return items, nil
 }
 func (s *calendarTestStore) GetCalendarItemsStartingBetween(from, to time.Time) ([]store.CalendarItem, error) {
 	items := []store.CalendarItem{}
@@ -238,6 +244,8 @@ func TestCalendarPopupShowsGroupAttendanceAndComments(t *testing.T) {
 		"Sociëteit",
 		"/webalmanak/groep/42",
 		"Ben je erbij?",
+		"Voeg toe aan agenda",
+		`href="/agenda/5/agenda.ics"`,
 		`hx-post="/agenda/5/aanwezigheid"`,
 		`value="going"`,
 		`aria-pressed="true"`,
@@ -372,5 +380,46 @@ func TestCalendarDayShowsGroupAndAttendanceCounts(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in calendar day, got %s", want, body)
 		}
+	}
+}
+
+func TestCalendarEventICSAndAgendaExport(t *testing.T) {
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	start := time.Date(2026, 12, 29, 20, 0, 0, 0, time.Local)
+	eventStore := newCalendarTestStore(
+		store.CalendarItem{ID: 5, Title: "Borrel", Description: "Gezellig", Location: "Sociëteit", StartDate: start, EndDate: start.Add(2 * time.Hour)},
+		store.CalendarItem{ID: 6, Title: "Feest", StartDate: start.Add(24 * time.Hour), EndDate: start.Add(28 * time.Hour)},
+	)
+	handler := NewCalendarHandler(CalendarHandlerParams{CalendarStore: eventStore, Now: func() time.Time { return now }})
+
+	eventRec := httptest.NewRecorder()
+	handler.EventICS(eventRec, calendarRequest(http.MethodGet, "/agenda/5/agenda.ics", nil, map[string]string{"eventId": "5"}, nil))
+	if eventRec.Code != http.StatusOK {
+		t.Fatalf("event ICS status = %d, want 200", eventRec.Code)
+	}
+	if ct := eventRec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/calendar") {
+		t.Fatalf("unexpected Content-Type %q", ct)
+	}
+	if cd := eventRec.Header().Get("Content-Disposition"); !strings.Contains(cd, "sint-jansbrug-agenda-5.ics") {
+		t.Fatalf("unexpected Content-Disposition %q", cd)
+	}
+	eventBody := eventRec.Body.String()
+	for _, want := range []string{"BEGIN:VCALENDAR", "UID:sjb-event-5@sintjansbrug.nl", "SUMMARY:Borrel", "LOCATION:Sociëteit", "DTSTAMP:20261228T120000Z"} {
+		if !strings.Contains(eventBody, want) {
+			t.Fatalf("expected %q in event ICS: %s", want, eventBody)
+		}
+	}
+
+	exportRec := httptest.NewRecorder()
+	handler.ExportICS(exportRec, calendarRequest(http.MethodGet, "/agenda/export.ics", nil, nil, nil))
+	if exportRec.Code != http.StatusOK {
+		t.Fatalf("export ICS status = %d, want 200", exportRec.Code)
+	}
+	if cd := exportRec.Header().Get("Content-Disposition"); !strings.Contains(cd, "sint-jansbrug-agenda.ics") {
+		t.Fatalf("unexpected export Content-Disposition %q", cd)
+	}
+	exportBody := exportRec.Body.String()
+	if strings.Count(exportBody, "BEGIN:VEVENT") != 2 || !strings.Contains(exportBody, "X-WR-CALNAME:Sint Jansbrug agenda") {
+		t.Fatalf("unexpected export ICS: %s", exportBody)
 	}
 }
