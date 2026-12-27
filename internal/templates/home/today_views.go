@@ -18,7 +18,6 @@ type TodayEventView struct {
 }
 
 type TodayView struct {
-	Greeting      string
 	DateLabel     string
 	MenuName      string
 	MenuBasis     string

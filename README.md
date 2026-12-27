@@ -206,7 +206,7 @@ Achtergrondtaak: leden die **Ik ga** of **Misschien** hebben gekozen, ontvangen 
 
 Het dagoverzicht **Vandaag bij SJB** staat niet op de homepagina (daar staan al de vaste widgets), maar in de zijbalk van de Webalmanak-pagina's voor leden en groepen. Het blok wordt via HTMX geladen (`/vandaag`) en ververst zichzelf elke vijf minuten. Het toont:
 
-* een begroeting en de datum van vandaag;
+* de datum van vandaag;
 * het eettafel-menu van vandaag (basis, vlees, vega en toe) of een nette melding als er geen menu bekend is;
 * de actuele openingsstatus van de eettafel, Oele en de sociëteit op basis van de openingstijden;
 * de eerstvolgende activiteiten uit de agenda met tijd, locatie, gekoppelde groep en het aantal aanmeldingen. Klikken op een activiteit opent direct dezelfde agendapopup als in de agenda.

@@ -37,17 +37,6 @@ func NewTodayHandler(params TodayHandlerParams) *TodayHandler {
 	}
 }
 
-func greetingFor(now time.Time) string {
-	switch hour := now.Hour(); {
-	case hour < 12:
-		return "Goedemorgen"
-	case hour < 18:
-		return "Goedemiddag"
-	default:
-		return "Goedenavond"
-	}
-}
-
 func openingRangeStatus(now time.Time, startMinutes, endMinutes int) (bool, string) {
 	if now.Weekday() == time.Saturday || now.Weekday() == time.Sunday {
 		return false, "Gesloten"
@@ -119,7 +108,6 @@ func (h *TodayHandler) Show(w http.ResponseWriter, r *http.Request) {
 	}
 
 	view := hometemplates.TodayView{
-		Greeting:  greetingFor(sjbNow),
 		DateLabel: format.DateLongNL(sjbNow),
 		Openings:  openingStatuses(sjbNow),
 	}

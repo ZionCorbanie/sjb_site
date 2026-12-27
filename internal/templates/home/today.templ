@@ -18,7 +18,7 @@ templ Today(view TodayView) {
 	<section id="vandaag" class="w-full" hx-get="/vandaag" hx-swap="outerHTML" hx-trigger="every 5m">
 		<div class="border-b border-stone-200 pb-3">
 			<h2 class="text-xl font-medium text-red-700">Vandaag bij SJB</h2>
-			<p class="text-sm text-neutral-600">{ view.Greeting } · { view.DateLabel }</p>
+			<p class="text-sm text-neutral-600">{ view.DateLabel }</p>
 		</div>
 		<div class="divide-y divide-stone-200">
 			<div class="py-3">
