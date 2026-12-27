@@ -42,6 +42,7 @@ func AdminLogEntityOptions() []AdminLogFilterOption {
 		{Value: "promo", Label: "Prikbord"},
 		{Value: "group", Label: "Groepen"},
 		{Value: "menu", Label: "Eettafel"},
+		{Value: "agenda", Label: "Agenda"},
 		{Value: "sjaarsch", Label: "Sjaarsch van de dag"},
 		{Value: "form", Label: "Formulieren"},
 		{Value: "role", Label: "Rollen"},

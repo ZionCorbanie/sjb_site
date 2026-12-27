@@ -1,0 +1,166 @@
+package admin
+
+import (
+	"fmt"
+
+	"sjb_site/internal/format"
+	"sjb_site/internal/store"
+	"sjb_site/internal/templates/components"
+)
+
+templ AdminAgenda(view AgendaAdminView) {
+	<div id="agenda-admin" class="space-y-6" hx-ext="response-targets">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			@components.AdminPageHeader("Agenda beheren", "Beheer activiteiten, koppel ze aan een groep en bekijk de aanwezigheid en reacties van leden op de agenda.")
+			<div class="flex flex-wrap items-center gap-4 text-sm">
+				<a href="/agenda" class="link">Bekijk agenda</a>
+				<a href="/admin" class="link">Terug naar beheer</a>
+			</div>
+		</div>
+
+		<div class="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+			<section class="min-w-0">
+				<div class="border-b border-stone-200 pb-2">
+					<h2 class="text-lg font-medium text-neutral-900">Activiteiten</h2>
+				</div>
+				@AdminAgendaList(view.Events)
+			</section>
+			<section id="agenda-editor" class="min-w-0 scroll-mt-28 lg:border-l lg:border-stone-200 lg:pl-8">
+				@AdminAgendaEditor(view)
+			</section>
+		</div>
+	</div>
+}
+
+templ AdminAgendaList(events []store.CalendarItem) {
+	if len(events) == 0 {
+		@components.AdminEmptyState("Nog geen activiteiten in de agenda.")
+	} else {
+		<div class="divide-y divide-stone-100">
+			for _, event := range events {
+				<div class="py-4">
+					<div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+						<div class="min-w-0">
+							<button
+								type="button"
+								class="cursor-pointer text-left font-medium text-neutral-900 hover:text-red-700 hover:underline"
+								hx-get={ fmt.Sprintf("/admin/agenda/%d", event.ID) }
+								hx-target="#agenda-editor"
+								hx-swap="innerHTML"
+								hx-on::after-request={ components.EditorScrollJS("agenda-editor") }
+							>{ event.Title }</button>
+							<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500">
+								<span>{ agendaEventWhen(event) }</span>
+								if event.Location != "" {
+									<span>·</span>
+									<span>{ event.Location }</span>
+								}
+								if event.Group != nil {
+									<span>·</span>
+									<span>{ agendaGroupLabel(event) }</span>
+								}
+							</div>
+							if event.GoingCount > 0 || event.MaybeCount > 0 {
+								<div class="mt-1 text-xs text-neutral-500">
+									{ event.GoingCount } ja · { event.MaybeCount } misschien
+								</div>
+							}
+						</div>
+						<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm sm:shrink-0 sm:justify-end">
+							<button
+								type="button"
+								class="cursor-pointer text-neutral-600 hover:text-red-700 hover:underline"
+								hx-get={ fmt.Sprintf("/admin/agenda/%d", event.ID) }
+								hx-target="#agenda-editor"
+								hx-swap="innerHTML"
+								hx-on::after-request={ components.EditorScrollJS("agenda-editor") }
+							>Bewerken</button>
+							<button
+								type="button"
+								class="cursor-pointer text-red-600 hover:text-red-700 hover:underline"
+								hx-delete={ fmt.Sprintf("/admin/agenda/%d", event.ID) }
+								hx-target="#agenda-admin"
+								hx-swap="outerHTML"
+								hx-confirm={ fmt.Sprintf("Weet je zeker dat je “%s” en alle aanmeldingen en reacties wilt verwijderen?", event.Title) }
+							>Verwijderen</button>
+						</div>
+					</div>
+				</div>
+			}
+		</div>
+	}
+}
+
+templ AdminAgendaEditor(view AgendaAdminView) {
+	{{
+		isEdit := view.Editing != nil && view.Editing.ID != 0
+		title := ""
+		description := ""
+		startValue := ""
+		endValue := ""
+		location := ""
+		groupID := uint(0)
+		submitLabel := "Activiteit aanmaken"
+		formAction := "/admin/agenda"
+		if isEdit {
+			title = view.Editing.Title
+			description = view.Editing.Description
+			startValue = agendaFormDate(view.Editing.StartDate)
+			endValue = agendaFormDate(view.Editing.EndDate)
+			location = view.Editing.Location
+			if view.Editing.GroupID != nil {
+				groupID = *view.Editing.GroupID
+			}
+			submitLabel = "Activiteit opslaan"
+			formAction = fmt.Sprintf("/admin/agenda/%d", view.Editing.ID)
+		}
+	}}
+	<div class="space-y-4">
+	<div class="flex items-baseline justify-between gap-4 border-b border-stone-200 pb-2">
+		if isEdit {
+			<h2 class="text-lg font-medium text-neutral-900">Activiteit bewerken</h2>
+			<button
+				type="button"
+				class="cursor-pointer text-sm link"
+				hx-get="/admin/agenda/nieuw"
+				hx-target="#agenda-editor"
+				hx-swap="innerHTML"
+			>Nieuwe activiteit</button>
+		} else {
+			<h2 class="text-lg font-medium text-neutral-900">Nieuwe activiteit</h2>
+		}
+	</div>
+
+	<form
+		class="mt-4 space-y-4"
+		hx-ext="response-targets"
+		hx-trigger="submit"
+		hx-post={ formAction }
+		hx-target="#agenda-admin"
+		hx-swap="outerHTML"
+		hx-target-error="#agenda-form-error"
+	>
+		<div id="agenda-form-error"></div>
+		@components.InputField("Titel", "title", "agenda-title", title, "text", "Bijv. Borrel", templ.Attributes{"required": true, "maxlength": "255", "autocomplete": "off"})
+		@components.TextareaField("Omschrijving", "description", "agenda-description", description, "Korte omschrijving van de activiteit", 3, templ.Attributes{"maxlength": "255"})
+		<div class="grid gap-4 sm:grid-cols-2">
+			@components.InputField("Start", "start", "agenda-start", startValue, "datetime-local", "", templ.Attributes{"required": true})
+			@components.InputField("Einde", "end", "agenda-end", endValue, "datetime-local", "", templ.Attributes{"required": true})
+		</div>
+		@components.InputField("Locatie", "location", "agenda-location", location, "text", "Bijv. Sociëteit", templ.Attributes{"maxlength": "255", "autocomplete": "off"})
+		<div>
+			<label for="agenda-group" class="block text-sm/6 font-medium text-gray-900">Groep</label>
+			<select id="agenda-group" name="group_id" class={ components.AdminFieldSelectClass }>
+				<option value="" selected?={ groupID == 0 }>Geen groep</option>
+				for _, group := range view.Groups {
+					<option value={ fmt.Sprintf("%d", group.ID) } selected?={ group.ID == groupID }>{ format.GroupName(&group) }</option>
+				}
+			</select>
+			<p class="mt-1 text-xs text-neutral-500">Optioneel: koppel de activiteit aan een groep, huis of commissie.</p>
+		</div>
+		<div class="pt-1">
+			@components.SubmitButton(submitLabel, templ.Attributes{})
+		</div>
+	</form>
+	</div>
+}

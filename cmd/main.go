@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	afschrijfdomain "sjb_site/internal/afschrijfmap"
+	agendadomain "sjb_site/internal/agenda"
 	beerdomain "sjb_site/internal/beer"
 	"sjb_site/internal/config"
 	"sjb_site/internal/geocoding"
@@ -173,6 +174,14 @@ func main() {
 	if cfg.BeerSyncEnabled && beerEngine.Configured() {
 		go beerEngine.Run(context.Background(), cfg.BeerWorkerInterval)
 	}
+
+	agendaNotifier := agendadomain.NewReminderNotifier(agendadomain.ReminderNotifierParams{
+		Store:   stores.calendar,
+		Mailer:  mailer,
+		BaseURL: cfg.AppBaseURL,
+		Logger:  logger,
+	})
+	go agendaNotifier.Run(context.Background(), time.Minute)
 
 	geocoder := geocoding.NewNominatim(geocoding.NominatimConfig{
 		BaseURL:   cfg.NominatimURL,

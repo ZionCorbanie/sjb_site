@@ -7,7 +7,7 @@ import (
 
 templ AgendaPage() {
 	@templates.ContentLayout("Agenda", "Alle aankomende activiteiten, borrels, feesten, vergaderingen en evenementen van Sint Jansbrug op een rij.", "/static/img/bestuur.jpg") {
-		@components.PageSection("Aankomende activiteiten", "Klik op een activiteit voor meer informatie over tijd, locatie en omschrijving.") {
+		@components.PageSection("Aankomende activiteiten", "Klik op een activiteit voor meer informatie, om aan te geven of je komt en om een reactie achter te laten.") {
 			<div class="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
 				<div id="agenda-page" class="divide-y divide-stone-200" hx-get="/agenda/0" hx-swap="innerHTML" hx-trigger="load">
 					<div class="flex items-center justify-center p-8 text-neutral-500">
@@ -20,7 +20,7 @@ templ AgendaPage() {
 
 		@components.Callout("Zelf iets in de agenda?", "icon-[material-symbols-light--campaign-outline]") {
 			<p>
-				Organiseer je een activiteit met je jaarclub, gilde, ondervereniging of commissie? Zorg dat de activiteit tijdig bekend is en overleg met het bestuur of de activiteit in de agenda en via de aankondigingen kan worden geplaatst.
+				Organiseer je een activiteit met je jaarclub, gilde, ondervereniging of commissie? Zorg dat de activiteit tijdig bekend is en overleg met het bestuur of de activiteit in de agenda en via de aankondigingen kan worden geplaatst. Geef bij een activiteit aan of je komt; dan ontvang je een herinnering per e-mail.
 			</p>
 		}
 

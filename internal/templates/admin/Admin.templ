@@ -65,7 +65,7 @@ templ Admin(posts *[]store.Post, comments *[]store.RecentComment, activities *[]
 				@components.AdminSectionTitle("Eettafel en agenda")
 				<div class="divide-y divide-stone-100">
 					@adminLink("/admin/menu", "Menu maken", "Gerecht toevoegen aan de eettafel.")
-					@adminPlannedLink("Agenda beheren", "Evenementen toevoegen en aanpassen.")
+					@adminLink("/admin/agenda", "Agenda beheren", "Evenementen toevoegen, aanpassen en aan een groep koppelen.")
 				</div>
 			</section>
 

@@ -246,10 +246,17 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 		})
 
 		r.Route("/agenda", func(r chi.Router) {
-			handler := content.NewCalendarHandler(content.CalendarHandlerParams{CalendarStore: s.calendar})
+			handler := content.NewCalendarHandler(content.CalendarHandlerParams{
+				CalendarStore: s.calendar,
+				ActivityStore: s.activity,
+			})
 			r.Get("/", handler.Show)
 			r.Get("/{day}", handler.Day)
 			r.Get("/{eventId}/popup", handler.Popup)
+			r.Post("/{eventId}/aanwezigheid", handler.SetAttendance)
+			r.Get("/{eventId}/reacties", handler.Comments)
+			r.Post("/{eventId}/reacties", handler.CreateComment)
+			r.Delete("/{eventId}/reacties/{commentId}", handler.DeleteComment)
 		})
 
 		registerWebalmanakRoutes(r, d)
@@ -519,6 +526,20 @@ func registerAdminContentRoutes(r chi.Router, d routerDeps) {
 		r.Get("/{promoId}", handler.Edit)
 		r.Put("/{promoId}", handler.Put)
 		r.Delete("/{promoId}", handler.Delete)
+	})
+
+	r.Route("/agenda", func(r chi.Router) {
+		handler := admin.NewAgendaHandler(admin.AgendaHandlerParams{
+			CalendarStore: s.calendar,
+			GroupStore:    s.groups,
+			ActivityStore: s.activity,
+		})
+		r.Get("/", handler.Index)
+		r.Get("/nieuw", handler.New)
+		r.Post("/", handler.Create)
+		r.Get("/{eventId}", handler.Edit)
+		r.Post("/{eventId}", handler.Update)
+		r.Delete("/{eventId}", handler.Delete)
 	})
 
 	r.Route("/poll", func(r chi.Router) {

@@ -4,7 +4,9 @@ import (
 	"fmt"
 
 	"sjb_site/internal/format"
+	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
+	"sjb_site/internal/templates/components"
 )
 
 templ Calendar() {
@@ -24,6 +26,140 @@ templ CalendarContent(event *store.CalendarItem) {
 	<p class="mt-2 font-light">{ event.Location }</p>
 }
 
+templ CalendarPopup(event *store.CalendarItem, attendance AttendanceView) {
+	<div class="space-y-4">
+		if event.Description != "" {
+			<p>{ event.Description }</p>
+		}
+		<div class="space-y-1 text-sm text-neutral-700">
+			<p class="font-medium text-neutral-900">
+				{ event.StartDate.Format("02-01-2006 15:04") } – { event.EndDate.Format("15:04") }
+			</p>
+			if event.Location != "" {
+				<p>{ event.Location }</p>
+			}
+			if event.Group != nil {
+				<p>
+					<span class="text-neutral-500">Georganiseerd door </span>
+					<a class="link" href={ templ.URL(format.GroupLink(event.Group.ID)) }>{ format.GroupName(event.Group) }</a>
+				</p>
+			}
+		</div>
+
+		@CalendarAttendanceSection(attendance)
+
+		<section class="border-t border-stone-200 pt-4">
+			<h3 class="text-lg font-semibold text-secondary-600">Reacties</h3>
+			<form
+				class="mt-2 space-y-2"
+				hx-post={ fmt.Sprintf("/agenda/%d/reacties", event.ID) }
+				hx-target={ fmt.Sprintf("#agenda-reacties-%d", event.ID) }
+				hx-swap="innerHTML"
+				hx-target-error={ fmt.Sprintf("#agenda-reactie-fout-%d", event.ID) }
+				hx-ext="response-targets"
+				hx-on::after-request="if (event.detail.successful) this.reset()"
+			>
+				<label for={ fmt.Sprintf("agenda-comment-%d", event.ID) } class="sr-only">Reactie</label>
+				<textarea
+					id={ fmt.Sprintf("agenda-comment-%d", event.ID) }
+					name="content"
+					rows="2"
+					maxlength="512"
+					required
+					placeholder="Schrijf hier je reactie..."
+					class="block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300 placeholder:text-gray-400 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600 sm:text-sm/6"
+				></textarea>
+				<div id={ fmt.Sprintf("agenda-reactie-fout-%d", event.ID) }></div>
+				<button type="submit" class="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-red-500">
+					<span class="size-4 icon-[material-symbols-light--send-outline-rounded]" aria-hidden="true"></span>
+					Plaats reactie
+				</button>
+			</form>
+			<div
+				id={ fmt.Sprintf("agenda-reacties-%d", event.ID) }
+				hx-get={ fmt.Sprintf("/agenda/%d/reacties", event.ID) }
+				hx-trigger="load"
+				hx-swap="innerHTML"
+			>
+				<span class="mt-3 block size-6 text-red-600 icon-[line-md--loading-loop]" aria-label="Reacties laden"></span>
+			</div>
+		</section>
+	</div>
+}
+
+templ CalendarAttendanceSection(view AttendanceView) {
+	<section id={ fmt.Sprintf("agenda-aanwezigheid-%d", view.EventID) } class="space-y-2 rounded-lg border border-stone-200 bg-stone-50 p-3">
+		<div class="flex flex-wrap items-baseline justify-between gap-2">
+			<h3 class="font-semibold text-neutral-900">Ben je erbij?</h3>
+			<span class="text-xs text-neutral-500">
+				{ view.Counts.Going } ja · { view.Counts.Maybe } misschien
+			</span>
+		</div>
+		<form
+			class="grid grid-cols-3 gap-2"
+			hx-post={ fmt.Sprintf("/agenda/%d/aanwezigheid", view.EventID) }
+			hx-target={ fmt.Sprintf("#agenda-aanwezigheid-%d", view.EventID) }
+			hx-swap="outerHTML"
+		>
+			<button type="submit" name="status" value={ store.AttendanceGoing } aria-pressed={ fmt.Sprintf("%t", view.CurrentStatus == store.AttendanceGoing) } class={ attendanceButtonClass(view.CurrentStatus == store.AttendanceGoing) }>Ik ga</button>
+			<button type="submit" name="status" value={ store.AttendanceMaybe } aria-pressed={ fmt.Sprintf("%t", view.CurrentStatus == store.AttendanceMaybe) } class={ attendanceButtonClass(view.CurrentStatus == store.AttendanceMaybe) }>Misschien</button>
+			<button type="submit" name="status" value={ store.AttendanceNotGoing } aria-pressed={ fmt.Sprintf("%t", view.CurrentStatus == store.AttendanceNotGoing) } class={ attendanceButtonClass(view.CurrentStatus == store.AttendanceNotGoing) }>Ik kan niet</button>
+		</form>
+		if len(view.Going) > 0 {
+			<p class="text-xs text-neutral-600"><span class="font-semibold text-neutral-800">Gaan:</span> { attendanceNames(view.Going) }</p>
+		}
+		if len(view.Maybe) > 0 {
+			<p class="text-xs text-neutral-600"><span class="font-semibold text-neutral-800">Misschien:</span> { attendanceNames(view.Maybe) }</p>
+		}
+	</section>
+}
+
+templ CalendarComments(eventID string, comments *[]store.CalendarComment) {
+	if comments == nil || len(*comments) == 0 {
+		<p class="mt-3 border-t border-stone-200 pt-3 text-sm text-neutral-500">Nog geen reacties.</p>
+	} else {
+		<div class="mt-3 divide-y divide-stone-200 border-t border-stone-200">
+			for _, comment := range *comments {
+				@CalendarComment(eventID, comment)
+			}
+		</div>
+	}
+}
+
+templ CalendarComment(eventID string, comment store.CalendarComment) {
+	{{ currentUser := middleware.GetUser(ctx) }}
+	<div class="py-2.5">
+		<div class="flex items-center justify-between gap-2">
+			<div class="flex min-w-0 items-center gap-2">
+				<a href={ templ.URL(format.UserLink("/webalmanak/leden/", comment.Author.ID)) } class="shrink-0">
+					@components.Avatar(comment.Author.Image, fmt.Sprintf("Foto van %s", comment.Author.Username), "size-6")
+				</a>
+				<div class="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+					<a class="truncate text-xs font-semibold text-neutral-900 hover:text-red-700 hover:underline" href={ templ.URL(format.UserLink("/webalmanak/leden/", comment.Author.ID)) }>
+						{ format.PersonNameOr(comment.Author.FirstName, comment.Author.LastName, comment.Author.Username) }
+					</a>
+					<span class="text-[11px] text-neutral-400">{ comment.Date.Format("02-01-2006 15:04") }</span>
+				</div>
+			</div>
+			if currentUser != nil && (comment.Author.ID == currentUser.ID || middleware.IsAdmin(ctx)) {
+				<button
+					type="button"
+					class="shrink-0 cursor-pointer text-[11px] font-medium text-red-600 hover:text-red-700 hover:underline"
+					hx-delete={ fmt.Sprintf("/agenda/%s/reacties/%d", eventID, comment.ID) }
+					hx-target={ fmt.Sprintf("#agenda-reacties-%s", eventID) }
+					hx-swap="innerHTML"
+					hx-confirm="Weet je zeker dat je deze reactie wilt verwijderen?"
+				>Verwijderen</button>
+			}
+		</div>
+		<p class="mt-1 break-words pl-8 text-sm/5 text-neutral-700">{ comment.Content }</p>
+	</div>
+}
+
+templ CalendarCommentError(message string) {
+	<p class="text-sm text-red-600" role="alert">{ message }</p>
+}
+
 templ CalendarDay(index int, events *[]store.CalendarItem) {
 	if events != nil && len(*events) > 0 {
 		<h3 class="sticky top-0 border-b-2 bg-white px-2 py-1 text-xl font-medium text-red-700">
@@ -36,8 +172,23 @@ templ CalendarDay(index int, events *[]store.CalendarItem) {
 						hx-get={ fmt.Sprintf("/agenda/%d/popup", event.ID) }
 						hx-target="body"
 						hx-swap="beforeend">
-						<div class="text-left">{ event.Title }</div>
-						<div class="flex space-x-4 font-light"><div>{ event.StartDate.Format("15:04") + "-" + event.EndDate.Format("15:04") }</div><div>{ event.Location }</div></div>
+						<div class="flex items-center justify-between gap-2 text-left">
+							<span>{ event.Title }</span>
+							if event.Group != nil {
+								<span class="shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-neutral-600">{ format.GroupName(event.Group) }</span>
+							}
+						</div>
+						<div class="flex flex-wrap items-center gap-x-4 text-left font-light">
+							<div>{ event.StartDate.Format("15:04") + "-" + event.EndDate.Format("15:04") }</div>
+							if event.Location != "" {
+								<div>{ event.Location }</div>
+							}
+						</div>
+						if event.GoingCount > 0 || event.MaybeCount > 0 {
+							<div class="mt-0.5 text-left text-[11px] text-neutral-500">
+								{ event.GoingCount } gaan · { event.MaybeCount } misschien
+							</div>
+						}
 					</button>
 				</div>
 			}

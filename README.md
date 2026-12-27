@@ -189,6 +189,19 @@ Al het beheer staat onder `/admin/afschrijfmap` en vereist het admin-gedeelte (`
 
 In development seedt `SeedDev` voorbeeldobjecten (Achterzaal, Benedenzaal, Vergaderruimte, Keuken, Eetzaal, Achterzaaltap, Tapinstallatie benedenzaal, Beamer 1, Beamer 2, Busje en Speakers) als er nog geen objecten bestaan; in productie gebeurt dit niet en beheert het bestuur de objecten zelf.
 
+## Agenda
+
+De agenda op `/agenda` toont aankomende activiteiten uit de tabel `calendar_items`. Die tabel kan ongewijzigd gevuld blijven worden vanuit de bestaande Google Calendar-mirror. De website voegt daar eigen interactie aan toe in aparte tabellen, zodat de mirror blijft werken:
+
+* leden geven per activiteit aan of ze komen (**Ik ga**, **Misschien** of **Ik kan niet**); de aantallen en namen zijn zichtbaar in de popup en de teller staat ook op de agendakaart;
+* leden kunnen bij een activiteit reacties plaatsen en hun eigen reacties (of beheerders alle reacties) verwijderen;
+* een activiteit kan optioneel aan een groep, huis of commissie gekoppeld worden; deze groep wordt in de agenda en popup getoond;
+* beheerders beheren activiteiten op `/admin/agenda` (aanmaken, aanpassen, verwijderen en aan een groep koppelen).
+
+Aanmeldingen, reacties en herinneringen staan in `calendar_attendances`, `calendar_comments` en `calendar_reminders`; daardoor blijven ze behouden als de agenda-mirror alleen `calendar_items` bijwerkt. Automatisch terugschrijven naar Google Calendar is niet ingebouwd; daarvoor is een Google Calendar API-koppeling met inloggegevens nodig. De website is wel de plek voor aanmeldingen en herinneringen.
+
+Achtergrondtaak: leden die **Ik ga** of **Misschien** hebben gekozen, ontvangen twee e-mails: de dag ervoor (zodra een activiteit binnen 24 uur begint) en nog een keer binnen 4 uur voor aanvang. Elke herinnering wordt per activiteit, lid en soort vastgelegd, zodat iemand niet dubbel gemaild wordt. De taak gebruikt dezelfde mailer als de afschrijfmap en controleert elke minuut.
+
 ## Woonkaart
 
 De woonkaart op `/leden/woonkaart` is alleen voor ingelogde leden en staat in het ledenmenu en het ledenportaal. De kaart gebruikt OpenStreetMap-tiles via Leaflet (lokaal gevendord uit `leaflet`) met een licht thema dat aansluit bij de huisstijl: geel, groen en rood zijn uit de kaart verwijderd, huizen zijn wit, straten lichtgrijs en water heeft een blauwgrijze tint. Met Ctrl + scrollen zoom je op de kaart; zonder Ctrl scrollt de pagina gewoon verder. De kaart toont:

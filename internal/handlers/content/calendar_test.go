@@ -1,0 +1,370 @@
+package content
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"sjb_site/internal/middleware"
+	"sjb_site/internal/store"
+
+	"github.com/go-chi/chi/v5"
+)
+
+type calendarTestStore struct {
+	events        map[uint]store.CalendarItem
+	attendance    map[uint]map[uint]store.CalendarAttendance
+	comments      []store.CalendarComment
+	nextCommentID uint
+	reminders     map[string]bool
+}
+
+func newCalendarTestStore(events ...store.CalendarItem) *calendarTestStore {
+	s := &calendarTestStore{
+		events:     map[uint]store.CalendarItem{},
+		attendance: map[uint]map[uint]store.CalendarAttendance{},
+		reminders:  map[string]bool{},
+	}
+	for _, event := range events {
+		s.events[event.ID] = event
+	}
+	return s
+}
+
+func (s *calendarTestStore) CreateCalendarItem(item *store.CalendarItem) error {
+	if item.ID == 0 {
+		item.ID = uint(len(s.events) + 1)
+	}
+	s.events[item.ID] = *item
+	return nil
+}
+func (s *calendarTestStore) UpdateCalendarItem(item *store.CalendarItem) error {
+	if _, ok := s.events[item.ID]; !ok {
+		return errors.New("not found")
+	}
+	s.events[item.ID] = *item
+	return nil
+}
+func (s *calendarTestStore) DeleteCalendarItem(id uint) error {
+	delete(s.events, id)
+	delete(s.attendance, id)
+	return nil
+}
+func (s *calendarTestStore) ListCalendarItems(int) ([]store.CalendarItem, error) {
+	items := make([]store.CalendarItem, 0, len(s.events))
+	for _, event := range s.events {
+		items = append(items, event)
+	}
+	return items, nil
+}
+func (s *calendarTestStore) GetCalendarItems(int) (*[]store.CalendarItem, error) {
+	items := make([]store.CalendarItem, 0, len(s.events))
+	for _, event := range s.events {
+		items = append(items, event)
+	}
+	return &items, nil
+}
+func (s *calendarTestStore) GetCalendarItem(id string) (*store.CalendarItem, error) {
+	value, _ := strconv.ParseUint(id, 10, 64)
+	event, ok := s.events[uint(value)]
+	if !ok {
+		return nil, errors.New("not found")
+	}
+	return &event, nil
+}
+func (s *calendarTestStore) GetUpcomingCalendarItems(time.Time, int) ([]store.CalendarItem, error) {
+	return nil, nil
+}
+func (s *calendarTestStore) GetCalendarItemsStartingBetween(from, to time.Time) ([]store.CalendarItem, error) {
+	items := []store.CalendarItem{}
+	for _, event := range s.events {
+		if event.StartDate.After(from) && !event.StartDate.After(to) {
+			items = append(items, event)
+		}
+	}
+	return items, nil
+}
+func (s *calendarTestStore) SetCalendarAttendance(eventID, userID uint, status string) error {
+	if s.attendance[eventID] == nil {
+		s.attendance[eventID] = map[uint]store.CalendarAttendance{}
+	}
+	s.attendance[eventID][userID] = store.CalendarAttendance{
+		CalendarItemID: eventID,
+		UserID:         userID,
+		Status:         status,
+		User:           store.User{ID: userID, FirstName: "Lid", LastName: strconv.FormatUint(uint64(userID), 10)},
+	}
+	return nil
+}
+func (s *calendarTestStore) GetCalendarAttendances(eventID uint) (*[]store.CalendarAttendance, error) {
+	items := []store.CalendarAttendance{}
+	for _, attendance := range s.attendance[eventID] {
+		items = append(items, attendance)
+	}
+	return &items, nil
+}
+func (s *calendarTestStore) GetCalendarAttendanceCounts(eventIDs []uint) (map[uint]store.CalendarAttendanceCounts, error) {
+	counts := map[uint]store.CalendarAttendanceCounts{}
+	for _, id := range eventIDs {
+		var c store.CalendarAttendanceCounts
+		for _, attendance := range s.attendance[id] {
+			switch attendance.Status {
+			case store.AttendanceGoing:
+				c.Going++
+			case store.AttendanceMaybe:
+				c.Maybe++
+			case store.AttendanceNotGoing:
+				c.NotGoing++
+			}
+		}
+		counts[id] = c
+	}
+	return counts, nil
+}
+func (s *calendarTestStore) GetCalendarAttendees(eventID uint) ([]store.User, error) {
+	users := []store.User{}
+	for _, attendance := range s.attendance[eventID] {
+		if attendance.Status == store.AttendanceGoing || attendance.Status == store.AttendanceMaybe {
+			users = append(users, attendance.User)
+		}
+	}
+	return users, nil
+}
+func (s *calendarTestStore) CreateCalendarComment(comment *store.CalendarComment) error {
+	s.nextCommentID++
+	comment.ID = s.nextCommentID
+	s.comments = append(s.comments, *comment)
+	return nil
+}
+func (s *calendarTestStore) GetCalendarComments(eventID string) (*[]store.CalendarComment, error) {
+	items := []store.CalendarComment{}
+	for _, comment := range s.comments {
+		if strconv.FormatUint(uint64(comment.CalendarItemID), 10) == eventID {
+			items = append(items, comment)
+		}
+	}
+	return &items, nil
+}
+func (s *calendarTestStore) GetCalendarComment(commentID string) (*store.CalendarComment, error) {
+	for _, comment := range s.comments {
+		if strconv.FormatUint(uint64(comment.ID), 10) == commentID {
+			copied := comment
+			return &copied, nil
+		}
+	}
+	return nil, errors.New("not found")
+}
+func (s *calendarTestStore) DeleteCalendarComment(commentID string) error {
+	value, _ := strconv.ParseUint(commentID, 10, 64)
+	kept := []store.CalendarComment{}
+	found := false
+	for _, comment := range s.comments {
+		if comment.ID == uint(value) {
+			found = true
+			continue
+		}
+		kept = append(kept, comment)
+	}
+	if !found {
+		return errors.New("not found")
+	}
+	s.comments = kept
+	return nil
+}
+func (s *calendarTestStore) HasCalendarReminder(eventID, userID uint, kind string) (bool, error) {
+	return s.reminders[strconv.FormatUint(uint64(eventID), 10)+":"+strconv.FormatUint(uint64(userID), 10)+":"+kind], nil
+}
+func (s *calendarTestStore) RecordCalendarReminder(reminder *store.CalendarReminder) error {
+	s.reminders[strconv.FormatUint(uint64(reminder.CalendarItemID), 10)+":"+strconv.FormatUint(uint64(reminder.UserID), 10)+":"+reminder.Kind] = true
+	return nil
+}
+
+func calendarRequest(method, target string, form url.Values, params map[string]string, user *store.User) *http.Request {
+	var body string
+	if form != nil {
+		body = form.Encode()
+	}
+	req := httptest.NewRequest(method, target, strings.NewReader(body))
+	if form != nil {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	ctx := req.Context()
+	if user != nil {
+		ctx = context.WithValue(ctx, middleware.UserKey, user)
+	}
+	rctx := chi.NewRouteContext()
+	for key, value := range params {
+		rctx.URLParams.Add(key, value)
+	}
+	ctx = context.WithValue(ctx, chi.RouteCtxKey, rctx)
+	return req.WithContext(ctx)
+}
+
+func TestCalendarPopupShowsGroupAttendanceAndComments(t *testing.T) {
+	group := &store.Group{ID: 42, Name: "Feestcommissie", GroupType: "commissie"}
+	start := time.Date(2026, 12, 28, 20, 0, 0, 0, time.Local)
+	eventStore := newCalendarTestStore(store.CalendarItem{
+		ID:          5,
+		Title:       "Borrel",
+		Description: "Gezellige borrel",
+		StartDate:   start,
+		EndDate:     start.Add(3 * time.Hour),
+		Location:    "Sociëteit",
+		Group:       group,
+	})
+	eventStore.attendance[5] = map[uint]store.CalendarAttendance{
+		7: {CalendarItemID: 5, UserID: 7, Status: store.AttendanceGoing, User: store.User{ID: 7, FirstName: "Emma", LastName: "Smit"}},
+		8: {CalendarItemID: 5, UserID: 8, Status: store.AttendanceMaybe, User: store.User{ID: 8, FirstName: "Daan", LastName: "Visser"}},
+	}
+	handler := NewCalendarHandler(CalendarHandlerParams{CalendarStore: eventStore})
+	user := &store.User{ID: 7, FirstName: "Emma", LastName: "Smit"}
+
+	rec := httptest.NewRecorder()
+	handler.Popup(rec, calendarRequest(http.MethodGet, "/agenda/5/popup", nil, map[string]string{"eventId": "5"}, user))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"Borrel",
+		"Gezellige borrel",
+		"Sociëteit",
+		"/webalmanak/groep/42",
+		"Ben je erbij?",
+		`hx-post="/agenda/5/aanwezigheid"`,
+		`value="going"`,
+		`aria-pressed="true"`,
+		`value="maybe"`,
+		"Emma Smit",
+		"Daan Visser",
+		`hx-post="/agenda/5/reacties"`,
+		`hx-get="/agenda/5/reacties"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in calendar popup, got %s", want, body)
+		}
+	}
+}
+
+func TestCalendarSetAttendanceUpdatesStatus(t *testing.T) {
+	eventStore := newCalendarTestStore(store.CalendarItem{ID: 5, Title: "Borrel"})
+	handler := NewCalendarHandler(CalendarHandlerParams{CalendarStore: eventStore})
+	user := &store.User{ID: 7, FirstName: "Emma", LastName: "Smit"}
+
+	rec := httptest.NewRecorder()
+	handler.SetAttendance(rec, calendarRequest(http.MethodPost, "/agenda/5/aanwezigheid",
+		url.Values{"status": {store.AttendanceMaybe}}, map[string]string{"eventId": "5"}, user))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	if got := eventStore.attendance[5][7].Status; got != store.AttendanceMaybe {
+		t.Fatalf("stored status = %q, want maybe", got)
+	}
+	if body := rec.Body.String(); !strings.Contains(body, "1 misschien") || !strings.Contains(body, `aria-pressed="true"`) {
+		t.Fatalf("unexpected attendance response: %s", body)
+	}
+
+	badRec := httptest.NewRecorder()
+	handler.SetAttendance(badRec, calendarRequest(http.MethodPost, "/agenda/5/aanwezigheid",
+		url.Values{"status": {"unknown"}}, map[string]string{"eventId": "5"}, user))
+	if badRec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid status code = %d, want 400", badRec.Code)
+	}
+
+	missingUserRec := httptest.NewRecorder()
+	handler.SetAttendance(missingUserRec, calendarRequest(http.MethodPost, "/agenda/5/aanwezigheid",
+		url.Values{"status": {store.AttendanceGoing}}, map[string]string{"eventId": "5"}, nil))
+	if missingUserRec.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated status code = %d, want 401", missingUserRec.Code)
+	}
+}
+
+func TestCalendarCreateAndDeleteComment(t *testing.T) {
+	eventStore := newCalendarTestStore(store.CalendarItem{ID: 5, Title: "Borrel"})
+	handler := NewCalendarHandler(CalendarHandlerParams{CalendarStore: eventStore})
+	user := &store.User{ID: 7, FirstName: "Emma", LastName: "Smit", Username: "emma.smit"}
+
+	createRec := httptest.NewRecorder()
+	handler.CreateComment(createRec, calendarRequest(http.MethodPost, "/agenda/5/reacties",
+		url.Values{"content": {"  Wie komt er?  "}}, map[string]string{"eventId": "5"}, user))
+	if createRec.Code != http.StatusOK {
+		t.Fatalf("create status = %d, want 200: %s", createRec.Code, createRec.Body.String())
+	}
+	if len(eventStore.comments) != 1 || eventStore.comments[0].Content != "Wie komt er?" || eventStore.comments[0].AuthorID != 7 {
+		t.Fatalf("unexpected comments: %+v", eventStore.comments)
+	}
+	if body := createRec.Body.String(); !strings.Contains(body, "Wie komt er?") || !strings.Contains(body, "Emma Smit") {
+		t.Fatalf("unexpected create response: %s", body)
+	}
+
+	emptyRec := httptest.NewRecorder()
+	handler.CreateComment(emptyRec, calendarRequest(http.MethodPost, "/agenda/5/reacties",
+		url.Values{"content": {"   "}}, map[string]string{"eventId": "5"}, user))
+	if emptyRec.Code != http.StatusBadRequest || !strings.Contains(emptyRec.Body.String(), "Reactie mag niet leeg zijn") {
+		t.Fatalf("unexpected empty comment response: %d %s", emptyRec.Code, emptyRec.Body.String())
+	}
+
+	other := &store.User{ID: 8, FirstName: "Daan", LastName: "Visser"}
+	forbiddenRec := httptest.NewRecorder()
+	handler.DeleteComment(forbiddenRec, calendarRequest(http.MethodDelete, "/agenda/5/reacties/1",
+		nil, map[string]string{"eventId": "5", "commentId": "1"}, other))
+	if forbiddenRec.Code != http.StatusForbidden {
+		t.Fatalf("other user delete status = %d, want 403", forbiddenRec.Code)
+	}
+
+	deleteRec := httptest.NewRecorder()
+	handler.DeleteComment(deleteRec, calendarRequest(http.MethodDelete, "/agenda/5/reacties/1",
+		nil, map[string]string{"eventId": "5", "commentId": "1"}, user))
+	if deleteRec.Code != http.StatusOK {
+		t.Fatalf("delete status = %d, want 200: %s", deleteRec.Code, deleteRec.Body.String())
+	}
+	if len(eventStore.comments) != 0 {
+		t.Fatalf("comments = %d, want 0 after delete", len(eventStore.comments))
+	}
+	if !strings.Contains(deleteRec.Body.String(), "Nog geen reacties.") {
+		t.Fatalf("expected empty comments state after delete: %s", deleteRec.Body.String())
+	}
+}
+
+func TestCalendarDayShowsGroupAndAttendanceCounts(t *testing.T) {
+	group := &store.Group{ID: 42, Name: "Feestcommissie", GroupType: "commissie"}
+	eventStore := newCalendarTestStore(store.CalendarItem{
+		ID:        5,
+		Title:     "Borrel",
+		StartDate: time.Date(2026, 12, 28, 20, 0, 0, 0, time.Local),
+		EndDate:   time.Date(2026, 12, 28, 23, 0, 0, 0, time.Local),
+		Location:  "Sociëteit",
+		Group:     group,
+	})
+	eventStore.attendance[5] = map[uint]store.CalendarAttendance{
+		1: {CalendarItemID: 5, UserID: 1, Status: store.AttendanceGoing},
+		2: {CalendarItemID: 5, UserID: 2, Status: store.AttendanceMaybe},
+		3: {CalendarItemID: 5, UserID: 3, Status: store.AttendanceMaybe},
+	}
+	handler := NewCalendarHandler(CalendarHandlerParams{CalendarStore: eventStore})
+
+	rec := httptest.NewRecorder()
+	handler.Day(rec, calendarRequest(http.MethodGet, "/agenda/0", nil, map[string]string{"day": "0"}, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"Borrel",
+		"Sociëteit",
+		"Feestcommissie",
+		"1 gaan · 2 misschien",
+		`hx-get="/agenda/5/popup"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in calendar day, got %s", want, body)
+		}
+	}
+}

@@ -303,6 +303,61 @@ type CalendarItem struct {
 	StartDate   time.Time `json:"start_date"`
 	EndDate     time.Time `json:"end_date"`
 	Location    string    `json:"location" gorm:"type:varchar(255)"`
+	GroupID     *uint     `gorm:"index" json:"group_id,omitempty"`
+	Group       *Group    `gorm:"foreignKey:GroupID;constraint:OnDelete:SET NULL" json:"group,omitempty"`
+
+	// AttendanceCounts and UserAttendance are calculated in the handler and not
+	// stored in the database.
+	GoingCount     int    `gorm:"-" json:"-"`
+	MaybeCount     int    `gorm:"-" json:"-"`
+	NotGoingCount  int    `gorm:"-" json:"-"`
+	UserAttendance string `gorm:"-" json:"-"`
+}
+
+const (
+	AttendanceGoing    = "going"
+	AttendanceMaybe    = "maybe"
+	AttendanceNotGoing = "not_going"
+)
+
+func ValidAttendanceStatus(status string) bool {
+	switch status {
+	case AttendanceGoing, AttendanceMaybe, AttendanceNotGoing:
+		return true
+	default:
+		return false
+	}
+}
+
+type CalendarAttendanceCounts struct {
+	Going    int
+	Maybe    int
+	NotGoing int
+}
+
+type CalendarAttendance struct {
+	CalendarItemID uint      `gorm:"primaryKey" json:"calendar_item_id"`
+	UserID         uint      `gorm:"primaryKey" json:"user_id"`
+	User           User      `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE" json:"user"`
+	Status         string    `gorm:"type:varchar(16);not null" json:"status"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}
+
+type CalendarComment struct {
+	ID             uint      `gorm:"primaryKey" json:"id"`
+	CalendarItemID uint      `gorm:"index;not null" json:"calendar_item_id"`
+	AuthorID       uint      `gorm:"not null" json:"author_id"`
+	Author         User      `gorm:"foreignKey:AuthorID;constraint:OnDelete:CASCADE" json:"author"`
+	Content        string    `gorm:"type:varchar(512);not null" json:"content"`
+	Date           time.Time `json:"date"`
+}
+
+type CalendarReminder struct {
+	ID             uint      `gorm:"primaryKey" json:"id"`
+	CalendarItemID uint      `gorm:"uniqueIndex:idx_calendar_reminder;not null" json:"calendar_item_id"`
+	UserID         uint      `gorm:"uniqueIndex:idx_calendar_reminder;not null" json:"user_id"`
+	Kind           string    `gorm:"type:varchar(16);uniqueIndex:idx_calendar_reminder;not null" json:"kind"`
+	SentAt         time.Time `json:"sent_at"`
 }
 
 type Promo struct {
@@ -438,8 +493,26 @@ type PollStore interface {
 
 type CalendarStore interface {
 	CreateCalendarItem(item *CalendarItem) error
+	UpdateCalendarItem(item *CalendarItem) error
+	DeleteCalendarItem(id uint) error
+	ListCalendarItems(limit int) ([]CalendarItem, error)
 	GetCalendarItems(day int) (*[]CalendarItem, error)
 	GetCalendarItem(id string) (*CalendarItem, error)
+	GetUpcomingCalendarItems(from time.Time, limit int) ([]CalendarItem, error)
+	GetCalendarItemsStartingBetween(from, to time.Time) ([]CalendarItem, error)
+
+	SetCalendarAttendance(eventID, userID uint, status string) error
+	GetCalendarAttendances(eventID uint) (*[]CalendarAttendance, error)
+	GetCalendarAttendanceCounts(eventIDs []uint) (map[uint]CalendarAttendanceCounts, error)
+	GetCalendarAttendees(eventID uint) ([]User, error)
+
+	CreateCalendarComment(comment *CalendarComment) error
+	GetCalendarComments(eventID string) (*[]CalendarComment, error)
+	GetCalendarComment(commentID string) (*CalendarComment, error)
+	DeleteCalendarComment(commentID string) error
+
+	HasCalendarReminder(eventID, userID uint, kind string) (bool, error)
+	RecordCalendarReminder(reminder *CalendarReminder) error
 }
 
 type PromoStore interface {
