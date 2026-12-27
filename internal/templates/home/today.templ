@@ -1,0 +1,110 @@
+package home
+
+import "fmt"
+
+templ TodaySkeleton() {
+	<section id="vandaag" class="mb-5 w-full overflow-hidden rounded-xl bg-primary shadow-xl"
+		hx-get="/vandaag" hx-swap="outerHTML" hx-trigger="load">
+		<div class="flex items-center gap-3 p-5">
+			<span class="size-6 animate-spin text-red-600 icon-[line-md--loading-loop]" aria-hidden="true"></span>
+			<div>
+				<h2 class="text-xl font-medium text-red-700">Vandaag bij Sint Jansbrug</h2>
+				<p class="text-sm text-neutral-500">Dagoverzicht laden...</p>
+			</div>
+		</div>
+	</section>
+}
+
+templ Today(view TodayView) {
+	<section id="vandaag" class="mb-5 w-full overflow-hidden rounded-xl bg-primary shadow-xl"
+		hx-get="/vandaag" hx-swap="outerHTML" hx-trigger="every 5m">
+		<div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-stone-200 px-5 py-3">
+			<div>
+				<h2 class="text-xl font-medium text-red-700">Vandaag bij Sint Jansbrug</h2>
+				<p class="text-sm text-neutral-600">{ view.Greeting } · { view.DateLabel }</p>
+			</div>
+			<span class="text-xs text-neutral-400">Automatisch bijgewerkt</span>
+		</div>
+		<div class="grid gap-0 md:grid-cols-3 md:divide-x md:divide-stone-200">
+			<div class="p-4">
+				<div class="flex items-center justify-between gap-2">
+					<h3 class="text-sm font-semibold uppercase tracking-wide text-neutral-500">Eettafel</h3>
+					<a href="/eettafel" class="text-xs font-medium text-red-600 hover:text-red-700 hover:underline">Weekmenu</a>
+				</div>
+				if view.MenuAvailable {
+					<p class="mt-2 font-semibold text-neutral-900">{ view.MenuName }</p>
+					<div class="mt-2 space-y-1 text-sm">
+						if view.MenuBasis != "" {
+							<p class="flex gap-2"><span class="w-12 shrink-0 font-medium text-neutral-700">Basis</span><span class="text-neutral-600">{ view.MenuBasis }</span></p>
+						}
+						if view.MenuVlees != "" {
+							<p class="flex gap-2"><span class="w-12 shrink-0 font-medium text-neutral-700">Vlees</span><span class="text-neutral-600">{ view.MenuVlees }</span></p>
+						}
+						if view.MenuVega != "" {
+							<p class="flex gap-2"><span class="w-12 shrink-0 font-medium text-neutral-700">Vega</span><span class="text-neutral-600">{ view.MenuVega }</span></p>
+						}
+						if view.MenuToe != "" {
+							<p class="flex gap-2"><span class="w-12 shrink-0 font-medium text-neutral-700">Toe</span><span class="text-neutral-600">{ view.MenuToe }</span></p>
+						}
+					</div>
+				} else {
+					<p class="mt-2 text-sm text-neutral-500">Vandaag is er geen menu bekend.</p>
+				}
+			</div>
+
+			<div class="border-t border-stone-200 p-4 md:border-t-0">
+				<h3 class="text-sm font-semibold uppercase tracking-wide text-neutral-500">In het pand</h3>
+				<ul class="mt-2 space-y-2">
+					for _, opening := range view.Openings {
+						<li class="flex items-start gap-2 text-sm">
+							<span class={ "mt-1.5 size-2 shrink-0 rounded-full", templ.KV("bg-green-500", opening.Open), templ.KV("bg-stone-300", !opening.Open) }></span>
+							<span class="min-w-0 flex-1">
+								<span class="flex flex-wrap items-baseline justify-between gap-x-2">
+									<span class="font-medium text-neutral-900">{ opening.Name }</span>
+									<span class={ "text-xs", templ.KV("font-medium text-green-700", opening.Open), templ.KV("text-neutral-500", !opening.Open) }>{ opening.StatusLabel }</span>
+								</span>
+								<span class="block text-xs text-neutral-500">{ opening.Hours }</span>
+							</span>
+						</li>
+					}
+				</ul>
+			</div>
+
+			<div class="border-t border-stone-200 p-4 md:border-t-0">
+				<div class="flex items-center justify-between gap-2">
+					<h3 class="text-sm font-semibold uppercase tracking-wide text-neutral-500">Binnenkort</h3>
+					<a href="/agenda" class="text-xs font-medium text-red-600 hover:text-red-700 hover:underline">Agenda</a>
+				</div>
+				if len(view.Events) == 0 {
+					<p class="mt-2 text-sm text-neutral-500">Geen geplande activiteiten.</p>
+				} else {
+					<div class="mt-2 space-y-2">
+						for _, event := range view.Events {
+							<button
+								type="button"
+								class="flex w-full cursor-pointer flex-col rounded-lg border border-stone-200 px-3 py-2 text-left transition-colors hover:border-red-300 hover:bg-red-50/40"
+								hx-get={ fmt.Sprintf("/agenda/%d/popup", event.ID) }
+								hx-target="body"
+								hx-swap="beforeend"
+							>
+								<span class="text-sm font-semibold text-neutral-900">{ event.Title }</span>
+								<span class="text-xs text-neutral-500">{ event.When }</span>
+								<span class="flex flex-wrap gap-x-2 text-xs text-neutral-500">
+									if event.Location != "" {
+										<span>{ event.Location }</span>
+									}
+									if event.GroupLabel != "" {
+										<span>· { event.GroupLabel }</span>
+									}
+								</span>
+								if event.GoingCount > 0 || event.MaybeCount > 0 {
+									<span class="text-[11px] text-neutral-400">{ event.GoingCount } gaan · { event.MaybeCount } misschien</span>
+								}
+							</button>
+						}
+					</div>
+				}
+			</div>
+		</div>
+	</section>
+}

@@ -71,3 +71,19 @@ func TestIndexRendersRecentPostsVerticallyWithPreview(t *testing.T) {
 		t.Fatalf("recent posts should not use the old horizontal card grid")
 	}
 }
+
+func TestIndexRendersTodayWidgetSkeleton(t *testing.T) {
+	menuDay := menu.MenuDay(&store.Menu{})
+	body := templatetest.Render(t, Index(nil, menuDay))
+	for _, want := range []string{
+		`id="vandaag"`,
+		`hx-get="/vandaag"`,
+		`hx-swap="outerHTML"`,
+		`hx-trigger="load"`,
+		"Vandaag bij Sint Jansbrug",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in rendered index", want)
+		}
+	}
+}

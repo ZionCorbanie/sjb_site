@@ -219,6 +219,11 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 			MemberStore: s.users,
 			HouseStore:  s.groups,
 		})
+		todayHandler := content.NewTodayHandler(content.TodayHandlerParams{
+			MenuStore:     s.menus,
+			CalendarStore: s.calendar,
+		})
+		r.Get("/vandaag", todayHandler.Show)
 
 		r.Route("/leden", func(r chi.Router) {
 			r.Get("/", handlers.StaticPage(pagetemplates.MemberHubPage()))

@@ -202,6 +202,17 @@ Aanmeldingen, reacties en herinneringen staan in `calendar_attendances`, `calend
 
 Achtergrondtaak: leden die **Ik ga** of **Misschien** hebben gekozen, ontvangen twee e-mails: de dag ervoor (zodra een activiteit binnen 24 uur begint) en nog een keer binnen 4 uur voor aanvang. Elke herinnering wordt per activiteit, lid en soort vastgelegd, zodat iemand niet dubbel gemaild wordt. De taak gebruikt dezelfde mailer als de afschrijfmap en controleert elke minuut.
 
+## Vandaag bij Sint Jansbrug
+
+Ingelogde leden zien bovenaan de homepagina het dagoverzicht **Vandaag bij Sint Jansbrug**. Het blok wordt via HTMX geladen (`/vandaag`) en ververst zichzelf elke vijf minuten. Het toont:
+
+* een begroeting en de datum van vandaag;
+* het eettafel-menu van vandaag (basis, vlees, vega en toe) of een nette melding als er geen menu bekend is;
+* de actuele openingsstatus van de eettafel, Oele en de sociëteit op basis van de openingstijden;
+* de eerstvolgende activiteiten uit de agenda met tijd, locatie, gekoppelde groep en het aantal aanmeldingen. Klikken op een activiteit opent direct dezelfde agendapopup als in de agenda.
+
+De kaart gebruikt dezelfde deelmantels als de rest van de home (menu, agenda, aanwezigheid) en is alleen zichtbaar voor ingelogde leden.
+
 ## Woonkaart
 
 De woonkaart op `/leden/woonkaart` is alleen voor ingelogde leden en staat in het ledenmenu en het ledenportaal. De kaart gebruikt OpenStreetMap-tiles via Leaflet (lokaal gevendord uit `leaflet`) met een licht thema dat aansluit bij de huisstijl: geel, groen en rood zijn uit de kaart verwijderd, huizen zijn wit, straten lichtgrijs en water heeft een blauwgrijze tint. Met Ctrl + scrollen zoom je op de kaart; zonder Ctrl scrollt de pagina gewoon verder. De kaart toont:

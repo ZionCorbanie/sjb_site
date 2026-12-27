@@ -73,6 +73,7 @@ func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
 		"POST /admin/pas/sync",
 		"POST /admin/pas/sync-day",
 		"POST /admin/testmail",
+		"GET /vandaag",
 		"GET /agenda/",
 		"GET /agenda/{day}",
 		"GET /agenda/{eventId}/popup",
