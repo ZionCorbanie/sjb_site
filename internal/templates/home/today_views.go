@@ -1,12 +1,5 @@
 package home
 
-type OpeningStatusView struct {
-	Name        string
-	Hours       string
-	StatusLabel string
-	Open        bool
-}
-
 type TodayEventView struct {
 	ID         uint
 	Title      string
@@ -17,6 +10,12 @@ type TodayEventView struct {
 	MaybeCount int
 }
 
+type TodayPromoView struct {
+	ID    uint
+	Title string
+	Image string
+}
+
 type TodayView struct {
 	DateLabel     string
 	MenuName      string
@@ -25,6 +24,6 @@ type TodayView struct {
 	MenuVega      string
 	MenuToe       string
 	MenuAvailable bool
-	Openings      []OpeningStatusView
 	Events        []TodayEventView
+	Promo         *TodayPromoView
 }

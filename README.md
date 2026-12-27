@@ -208,8 +208,8 @@ Het dagoverzicht **Vandaag bij SJB** staat niet op de homepagina (daar staan al 
 
 * de datum van vandaag;
 * het eettafel-menu van vandaag (basis, vlees, vega en toe) of een nette melding als er geen menu bekend is;
-* de actuele openingsstatus van de eettafel, Oele en de sociëteit op basis van de openingstijden;
-* de eerstvolgende activiteiten uit de agenda met tijd, locatie, gekoppelde groep en het aantal aanmeldingen. Klikken op een activiteit opent direct dezelfde agendapopup als in de agenda.
+* de komende activiteiten uit de agenda (maximaal vijf) met datum, tijd, locatie, gekoppelde groep en het aantal aanmeldingen. Klikken op een activiteit opent direct dezelfde agendapopup als in de agenda;
+* optioneel een willekeurige actieve promotie als aanklikbaar plaatje, als er promo's lopen.
 
 De kaart gebruikt dezelfde deelmantels als de rest van de site (menu, agenda, aanwezigheid) en is alleen zichtbaar voor ingelogde leden.
 

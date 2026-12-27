@@ -26,10 +26,12 @@ type todayTestCalendarStore struct {
 	store.CalendarStore
 	events []store.CalendarItem
 	counts map[uint]store.CalendarAttendanceCounts
+	limit  int
 	err    error
 }
 
-func (s *todayTestCalendarStore) GetUpcomingCalendarItems(time.Time, int) ([]store.CalendarItem, error) {
+func (s *todayTestCalendarStore) GetUpcomingCalendarItems(_ time.Time, limit int) ([]store.CalendarItem, error) {
+	s.limit = limit
 	if s.err != nil {
 		return nil, s.err
 	}
@@ -39,7 +41,16 @@ func (s *todayTestCalendarStore) GetCalendarAttendanceCounts([]uint) (map[uint]s
 	return s.counts, nil
 }
 
-func TestTodayShowsMenuOpeningStatusAndUpcomingEvents(t *testing.T) {
+type todayTestPromoStore struct {
+	store.PromoStore
+	promos []store.Promo
+}
+
+func (s *todayTestPromoStore) GetActivePromos() (*[]store.Promo, error) {
+	return &s.promos, nil
+}
+
+func TestTodayShowsMenuUpcomingEventsAndPromo(t *testing.T) {
 	now := time.Date(2026, 12, 28, 17, 15, 0, 0, time.Local) // Monday
 	menuStore := &todayTestMenuStore{menu: &store.Menu{
 		ID:    1,
@@ -69,9 +80,15 @@ func TestTodayShowsMenuOpeningStatusAndUpcomingEvents(t *testing.T) {
 			1: {Going: 2, Maybe: 1},
 		},
 	}
+	promoStore := &todayTestPromoStore{promos: []store.Promo{{
+		ID:    7,
+		Title: "Lustrumfeest",
+		Image: "/static/img/promo.jpg",
+	}}}
 	handler := NewTodayHandler(TodayHandlerParams{
 		MenuStore:     menuStore,
 		CalendarStore: calendarStore,
+		PromoStore:    promoStore,
 		Now:           func() time.Time { return now },
 	})
 
@@ -90,9 +107,6 @@ func TestTodayShowsMenuOpeningStatusAndUpcomingEvents(t *testing.T) {
 		"Worst",
 		"Champignons",
 		"Appelmoes",
-		"Nu open",
-		"Opent om 17:45",
-		"Geopend",
 		"Vandaag 20:00",
 		"Morgen 19:00",
 		"Borrel",
@@ -101,10 +115,19 @@ func TestTodayShowsMenuOpeningStatusAndUpcomingEvents(t *testing.T) {
 		`hx-get="/agenda/1/popup"`,
 		`hx-get="/vandaag"`,
 		`hx-trigger="every 5m"`,
+		`hx-get="/promo/7"`,
+		"Lustrumfeest",
+		"/static/img/promo.jpg",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in today widget, got %s", want, body)
 		}
+	}
+	if calendarStore.limit != 5 {
+		t.Fatalf("upcoming events limit = %d, want 5", calendarStore.limit)
+	}
+	if strings.Contains(body, "In het pand") {
+		t.Fatalf("today widget should no longer show the opening status section")
 	}
 }
 
@@ -125,12 +148,14 @@ func TestTodayShowsClosedStateOnWeekend(t *testing.T) {
 	for _, want := range []string{
 		"zondag 27 december 2026",
 		"Geen geplande activiteiten.",
-		"Gesloten",
 		"geen menu bekend",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in weekend today widget, got %s", want, body)
 		}
+	}
+	if strings.Contains(body, "In het pand") {
+		t.Fatalf("today widget should no longer show the opening status section")
 	}
 }
 

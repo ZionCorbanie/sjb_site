@@ -2,6 +2,7 @@ package content
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"strconv"
 	"strings"
@@ -16,12 +17,14 @@ import (
 type TodayHandler struct {
 	menuStore     store.MenuStore
 	calendarStore store.CalendarStore
+	promoStore    store.PromoStore
 	now           func() time.Time
 }
 
 type TodayHandlerParams struct {
 	MenuStore     store.MenuStore
 	CalendarStore store.CalendarStore
+	PromoStore    store.PromoStore
 	Now           func() time.Time
 }
 
@@ -33,43 +36,8 @@ func NewTodayHandler(params TodayHandlerParams) *TodayHandler {
 	return &TodayHandler{
 		menuStore:     params.MenuStore,
 		calendarStore: params.CalendarStore,
+		promoStore:    params.PromoStore,
 		now:           now,
-	}
-}
-
-func openingRangeStatus(now time.Time, startMinutes, endMinutes int) (bool, string) {
-	if now.Weekday() == time.Saturday || now.Weekday() == time.Sunday {
-		return false, "Gesloten"
-	}
-	minutes := now.Hour()*60 + now.Minute()
-	switch {
-	case minutes < startMinutes:
-		return false, fmt.Sprintf("Opent om %02d:%02d", startMinutes/60, startMinutes%60)
-	case minutes >= endMinutes:
-		return false, "Gesloten"
-	default:
-		return true, "Nu open"
-	}
-}
-
-func societyStatus(now time.Time) (bool, string) {
-	if now.Weekday() == time.Saturday || now.Weekday() == time.Sunday {
-		return false, "Gesloten"
-	}
-	if now.Hour()*60+now.Minute() < 17*60 {
-		return false, "Opent om 17:00"
-	}
-	return true, "Geopend"
-}
-
-func openingStatuses(now time.Time) []hometemplates.OpeningStatusView {
-	eettafelOpen, eettafelLabel := openingRangeStatus(now, 17*60+45, 19*60+30)
-	oeleOpen, oeleLabel := openingRangeStatus(now, 17*60, 21*60)
-	societyOpen, societyLabel := societyStatus(now)
-	return []hometemplates.OpeningStatusView{
-		{Name: "Eettafel", Hours: "Ma–vr 17:45–19:30", StatusLabel: eettafelLabel, Open: eettafelOpen},
-		{Name: "Oele", Hours: "Ma–vr 17:00–21:00", StatusLabel: oeleLabel, Open: oeleOpen},
-		{Name: "Sociëteit", Hours: "Ma–vr vanaf 17:00", StatusLabel: societyLabel, Open: societyOpen},
 	}
 }
 
@@ -92,7 +60,7 @@ func (h *TodayHandler) Show(w http.ResponseWriter, r *http.Request) {
 	menuID := sjbNow.Unix() / (60 * 60 * 24)
 	menu := h.menuStore.GetMenu(strconv.FormatInt(menuID, 10))
 
-	events, err := h.calendarStore.GetUpcomingCalendarItems(sjbNow, 3)
+	events, err := h.calendarStore.GetUpcomingCalendarItems(sjbNow, 5)
 	if err != nil {
 		http.Error(w, "Error getting upcoming events", http.StatusInternalServerError)
 		return
@@ -109,7 +77,6 @@ func (h *TodayHandler) Show(w http.ResponseWriter, r *http.Request) {
 
 	view := hometemplates.TodayView{
 		DateLabel: format.DateLongNL(sjbNow),
-		Openings:  openingStatuses(sjbNow),
 	}
 	if menu != nil {
 		name := strings.TrimSpace(menu.Name)
@@ -135,6 +102,16 @@ func (h *TodayHandler) Show(w http.ResponseWriter, r *http.Request) {
 			item.GroupLabel = format.GroupName(event.Group)
 		}
 		view.Events = append(view.Events, item)
+	}
+	if h.promoStore != nil {
+		if promos, err := h.promoStore.GetActivePromos(); err == nil && promos != nil && len(*promos) > 0 {
+			promo := (*promos)[rand.IntN(len(*promos))]
+			view.Promo = &hometemplates.TodayPromoView{
+				ID:    promo.ID,
+				Title: promo.Title,
+				Image: promo.Image,
+			}
+		}
 	}
 
 	handlers.RenderTemplate(w, r, hometemplates.Today(view))

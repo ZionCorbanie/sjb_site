@@ -224,6 +224,7 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 		todayHandler := content.NewTodayHandler(content.TodayHandlerParams{
 			MenuStore:     s.menus,
 			CalendarStore: s.calendar,
+			PromoStore:    s.promos,
 		})
 		r.Get("/vandaag", todayHandler.Show)
 
