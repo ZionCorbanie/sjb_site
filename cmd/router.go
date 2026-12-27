@@ -184,9 +184,16 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 		})
 
 		r.Route("/promo", func(r chi.Router) {
-			handler := content.NewPromoHandler(content.PromoHandlerParams{PromoStore: s.promos})
+			handler := content.NewPromoHandler(content.PromoHandlerParams{
+				PromoStore:        s.promos,
+				PromoCommentStore: s.promoComments,
+				ActivityStore:     s.activity,
+			})
 			r.Get("/", handler.Show)
 			r.Get("/{promoId}", handler.Popup)
+			r.Get("/{promoId}/comments", handler.Comments)
+			r.Post("/{promoId}/comments", handler.CreateComment)
+			r.Delete("/{promoId}/comments/{commentId}", handler.DeleteComment)
 		})
 
 		r.Get("/sjaarsch", content.NewSjaarschHandler(content.SjaarschHandlerParams{SjaarschStore: s.sjaarsch}).Show)

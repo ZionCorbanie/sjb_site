@@ -218,6 +218,12 @@ Het logo op de Sint Jansbrug-pin is een tijdelijke placeholder in `static/img/sj
 
 In het ledenmenu en het ledenportaal staat een link **Printportaal** naar `https://print.sintjansbrug.nl`. De link opent het printportaal in een nieuw tabblad; de externe site wordt niet in een iframe geladen. De link is alleen zichtbaar voor ingelogde leden.
 
+## Prikbord en promoties
+
+Op de homepagina staat de widget **Promoties** met alle actieve promo's. De promo's staan in een horizontaal scrollbare carousel: op mobiel veeg je tussen de promo's, op desktop kun je de pijlknoppen of toetsenbordpijlen gebruiken. Elke promo toont zijn afbeelding met daarin de titel.
+
+Klik op een promo om de popup te openen met de beschrijving, afbeelding en een reactiesectie. Ingelogde leden kunnen reageren en hun eigen reacties verwijderen; beheerders kunnen alle reacties verwijderen. Promo's zelf beheer je via `/admin/promo`.
+
 ## Posts
 
 Op de homepagina staan de drie nieuwste berichten onder **Recente berichten** verticaal onder elkaar. Elke kaart toont de afbeelding, datum, auteur, titel en een tekstpreview van de inhoud zonder HTML-opmaak.

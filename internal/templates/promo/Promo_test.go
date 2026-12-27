@@ -1,12 +1,18 @@
 package promo
 
 import (
+	"bytes"
+	"context"
+	"html"
 	"strings"
 	"testing"
 	"time"
 
+	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 	"sjb_site/internal/templates/templatetest"
+
+	"github.com/a-h/templ"
 )
 
 func TestAdminPromosCleanupButtonOnlyWithExpiredPromos(t *testing.T) {
@@ -34,5 +40,135 @@ func TestAdminPromosCleanupButtonOnlyWithExpiredPromos(t *testing.T) {
 	}
 	if !strings.Contains(body, "Verlopen promo") || !strings.Contains(body, "Afgelopen") {
 		t.Fatalf("expected expired promo and status in rendered admin promos")
+	}
+}
+
+func renderPromoComponent(t *testing.T, component templ.Component, user *store.User) string {
+	t.Helper()
+	ctx := context.Background()
+	if user != nil {
+		ctx = context.WithValue(ctx, middleware.UserKey, user)
+	}
+	var output bytes.Buffer
+	if err := component.Render(ctx, &output); err != nil {
+		t.Fatalf("render promo component: %v", err)
+	}
+	return html.UnescapeString(output.String())
+}
+
+func TestPrikbordRendersAllPromosWithTitleAndScrollableTrack(t *testing.T) {
+	promos := []store.Promo{
+		{ID: 1, Title: "Borreltijd!", Description: "Kom gezellig langs.", Image: "/static/img/borrel.jpg"},
+		{ID: 2, Title: "Lustrumfeest", Description: "Save the date.", Image: "/static/img/lustrum.jpg"},
+	}
+
+	body := renderPromoComponent(t, Prikbord(&promos), nil)
+	for _, want := range []string{
+		`data-promo-carousel`,
+		`data-promo-track`,
+		`overflow-x-auto`,
+		`snap-x`,
+		`data-promo-slide`,
+		`data-promo-prev`,
+		`data-promo-next`,
+		`data-promo-counter`,
+		"1 / 2",
+		"Borreltijd!",
+		"Lustrumfeest",
+		`hx-get="/promo/1"`,
+		`hx-get="/promo/2"`,
+		`aria-label="Open promo: Borreltijd!"`,
+		"Veeg om meer promo's te bekijken",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in promo widget, got %s", want, body)
+		}
+	}
+	if strings.Contains(body, `id="prikbord"`) || strings.Contains(body, "translateX") {
+		t.Fatalf("promo widget should not use the old transform carousel")
+	}
+}
+
+func TestPrikbordSinglePromoHidesNavigation(t *testing.T) {
+	promos := []store.Promo{{ID: 1, Title: "Borreltijd!", Image: "/static/img/borrel.jpg"}}
+	body := renderPromoComponent(t, Prikbord(&promos), nil)
+	if !strings.Contains(body, "Borreltijd!") || !strings.Contains(body, "data-promo-track") {
+		t.Fatalf("expected single promo in track")
+	}
+	for _, forbidden := range []string{"data-promo-prev", "data-promo-next", "Veeg om meer promo's te bekijken"} {
+		if strings.Contains(body, forbidden) {
+			t.Fatalf("single promo widget should not contain %q", forbidden)
+		}
+	}
+}
+
+func TestPromoContentRendersCommentSection(t *testing.T) {
+	promo := &store.Promo{ID: 5, Title: "Borreltijd!", Description: "Kom gezellig langs.", Image: "/static/img/borrel.jpg"}
+	body := renderPromoComponent(t, PromoContent(promo), nil)
+	for _, want := range []string{
+		"Borreltijd!",
+		"Kom gezellig langs.",
+		`hx-post="/promo/5/comments"`,
+		`hx-target="#promo-comments-5"`,
+		`hx-target-error="#promo-comment-error-5"`,
+		`id="promo-comments-5"`,
+		`hx-get="/promo/5/comments"`,
+		`id="promo-comment-error-5"`,
+		`name="content"`,
+		`maxlength="255"`,
+		"Reacties",
+		"Plaats reactie",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in promo popup content, got %s", want, body)
+		}
+	}
+}
+
+func TestPromoCommentsRenderAndRespectDeletePermissions(t *testing.T) {
+	promoID := uint(5)
+	comments := []store.PromoComment{{
+		ID:       10,
+		Content:  "Leuk feest!",
+		Date:     time.Date(2026, 12, 27, 12, 30, 0, 0, time.UTC),
+		AuthorID: 7,
+		Author: store.User{
+			ID:        7,
+			FirstName: "Emma",
+			LastName:  "Smit",
+			Username:  "emma.smit",
+			Image:     "/static/uploads/user/emma.jpg",
+		},
+		PromoID: promoID,
+	}}
+
+	ownerBody := renderPromoComponent(t, PromoComments("5", &comments), &store.User{ID: 7, UserType: "lid"})
+	for _, want := range []string{
+		"Leuk feest!",
+		"Emma Smit",
+		"27-12-2026 12:30",
+		`href="/webalmanak/leden/7"`,
+		`hx-delete="/promo/5/comments/10"`,
+		`hx-target="#promo-comments-5"`,
+		"Verwijderen",
+	} {
+		if !strings.Contains(ownerBody, want) {
+			t.Fatalf("expected %q in promo comments, got %s", want, ownerBody)
+		}
+	}
+
+	otherBody := renderPromoComponent(t, PromoComments("5", &comments), &store.User{ID: 8, UserType: "lid"})
+	if strings.Contains(otherBody, "Verwijderen") || strings.Contains(otherBody, `hx-delete=`) {
+		t.Fatalf("other members should not see delete button: %s", otherBody)
+	}
+
+	adminBody := renderPromoComponent(t, PromoComments("5", &comments), &store.User{ID: 1, UserType: "admin"})
+	if !strings.Contains(adminBody, `hx-delete="/promo/5/comments/10"`) {
+		t.Fatalf("admins should see delete button: %s", adminBody)
+	}
+
+	emptyBody := renderPromoComponent(t, PromoComments("5", &[]store.PromoComment{}), nil)
+	if !strings.Contains(emptyBody, "Nog geen reacties.") {
+		t.Fatalf("expected empty comments state, got %s", emptyBody)
 	}
 }

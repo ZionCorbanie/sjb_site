@@ -248,6 +248,18 @@ type Comment struct {
 	PostID   uint      `json:"post_id"`
 }
 
+// PromoComment is a reaction placed in a promo popup. Promo comments live in
+// their own table because post comments have a required foreign key to posts.
+type PromoComment struct {
+	ID       uint      `gorm:"primaryKey" json:"id"`
+	Content  string    `json:"content" gorm:"type:varchar(255);not null"`
+	Date     time.Time `json:"date"`
+	AuthorID uint      `json:"author_id"`
+	Author   User      `gorm:"foreignKey:AuthorID;constraint:OnDelete:CASCADE;" json:"author"`
+	PromoID  uint      `json:"promo_id"`
+	Promo    Promo     `gorm:"foreignKey:PromoID;constraint:OnDelete:CASCADE;" json:"-"`
+}
+
 type Menu struct {
 	ID    uint      `gorm:"primaryKey" json:"id"`
 	Date  time.Time `json:"date"`
@@ -402,6 +414,13 @@ type CommentStore interface {
 	GetRecentComments(limit int) (*[]RecentComment, error)
 	GetComment(commentId string) (*Comment, error)
 	DeleteComment(commentId string) error
+}
+
+type PromoCommentStore interface {
+	CreatePromoComment(comment *PromoComment) error
+	GetPromoComments(promoId string) (*[]PromoComment, error)
+	GetPromoComment(commentId string) (*PromoComment, error)
+	DeletePromoComment(commentId string) error
 }
 
 type PollStore interface {

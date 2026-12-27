@@ -1,54 +1,96 @@
-if (document.readyState !== 'loading') {
-    prikbord();
-} else {
-    document.addEventListener('DOMContentLoaded', function () {
-        prikbord();
+(function () {
+  "use strict";
+
+  function initPromoCarousel(carousel) {
+    if (!carousel || carousel.getAttribute("data-promo-initialized") === "true") {
+      return;
+    }
+    var track = carousel.querySelector("[data-promo-track]");
+    if (!track) {
+      return;
+    }
+    carousel.setAttribute("data-promo-initialized", "true");
+
+    var slides = Array.prototype.slice.call(track.querySelectorAll("[data-promo-slide]"));
+    var prevBtn = carousel.querySelector("[data-promo-prev]");
+    var nextBtn = carousel.querySelector("[data-promo-next]");
+    var counter = carousel.querySelector("[data-promo-counter]");
+    var currentIndex = 0;
+
+    function setCounter(index) {
+      currentIndex = index;
+      if (counter) {
+        counter.textContent = (index + 1) + " / " + slides.length;
+      }
+    }
+
+    function indexFromScroll() {
+      var width = track.clientWidth || 1;
+      return Math.max(0, Math.min(slides.length - 1, Math.round(track.scrollLeft / width)));
+    }
+
+    function goTo(index) {
+      if (!slides.length) {
+        return;
+      }
+      var target = ((index % slides.length) + slides.length) % slides.length;
+      setCounter(target);
+      track.scrollTo({
+        left: target * track.clientWidth,
+        behavior: "smooth"
+      });
+    }
+
+    if (prevBtn) {
+      prevBtn.addEventListener("click", function () {
+        goTo(currentIndex - 1);
+      });
+    }
+    if (nextBtn) {
+      nextBtn.addEventListener("click", function () {
+        goTo(currentIndex + 1);
+      });
+    }
+
+    var scrollTimeout;
+    track.addEventListener(
+      "scroll",
+      function () {
+        window.clearTimeout(scrollTimeout);
+        scrollTimeout = window.setTimeout(function () {
+          setCounter(indexFromScroll());
+        }, 80);
+      },
+      { passive: true }
+    );
+
+    track.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        goTo(currentIndex - 1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        goTo(currentIndex + 1);
+      }
     });
-}
 
-function prikbord() {
-    const carousel = document.getElementById("prikbord");
-    const images = carousel.children;
-    const prevBtn = document.getElementById("prkPrevBtn");
-    const nextBtn = document.getElementById("prkNextBtn");
-
-    let index = 0;
-    const totalImages = images.length;
-    const intervalTime = 5000; // 5 seconds
-
-    function updateCarousel() {
-        carousel.style.transform = `translateX(-${index * 100}%)`;
-    }
-
-    function nextSlide() {
-        index = (index + 1) % totalImages;
-        updateCarousel();
-    }
-
-    function prevSlide() {
-        index = (index - 1 + totalImages) % totalImages;
-        updateCarousel();
-    }
-
-    // Auto-scroll every 5 seconds
-    let autoScroll = setInterval(resetAutoScroll, intervalTime);
-
-    // Pause auto-scroll on button click, then restart
-    function resetAutoScroll() {
-        clearInterval(autoScroll);
-        nextSlide();
-        autoScroll = setInterval(resetAutoScroll, intervalTime);
-    }
-
-    nextBtn.addEventListener("click", function () {
-        nextSlide();
-        clearInterval(autoScroll);
-        // resetAutoScroll();
+    window.addEventListener("resize", function () {
+      track.scrollLeft = currentIndex * track.clientWidth;
     });
 
-    prevBtn.addEventListener("click", function () {
-        prevSlide();
-        clearInterval(autoScroll);
-        // resetAutoScroll();
-    });
-}
+    setCounter(0);
+  }
+
+  function initPromoCarousels() {
+    var carousels = document.querySelectorAll("[data-promo-carousel]");
+    Array.prototype.forEach.call(carousels, initPromoCarousel);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initPromoCarousels);
+  } else {
+    initPromoCarousels();
+  }
+
+  document.addEventListener("htmx:afterSwap", initPromoCarousels);
+})();

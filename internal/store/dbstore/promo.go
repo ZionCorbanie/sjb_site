@@ -60,9 +60,27 @@ func (s *PromoStore) PatchPromo(promo store.Promo) error {
 }
 
 func (s *PromoStore) DeletePromo(promoId string) error {
-	return s.db.Delete(&store.Promo{}, promoId).Error
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("promo_id = ?", promoId).Delete(&store.PromoComment{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&store.Promo{}, promoId).Error
+	})
 }
 
 func (s *PromoStore) DeleteInactivePromos() error {
-	return s.db.Where("end_date < ?", time.Now()).Delete(&store.Promo{}).Error
+	now := time.Now()
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		var ids []uint
+		if err := tx.Model(&store.Promo{}).Where("end_date < ?", now).Pluck("id", &ids).Error; err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			return nil
+		}
+		if err := tx.Where("promo_id IN ?", ids).Delete(&store.PromoComment{}).Error; err != nil {
+			return err
+		}
+		return tx.Where("id IN ?", ids).Delete(&store.Promo{}).Error
+	})
 }

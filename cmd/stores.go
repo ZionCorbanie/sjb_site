@@ -21,6 +21,7 @@ type appStores struct {
 	polls         *dbstore.PollStore
 	calendar      *dbstore.CalendarStore
 	promos        *dbstore.PromoStore
+	promoComments *dbstore.PromoCommentStore
 	activity      *dbstore.ActivityStore
 	sjaarsch      *dbstore.SjaarschStore
 	stats         *dbstore.StatsStore
@@ -47,6 +48,7 @@ func newAppStores(db *gorm.DB, passwordHash hash.PasswordHash) appStores {
 		polls:         dbstore.NewPollStore(dbstore.NewPollStoreParams{DB: db}),
 		calendar:      dbstore.NewCalendarStore(dbstore.NewCalendarStoreParams{DB: db}),
 		promos:        dbstore.NewPromoStore(dbstore.NewPromoStoreParams{DB: db}),
+		promoComments: dbstore.NewPromoCommentStore(dbstore.NewPromoCommentStoreParams{DB: db}),
 		activity:      dbstore.NewActivityStore(dbstore.ActivityStoreParams{DB: db}),
 		sjaarsch:      dbstore.NewSjaarschStore(dbstore.SjaarschStoreParams{DB: db}),
 		stats:         dbstore.NewStatsStore(dbstore.StatsStoreParams{DB: db}),
