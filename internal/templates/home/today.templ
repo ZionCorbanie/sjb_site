@@ -3,9 +3,8 @@ package home
 import "fmt"
 
 templ TodaySkeleton() {
-	<section id="vandaag" class="mb-5 w-full overflow-hidden rounded-xl bg-primary shadow-xl"
-		hx-get="/vandaag" hx-swap="outerHTML" hx-trigger="load">
-		<div class="flex items-center gap-3 p-5">
+	<section id="vandaag" class="w-full" hx-get="/vandaag" hx-swap="outerHTML" hx-trigger="load">
+		<div class="flex items-center gap-3 py-2">
 			<span class="size-6 animate-spin text-red-600 icon-[line-md--loading-loop]" aria-hidden="true"></span>
 			<div>
 				<h2 class="text-xl font-medium text-red-700">Vandaag bij Sint Jansbrug</h2>
@@ -16,24 +15,20 @@ templ TodaySkeleton() {
 }
 
 templ Today(view TodayView) {
-	<section id="vandaag" class="mb-5 w-full overflow-hidden rounded-xl bg-primary shadow-xl"
-		hx-get="/vandaag" hx-swap="outerHTML" hx-trigger="every 5m">
-		<div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-stone-200 px-5 py-3">
-			<div>
-				<h2 class="text-xl font-medium text-red-700">Vandaag bij Sint Jansbrug</h2>
-				<p class="text-sm text-neutral-600">{ view.Greeting } · { view.DateLabel }</p>
-			</div>
-			<span class="text-xs text-neutral-400">Automatisch bijgewerkt</span>
+	<section id="vandaag" class="w-full" hx-get="/vandaag" hx-swap="outerHTML" hx-trigger="every 5m">
+		<div class="border-b border-stone-200 pb-3">
+			<h2 class="text-xl font-medium text-red-700">Vandaag bij Sint Jansbrug</h2>
+			<p class="text-sm text-neutral-600">{ view.Greeting } · { view.DateLabel }</p>
 		</div>
-		<div class="grid gap-0 md:grid-cols-3 md:divide-x md:divide-stone-200">
-			<div class="p-4">
+		<div class="divide-y divide-stone-200">
+			<div class="py-3">
 				<div class="flex items-center justify-between gap-2">
-					<h3 class="text-sm font-semibold uppercase tracking-wide text-neutral-500">Eettafel</h3>
+					<h3 class="text-xs font-semibold uppercase tracking-wide text-neutral-500">Eettafel</h3>
 					<a href="/eettafel" class="text-xs font-medium text-red-600 hover:text-red-700 hover:underline">Weekmenu</a>
 				</div>
 				if view.MenuAvailable {
-					<p class="mt-2 font-semibold text-neutral-900">{ view.MenuName }</p>
-					<div class="mt-2 space-y-1 text-sm">
+					<p class="mt-1.5 font-semibold text-neutral-900">{ view.MenuName }</p>
+					<div class="mt-1 space-y-0.5 text-sm">
 						if view.MenuBasis != "" {
 							<p class="flex gap-2"><span class="w-12 shrink-0 font-medium text-neutral-700">Basis</span><span class="text-neutral-600">{ view.MenuBasis }</span></p>
 						}
@@ -48,13 +43,13 @@ templ Today(view TodayView) {
 						}
 					</div>
 				} else {
-					<p class="mt-2 text-sm text-neutral-500">Vandaag is er geen menu bekend.</p>
+					<p class="mt-1.5 text-sm text-neutral-500">Vandaag is er geen menu bekend.</p>
 				}
 			</div>
 
-			<div class="border-t border-stone-200 p-4 md:border-t-0">
-				<h3 class="text-sm font-semibold uppercase tracking-wide text-neutral-500">In het pand</h3>
-				<ul class="mt-2 space-y-2">
+			<div class="py-3">
+				<h3 class="text-xs font-semibold uppercase tracking-wide text-neutral-500">In het pand</h3>
+				<ul class="mt-1.5 space-y-2">
 					for _, opening := range view.Openings {
 						<li class="flex items-start gap-2 text-sm">
 							<span class={ "mt-1.5 size-2 shrink-0 rounded-full", templ.KV("bg-green-500", opening.Open), templ.KV("bg-stone-300", !opening.Open) }></span>
@@ -70,15 +65,15 @@ templ Today(view TodayView) {
 				</ul>
 			</div>
 
-			<div class="border-t border-stone-200 p-4 md:border-t-0">
+			<div class="py-3">
 				<div class="flex items-center justify-between gap-2">
-					<h3 class="text-sm font-semibold uppercase tracking-wide text-neutral-500">Binnenkort</h3>
+					<h3 class="text-xs font-semibold uppercase tracking-wide text-neutral-500">Binnenkort</h3>
 					<a href="/agenda" class="text-xs font-medium text-red-600 hover:text-red-700 hover:underline">Agenda</a>
 				</div>
 				if len(view.Events) == 0 {
-					<p class="mt-2 text-sm text-neutral-500">Geen geplande activiteiten.</p>
+					<p class="mt-1.5 text-sm text-neutral-500">Geen geplande activiteiten.</p>
 				} else {
-					<div class="mt-2 space-y-2">
+					<div class="mt-1.5 space-y-2">
 						for _, event := range view.Events {
 							<button
 								type="button"

@@ -72,9 +72,16 @@ func TestIndexRendersRecentPostsVerticallyWithPreview(t *testing.T) {
 	}
 }
 
-func TestIndexRendersTodayWidgetSkeleton(t *testing.T) {
+func TestIndexDoesNotShowTodayWidget(t *testing.T) {
 	menuDay := menu.MenuDay(&store.Menu{})
 	body := templatetest.Render(t, Index(nil, menuDay))
+	if strings.Contains(body, `id="vandaag"`) || strings.Contains(body, `hx-get="/vandaag"`) {
+		t.Fatalf("homepage should not render the today widget")
+	}
+}
+
+func TestDefaultSidebarIncludesTodayWidget(t *testing.T) {
+	body := templatetest.Render(t, DefaultSidebar())
 	for _, want := range []string{
 		`id="vandaag"`,
 		`hx-get="/vandaag"`,
@@ -83,7 +90,7 @@ func TestIndexRendersTodayWidgetSkeleton(t *testing.T) {
 		"Vandaag bij Sint Jansbrug",
 	} {
 		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in rendered index", want)
+			t.Fatalf("expected %q in default sidebar", want)
 		}
 	}
 }

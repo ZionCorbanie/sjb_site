@@ -193,7 +193,7 @@ In development seedt `SeedDev` voorbeeldobjecten (Achterzaal, Benedenzaal, Verga
 
 De agenda op `/agenda` toont aankomende activiteiten uit de tabel `calendar_items`. Die tabel kan ongewijzigd gevuld blijven worden vanuit de bestaande Google Calendar-mirror. De website voegt daar eigen interactie aan toe in aparte tabellen, zodat de mirror blijft werken:
 
-* leden geven per activiteit aan of ze komen (**Ik ga**, **Misschien** of **Ik kan niet**); de aantallen en namen zijn zichtbaar in de popup en de teller staat ook op de agendakaart;
+* leden geven per activiteit aan of ze komen (**Ik ga**, **Misschien** of **Ik kan niet**); de popup toont alleen de aantallen (hoeveel gaan en hoeveel misschien), niet de namen van individuele leden, en de teller staat ook op de agendakaart;
 * leden kunnen bij een activiteit reacties plaatsen en hun eigen reacties (of beheerders alle reacties) verwijderen;
 * een activiteit kan optioneel aan een groep, huis of commissie gekoppeld worden; deze groep wordt in de agenda en popup getoond;
 * beheerders beheren activiteiten op `/admin/agenda` (aanmaken, aanpassen, verwijderen en aan een groep koppelen).
@@ -204,14 +204,14 @@ Achtergrondtaak: leden die **Ik ga** of **Misschien** hebben gekozen, ontvangen 
 
 ## Vandaag bij Sint Jansbrug
 
-Ingelogde leden zien bovenaan de homepagina het dagoverzicht **Vandaag bij Sint Jansbrug**. Het blok wordt via HTMX geladen (`/vandaag`) en ververst zichzelf elke vijf minuten. Het toont:
+Het dagoverzicht **Vandaag bij Sint Jansbrug** staat niet op de homepagina (daar staan al de vaste widgets), maar in de zijbalk van de Webalmanak-pagina's voor leden en groepen. Het blok wordt via HTMX geladen (`/vandaag`) en ververst zichzelf elke vijf minuten. Het toont:
 
 * een begroeting en de datum van vandaag;
 * het eettafel-menu van vandaag (basis, vlees, vega en toe) of een nette melding als er geen menu bekend is;
 * de actuele openingsstatus van de eettafel, Oele en de sociëteit op basis van de openingstijden;
 * de eerstvolgende activiteiten uit de agenda met tijd, locatie, gekoppelde groep en het aantal aanmeldingen. Klikken op een activiteit opent direct dezelfde agendapopup als in de agenda.
 
-De kaart gebruikt dezelfde deelmantels als de rest van de home (menu, agenda, aanwezigheid) en is alleen zichtbaar voor ingelogde leden.
+De kaart gebruikt dezelfde deelmantels als de rest van de site (menu, agenda, aanwezigheid) en is alleen zichtbaar voor ingelogde leden.
 
 ## Sinds je laatste bezoek
 

@@ -16,8 +16,6 @@ templ IndexWithUpdates(posts *[]store.Post, menu templ.Component, updates []stor
 	<div class="no-scrollbar flex h-full w-full flex-grow flex-col overflow-y-auto bg-fixed">
 		<div class="flex w-full justify-center bg-stone-100">
 			<div class="flex h-full w-full max-w-6xl flex-grow flex-col justify-between py-8 lg:px-8">
-				@TodaySkeleton()
-
 				if showUpdates {
 					@UpdatesWidget(updates)
 				}
@@ -81,8 +79,11 @@ templ recentPosts(posts *[]store.Post) {
 }
 
 templ DefaultSidebar() {
-	<div id="poll" class="flex h-full flex-col items-center bg-primary px-2 max-sm:w-screen"
-		hx-get="/poll" hx-swap="innerHTML" hx-trigger="load">
-		<span class="size-10 icon-[line-md--loading-loop]"></span>
+	<div class="space-y-6">
+		@TodaySkeleton()
+		<div id="poll" class="flex h-full flex-col items-center bg-primary px-2 max-sm:w-screen"
+			hx-get="/poll" hx-swap="innerHTML" hx-trigger="load">
+			<span class="size-10 icon-[line-md--loading-loop]"></span>
+		</div>
 	</div>
 }

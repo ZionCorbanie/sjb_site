@@ -9,6 +9,7 @@ import (
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 	"sjb_site/internal/templates/components"
+	hometemplates "sjb_site/internal/templates/home"
 )
 
 templ User(User *store.User, Groups *[]store.GroupUser) {
@@ -126,5 +127,8 @@ templ UserDirectory(showTitle bool, action string, scroll bool) {
 }
 
 templ SidebarUser() {
-	@UserDirectory(true, "/webalmanak/leden", true)
+	<div class="space-y-6">
+		@hometemplates.TodaySkeleton()
+		@UserDirectory(true, "/webalmanak/leden", true)
+	</div>
 }

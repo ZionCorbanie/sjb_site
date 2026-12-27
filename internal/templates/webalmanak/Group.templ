@@ -9,6 +9,7 @@ import (
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
 	"sjb_site/internal/templates/components"
+	hometemplates "sjb_site/internal/templates/home"
 )
 
 templ Group(group *store.Group, users *[]store.GroupUser, isVoorzitter bool) {
@@ -73,14 +74,19 @@ templ Group(group *store.Group, users *[]store.GroupUser, isVoorzitter bool) {
 }
 
 templ SidebarGroup(groups *[]store.Group, title string) {
-	if groups != nil && len(*groups) > 0 {
-		<h2 class="text-2xl">{ title }</h2>
-		<div class="m-4 flex flex-col">
-			for _, group := range *groups {
-				<a class="link" href={ templ.URL(format.GroupLink(group.ID)) }>
-					<div>{ group.Name }</div>
-				</a>
-			}
-		</div>
-	}
+	<div class="space-y-6">
+		@hometemplates.TodaySkeleton()
+		if groups != nil && len(*groups) > 0 {
+			<div>
+				<h2 class="text-2xl">{ title }</h2>
+				<div class="m-4 flex flex-col">
+					for _, group := range *groups {
+						<a class="link" href={ templ.URL(format.GroupLink(group.ID)) }>
+							<div>{ group.Name }</div>
+						</a>
+					}
+				</div>
+			</div>
+		}
+	</div>
 }
