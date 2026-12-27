@@ -31,22 +31,24 @@ const (
 )
 
 type Handler struct {
-	store         store.AfschrijfStore
-	activityStore store.ActivityStore
-	mailer        mail.Mailer
-	baseURL       string
-	now           func() time.Time
-	logger        *slog.Logger
-	mailWG        sync.WaitGroup
+	store             store.AfschrijfStore
+	activityStore     store.ActivityStore
+	notificationStore store.NotificationStore
+	mailer            mail.Mailer
+	baseURL           string
+	now               func() time.Time
+	logger            *slog.Logger
+	mailWG            sync.WaitGroup
 }
 
 type HandlerParams struct {
-	Store         store.AfschrijfStore
-	ActivityStore store.ActivityStore
-	Mailer        mail.Mailer
-	AppBaseURL    string
-	Now           func() time.Time
-	Logger        *slog.Logger
+	Store             store.AfschrijfStore
+	ActivityStore     store.ActivityStore
+	NotificationStore store.NotificationStore
+	Mailer            mail.Mailer
+	AppBaseURL        string
+	Now               func() time.Time
+	Logger            *slog.Logger
 }
 
 func NewHandler(params HandlerParams) *Handler {
@@ -59,12 +61,13 @@ func NewHandler(params HandlerParams) *Handler {
 		logger = slog.Default()
 	}
 	return &Handler{
-		store:         params.Store,
-		activityStore: params.ActivityStore,
-		mailer:        params.Mailer,
-		baseURL:       params.AppBaseURL,
-		now:           now,
-		logger:        logger,
+		store:             params.Store,
+		activityStore:     params.ActivityStore,
+		notificationStore: params.NotificationStore,
+		mailer:            params.Mailer,
+		baseURL:           params.AppBaseURL,
+		now:               now,
+		logger:            logger,
 	}
 }
 

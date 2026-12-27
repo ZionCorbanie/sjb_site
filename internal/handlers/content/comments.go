@@ -7,8 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"sjb_site/internal/format"
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/middleware"
+	"sjb_site/internal/notify"
 	"sjb_site/internal/store"
 	posttemplates "sjb_site/internal/templates/posts"
 
@@ -16,19 +18,25 @@ import (
 )
 
 type CommentHandler struct {
-	commentStore  store.CommentStore
-	activityStore store.ActivityStore
+	commentStore      store.CommentStore
+	activityStore     store.ActivityStore
+	postStore         store.PostStore
+	notificationStore store.NotificationStore
 }
 
 type CommentHandlerParams struct {
-	CommentStore  store.CommentStore
-	ActivityStore store.ActivityStore
+	CommentStore      store.CommentStore
+	ActivityStore     store.ActivityStore
+	PostStore         store.PostStore
+	NotificationStore store.NotificationStore
 }
 
 func NewCommentHandler(params CommentHandlerParams) *CommentHandler {
 	return &CommentHandler{
-		commentStore:  params.CommentStore,
-		activityStore: params.ActivityStore,
+		commentStore:      params.CommentStore,
+		activityStore:     params.ActivityStore,
+		postStore:         params.PostStore,
+		notificationStore: params.NotificationStore,
 	}
 }
 
@@ -81,6 +89,18 @@ func (h *CommentHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	postIDString := strconv.FormatUint(postID, 10)
+	if h.postStore != nil && h.notificationStore != nil {
+		if post, postErr := h.postStore.GetPost(postIDString); postErr == nil && post != nil && post.AuthorID != 0 && post.AuthorID != user.ID {
+			authorName := format.PersonNameOr(user.FirstName, user.LastName, user.Username)
+			notify.Send(h.notificationStore, store.Notification{
+				UserID: post.AuthorID,
+				Kind:   store.NotificationKindComment,
+				Title:  fmt.Sprintf("Nieuwe reactie op “%s”", post.Title),
+				Body:   fmt.Sprintf("%s reageerde: %s", authorName, format.Truncate(content, 180)),
+				URL:    format.PostLink(post.ID),
+			})
+		}
+	}
 	comments, err := h.commentStore.GetCommentsByPost(postIDString)
 	if err != nil {
 		http.Error(w, "Error getting comments", http.StatusInternalServerError)

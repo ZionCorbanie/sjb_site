@@ -106,6 +106,13 @@ templ nav() {
 				<ol class="hidden space-x-4 lg:flex">
 					if user != nil {
 						<li class="group relative">
+							<span class="pointer-events-none absolute -left-5 -top-5 opacity-0 transition-opacity delay-300 duration-100 ease-in group-hover:opacity-100">Meldingen</span>
+							<a class="relative flex items-center rounded-full text-red-600 hover:bg-stone-200" href="/meldingen" aria-label="Meldingen">
+								<span class="icon-[material-symbols-light--notifications-outline]"></span>
+								<span class="pointer-events-none absolute -right-1 -top-1 flex" hx-get="/meldingen/teller" hx-trigger="load, every 60s, notificationsChanged from:body" hx-swap="innerHTML"></span>
+							</a>
+						</li>
+						<li class="group relative">
 							<span class="pointer-events-none absolute -left-3 -top-5 opacity-0 transition-opacity delay-300 duration-100 ease-in group-hover:opacity-100">Account</span>
 							<a class="flex items-center rounded-full text-red-600 hover:bg-stone-200" href={ templ.URL(format.UserLink("/webalmanak/leden/", user.ID)) }><span class="icon-[material-symbols-light--account-circle]"></span></a>
 						</li>
@@ -204,6 +211,15 @@ templ mobile(user *store.User) {
 		<div class="border-t border-stone-200 px-4 py-4">
 			if user != nil {
 				<ol class="space-y-1">
+					<li>
+						<a class="flex items-center justify-between gap-2 rounded-md px-2 py-2 text-red-700 hover:bg-stone-100" href="/meldingen">
+							<span class="flex items-center gap-2">
+								<span class="icon-[material-symbols-light--notifications-outline]"></span>
+								<span>Meldingen</span>
+							</span>
+							<span class="flex" hx-get="/meldingen/teller" hx-trigger="load, every 60s, notificationsChanged from:body" hx-swap="innerHTML"></span>
+						</a>
+					</li>
 					<li>
 						<a class="flex items-center gap-2 rounded-md px-2 py-2 text-red-700 hover:bg-stone-100" href={ templ.URL(format.UserLink("/webalmanak/leden/", user.ID)) }>
 							<span class="icon-[material-symbols-light--account-circle]"></span>

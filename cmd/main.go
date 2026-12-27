@@ -176,10 +176,11 @@ func main() {
 	}
 
 	agendaNotifier := agendadomain.NewReminderNotifier(agendadomain.ReminderNotifierParams{
-		Store:   stores.calendar,
-		Mailer:  mailer,
-		BaseURL: cfg.AppBaseURL,
-		Logger:  logger,
+		Store:             stores.calendar,
+		NotificationStore: stores.notifications,
+		Mailer:            mailer,
+		BaseURL:           cfg.AppBaseURL,
+		Logger:            logger,
 	})
 	go agendaNotifier.Run(context.Background(), time.Minute)
 

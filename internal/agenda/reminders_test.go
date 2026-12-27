@@ -15,6 +15,16 @@ type recordingMailer struct {
 	messages []mail.Message
 }
 
+type recordingNotificationStore struct {
+	store.NotificationStore
+	notifications []store.Notification
+}
+
+func (s *recordingNotificationStore) CreateNotification(notification *store.Notification) error {
+	s.notifications = append(s.notifications, *notification)
+	return nil
+}
+
 func (m *recordingMailer) SendMail(_ context.Context, message mail.Message) error {
 	m.messages = append(m.messages, message)
 	return nil
@@ -75,10 +85,12 @@ func TestReminderNotifierSendsDayBeforeAndSoonOnlyOnce(t *testing.T) {
 		reminders: map[string]bool{},
 	}
 	mailer := &recordingMailer{}
+	notificationStore := &recordingNotificationStore{}
 	notifier := NewReminderNotifier(ReminderNotifierParams{
-		Store:   eventStore,
-		Mailer:  mailer,
-		BaseURL: "https://sjb.local",
+		Store:             eventStore,
+		NotificationStore: notificationStore,
+		Mailer:            mailer,
+		BaseURL:           "https://sjb.local",
 	})
 
 	dayBefore := start.Add(-20 * time.Hour)
@@ -114,6 +126,14 @@ func TestReminderNotifierSendsDayBeforeAndSoonOnlyOnce(t *testing.T) {
 	for _, message := range mailer.messages[2:] {
 		if !strings.Contains(message.TextBody, "Over een paar uur") {
 			t.Fatalf("expected soon reminder text, got %q", message.TextBody)
+		}
+	}
+	if len(notificationStore.notifications) != 4 {
+		t.Fatalf("in-app notifications = %d, want 4", len(notificationStore.notifications))
+	}
+	for _, notification := range notificationStore.notifications {
+		if notification.UserID == 0 || notification.Kind != store.NotificationKindAgenda || !strings.Contains(notification.Title, "Feestavond") {
+			t.Fatalf("unexpected notification: %+v", notification)
 		}
 	}
 

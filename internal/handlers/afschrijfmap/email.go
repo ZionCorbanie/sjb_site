@@ -10,6 +10,7 @@ import (
 
 	afschrijfdomain "sjb_site/internal/afschrijfmap"
 	"sjb_site/internal/mail"
+	"sjb_site/internal/notify"
 	"sjb_site/internal/store"
 )
 
@@ -59,6 +60,15 @@ func resourceNames(resources []store.AfschrijfResource) string {
 }
 
 func (h *Handler) sendReservationMail(r *http.Request, recipient store.User, subject, messageLine string, reservation store.AfschrijfReservation, resources []store.AfschrijfResource, dates []string) {
+	if h.notificationStore != nil {
+		notify.Send(h.notificationStore, store.Notification{
+			UserID: recipient.ID,
+			Kind:   store.NotificationKindAfschrijfmap,
+			Title:  subject,
+			Body:   messageLine,
+			URL:    "/leden/afschrijfmap/mijn",
+		})
+	}
 	if h.mailer == nil {
 		h.logger.Error("Afschrijfmap-e-mail niet verstuurd: mailer niet geconfigureerd", slog.Uint64("reservation_id", uint64(reservation.ID)))
 		return

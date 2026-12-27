@@ -200,7 +200,19 @@ De agenda op `/agenda` toont aankomende activiteiten uit de tabel `calendar_item
 
 Aanmeldingen, reacties en herinneringen staan in `calendar_attendances`, `calendar_comments` en `calendar_reminders`; daardoor blijven ze behouden als de agenda-mirror alleen `calendar_items` bijwerkt. Automatisch terugschrijven naar Google Calendar is niet ingebouwd; daarvoor is een Google Calendar API-koppeling met inloggegevens nodig. De website is wel de plek voor aanmeldingen en herinneringen.
 
-Achtergrondtaak: leden die **Ik ga** of **Misschien** hebben gekozen, ontvangen twee e-mails: de dag ervoor (zodra een activiteit binnen 24 uur begint) en nog een keer binnen 4 uur voor aanvang. Elke herinnering wordt per activiteit, lid en soort vastgelegd, zodat iemand niet dubbel gemaild wordt. De taak gebruikt dezelfde mailer als de afschrijfmap en controleert elke minuut.
+Achtergrondtaak: leden die **Ik ga** of **Misschien** hebben gekozen, ontvangen twee e-mails en bijbehorende in-app meldingen: de dag ervoor (zodra een activiteit binnen 24 uur begint) en nog een keer binnen 4 uur voor aanvang. Elke herinnering wordt per activiteit, lid en soort vastgelegd, zodat iemand niet dubbel gemaild wordt. De taak gebruikt dezelfde mailer als de afschrijfmap en controleert elke minuut.
+
+## Meldingen
+
+Alle in-app meldingen komen samen op `/meldingen`. Ingelogde leden zien in de navigatie een belletje met een ongelezen-teller; de teller wordt via HTMX geladen en periodiek bijgewerkt. Op de meldingenpagina staan meldingen nieuwste eerst, kunnen ze één voor één geopend worden (waarbij ze als gelezen worden gemarkeerd) en kan alles in één keer als gelezen worden gemarkeerd.
+
+Meldingen worden opgeslagen in de tabel `notifications`. De eerste koppelingen zijn:
+
+* agendameldingen: de dag- en paar-uur-herinneringen voor activiteiten waarvoor een lid “Ik ga” of “Misschien” koos;
+* afschrijfmap: bevestigingen, goedkeuringen, afwijzingen en annuleringen van reserveringen;
+* reacties op berichten: een lid dat reageert op een post van iemand anders, stuurt de auteur een melding.
+
+Meldingen zijn alleen voor de betreffende gebruiker zichtbaar; openen van andermans melding geeft een 404. Een melding linkt naar de relevante pagina (bijvoorbeeld de agendapopup of het bericht) en mag alleen interne paden openen.
 
 ## Vandaag bij SJB
 

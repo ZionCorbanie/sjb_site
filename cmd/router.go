@@ -16,6 +16,7 @@ import (
 	"sjb_site/internal/handlers/forms"
 	mediahandler "sjb_site/internal/handlers/media"
 	musichandler "sjb_site/internal/handlers/music"
+	notificationshandler "sjb_site/internal/handlers/notifications"
 	"sjb_site/internal/handlers/pages"
 	"sjb_site/internal/handlers/webalmanak"
 	woonkaarthandler "sjb_site/internal/handlers/woonkaart"
@@ -168,8 +169,10 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 
 		r.Route("/comments/{postId}", func(r chi.Router) {
 			handler := content.NewCommentHandler(content.CommentHandlerParams{
-				CommentStore:  s.comments,
-				ActivityStore: s.activity,
+				CommentStore:      s.comments,
+				ActivityStore:     s.activity,
+				PostStore:         s.posts,
+				NotificationStore: s.notifications,
 			})
 			r.Get("/", handler.List)
 			r.Post("/", handler.Create)
@@ -200,6 +203,14 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 
 		r.Get("/sjaarsch", content.NewSjaarschHandler(content.SjaarschHandlerParams{SjaarschStore: s.sjaarsch}).Show)
 
+		notificationsHandler := notificationshandler.NewHandler(notificationshandler.HandlerParams{Store: s.notifications})
+		r.Route("/meldingen", func(r chi.Router) {
+			r.Get("/", notificationsHandler.List)
+			r.Get("/teller", notificationsHandler.Count)
+			r.Post("/gelezen", notificationsHandler.MarkAllRead)
+			r.Get("/{notificationId}/open", notificationsHandler.Open)
+		})
+
 		registerFormsManageRoutes(r, d)
 
 		beerHandler := beerhandler.NewMemberHandler(beerhandler.MemberHandlerParams{
@@ -212,10 +223,11 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 			Files:         d.mediaFiles,
 		})
 		afschrijfHandler := afschrijfhandler.NewHandler(afschrijfhandler.HandlerParams{
-			Store:         s.afschrijf,
-			ActivityStore: s.activity,
-			Mailer:        d.mailer,
-			AppBaseURL:    d.appBaseURL,
+			Store:             s.afschrijf,
+			ActivityStore:     s.activity,
+			NotificationStore: s.notifications,
+			Mailer:            d.mailer,
+			AppBaseURL:        d.appBaseURL,
 		})
 		woonkaartHandler := woonkaarthandler.NewHandler(woonkaarthandler.HandlerParams{
 			MemberStore: s.users,
@@ -613,10 +625,11 @@ func registerAdminContentRoutes(r chi.Router, d routerDeps) {
 
 	r.Route("/afschrijfmap", func(r chi.Router) {
 		handler := afschrijfhandler.NewHandler(afschrijfhandler.HandlerParams{
-			Store:         s.afschrijf,
-			ActivityStore: s.activity,
-			Mailer:        d.mailer,
-			AppBaseURL:    d.appBaseURL,
+			Store:             s.afschrijf,
+			ActivityStore:     s.activity,
+			NotificationStore: s.notifications,
+			Mailer:            d.mailer,
+			AppBaseURL:        d.appBaseURL,
 		})
 		r.Get("/", handler.AdminIndex)
 		r.Post("/reservaties/{reservationId}/goedkeuren", handler.AdminApproveReservation)

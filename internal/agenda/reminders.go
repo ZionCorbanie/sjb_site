@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"sjb_site/internal/mail"
+	"sjb_site/internal/notify"
 	"sjb_site/internal/store"
 )
 
@@ -24,19 +25,21 @@ const (
 )
 
 type ReminderNotifierParams struct {
-	Store   store.CalendarStore
-	Mailer  mail.Mailer
-	BaseURL string
-	Logger  *slog.Logger
-	Now     func() time.Time
+	Store             store.CalendarStore
+	NotificationStore store.NotificationStore
+	Mailer            mail.Mailer
+	BaseURL           string
+	Logger            *slog.Logger
+	Now               func() time.Time
 }
 
 type ReminderNotifier struct {
-	store   store.CalendarStore
-	mailer  mail.Mailer
-	baseURL string
-	logger  *slog.Logger
-	now     func() time.Time
+	store         store.CalendarStore
+	notifications store.NotificationStore
+	mailer        mail.Mailer
+	baseURL       string
+	logger        *slog.Logger
+	now           func() time.Time
 }
 
 func NewReminderNotifier(params ReminderNotifierParams) *ReminderNotifier {
@@ -53,11 +56,12 @@ func NewReminderNotifier(params ReminderNotifierParams) *ReminderNotifier {
 		baseURL = defaultBaseURL
 	}
 	return &ReminderNotifier{
-		store:   params.Store,
-		mailer:  params.Mailer,
-		baseURL: baseURL,
-		logger:  logger,
-		now:     now,
+		store:         params.Store,
+		notifications: params.NotificationStore,
+		mailer:        params.Mailer,
+		baseURL:       baseURL,
+		logger:        logger,
+		now:           now,
 	}
 }
 
@@ -155,6 +159,19 @@ func (n *ReminderNotifier) SendDue(ctx context.Context, now time.Time) (int, err
 					slog.Uint64("user_id", uint64(attendee.ID)),
 					slog.Any("err", err))
 				continue
+			}
+			if n.notifications != nil {
+				body := fmt.Sprintf("%s om %s", event.StartDate.Format("02-01-2006"), event.StartDate.Format("15:04"))
+				if strings.TrimSpace(event.Location) != "" {
+					body += " · " + strings.TrimSpace(event.Location)
+				}
+				notify.Send(n.notifications, store.Notification{
+					UserID: attendee.ID,
+					Kind:   store.NotificationKindAgenda,
+					Title:  "Herinnering: " + event.Title,
+					Body:   body,
+					URL:    "/agenda",
+				})
 			}
 			sent++
 		}

@@ -7,4 +7,7 @@ func TestNewAppStoresInitialisesUpdatesStore(t *testing.T) {
 	if stores.updates == nil {
 		t.Fatal("expected updates store to be initialised")
 	}
+	if stores.notifications == nil {
+		t.Fatal("expected notifications store to be initialised")
+	}
 }

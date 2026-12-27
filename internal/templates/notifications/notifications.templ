@@ -1,0 +1,68 @@
+package notifications
+
+import (
+	"fmt"
+
+	"sjb_site/internal/store"
+	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
+)
+
+templ NotificationBadge(count int64) {
+	if count > 0 {
+		<span class="inline-flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-semibold leading-5 text-white">{ fmt.Sprintf("%d", count) }</span>
+	}
+}
+
+templ NotificationsPage(notifications []store.Notification, unread int64) {
+	@templates.ContentLayout("Meldingen", "Alle meldingen over activiteiten, reserveringen en reacties op één plek.", "/static/img/soosieteit.jpg") {
+		@NotificationsContent(notifications, unread)
+	}
+}
+
+templ NotificationsContent(notifications []store.Notification, unread int64) {
+	<div id="meldingen-content" class="space-y-5">
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<p class="text-sm text-neutral-600">{ notificationUnreadLabel(unread) }</p>
+			if unread > 0 {
+				<button
+					type="button"
+					class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 transition-colors hover:border-red-300 hover:text-red-700"
+					hx-post="/meldingen/gelezen"
+					hx-target="#meldingen-content"
+					hx-swap="outerHTML"
+				>Alles als gelezen markeren</button>
+			}
+		</div>
+
+		if len(notifications) == 0 {
+			@components.Callout("Nog geen meldingen", "icon-[material-symbols-light--notifications-outline]") {
+				<p>Je ontvangt hier meldingen over activiteiten, reserveringen en reacties.</p>
+			}
+		} else {
+			<div class="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+				for _, notification := range notifications {
+					<a
+						href={ fmt.Sprintf("/meldingen/%d/open", notification.ID) }
+						class={ "flex items-start gap-3 px-4 py-3 transition-colors hover:bg-stone-50", templ.KV("bg-red-50/50", notification.ReadAt == nil) }
+					>
+						<span class={ "mt-0.5 size-5 shrink-0 ", templ.KV("text-red-600", notification.ReadAt == nil), templ.KV("text-neutral-400", notification.ReadAt != nil), notificationKindIcon(notification.Kind) } aria-hidden="true"></span>
+						<span class="min-w-0 flex-1">
+							<span class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+								<span class="text-xs font-medium uppercase tracking-wide text-neutral-500">{ notificationKindLabel(notification.Kind) }</span>
+								<span class="text-xs text-neutral-400">{ notification.CreatedAt.Format("02-01-2006 15:04") }</span>
+							</span>
+							<span class={ "mt-0.5 block text-sm text-neutral-900", templ.KV("font-semibold", notification.ReadAt == nil) }>{ notification.Title }</span>
+							if notification.Body != "" {
+								<span class="mt-0.5 block break-words text-sm/5 text-neutral-600">{ notification.Body }</span>
+							}
+						</span>
+						if notification.ReadAt == nil {
+							<span class="mt-1.5 size-2 shrink-0 rounded-full bg-red-600" aria-label="Ongelezen"></span>
+						}
+					</a>
+				}
+			</div>
+		}
+	</div>
+}
