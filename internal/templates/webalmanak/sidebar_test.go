@@ -21,3 +21,33 @@ func TestSidebarsIncludeTodayWidget(t *testing.T) {
 		}
 	}
 }
+
+func TestSidebarUserUsesCompactMemberList(t *testing.T) {
+	cohort := &store.UserCohort{
+		Year: 2026,
+		Users: []store.User{
+			{ID: 7, FirstName: "Emma", LastName: "Smit", Username: "emma.smit"},
+			{ID: 8, FirstName: "Daan", LastName: "Visser", Username: "daan.visser"},
+		},
+	}
+	body := templatetest.Render(t, SidebarUserWithCohort(cohort))
+	for _, want := range []string{
+		`id="sidebar-leden"`,
+		`hx-post="/webalmanak/leden"`,
+		`hx-target="#sidebar-leden"`,
+		"compact",
+		"max-h-80",
+		"Jaarlaag 2026 · 2 leden",
+		"Emma Smit",
+		`href="/webalmanak/leden/7"`,
+		"Daan Visser",
+		`href="/webalmanak/leden/8"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in compact sidebar member list", want)
+		}
+	}
+	if strings.Contains(body, "grid-cols-3") || strings.Contains(body, "data-collapsible") {
+		t.Fatalf("sidebar should not render the large directory grid")
+	}
+}

@@ -352,3 +352,13 @@ func NewAdminGroupListView(groups *[]store.Group, parentGroups *[]store.ParentGr
 		TypeOptions: typeOptions,
 	}
 }
+
+func compactGroupNames(groups []store.Group) string {
+	names := make([]string, 0, len(groups))
+	for _, group := range groups {
+		if name := strings.TrimSpace(group.Name); name != "" {
+			names = append(names, name)
+		}
+	}
+	return strings.Join(names, ", ")
+}

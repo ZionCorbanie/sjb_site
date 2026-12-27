@@ -56,10 +56,15 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 // restores the grouped-by-cohort overview.
 func (h *UserHandler) Search(w http.ResponseWriter, r *http.Request) {
 	search := strings.TrimSpace(r.FormValue("search"))
+	compact := strings.TrimSpace(r.FormValue("compact")) == "1"
 	if search == "" {
 		cohort, err := h.userStore.GetUsersByJaarlaag(0)
 		if err != nil {
 			http.Error(w, "Error getting users", http.StatusInternalServerError)
+			return
+		}
+		if compact {
+			handlers.RenderTemplate(w, r, webalmanaktemplates.CompactCohortList(cohort))
 			return
 		}
 		handlers.RenderTemplate(w, r, webalmanaktemplates.DirectoryCohortList(cohort))
@@ -69,6 +74,10 @@ func (h *UserHandler) Search(w http.ResponseWriter, r *http.Request) {
 	entries, err := h.userStore.SearchDirectory(search)
 	if err != nil {
 		http.Error(w, "Error searching users", http.StatusInternalServerError)
+		return
+	}
+	if compact {
+		handlers.RenderTemplate(w, r, webalmanaktemplates.CompactSearchResults(entries, search))
 		return
 	}
 
@@ -119,9 +128,15 @@ func (h *UserHandler) Show(w http.ResponseWriter, r *http.Request) {
 		groups = &visible
 	}
 
+	cohort, err := h.userStore.GetUsersByJaarlaag(0)
+	if err != nil {
+		http.Error(w, "Error getting users", http.StatusInternalServerError)
+		return
+	}
+
 	handlers.RenderPage(w, r, "Sint Jansbrug", components.Sidebar(
 		components.Card(webalmanaktemplates.User(user, groups)),
-		components.Card(webalmanaktemplates.SidebarUser()),
+		components.Card(webalmanaktemplates.SidebarUserWithCohort(cohort)),
 	))
 }
 
