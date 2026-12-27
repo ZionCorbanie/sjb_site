@@ -11,8 +11,8 @@ import (
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
-	"sjb_site/internal/templates/components"
 	calendartemplates "sjb_site/internal/templates/calendar"
+	"sjb_site/internal/templates/components"
 	pagestemplates "sjb_site/internal/templates/pages"
 
 	"github.com/go-chi/chi/v5"
@@ -98,13 +98,10 @@ func attendanceView(eventID uint, attendances *[]store.CalendarAttendance, userI
 	for _, attendance := range *attendances {
 		switch attendance.Status {
 		case store.AttendanceGoing:
-			view.Going = append(view.Going, attendance)
 			view.Counts.Going++
 		case store.AttendanceMaybe:
-			view.Maybe = append(view.Maybe, attendance)
 			view.Counts.Maybe++
 		case store.AttendanceNotGoing:
-			view.NotGoing = append(view.NotGoing, attendance)
 			view.Counts.NotGoing++
 		}
 		if userID != 0 && attendance.UserID == userID {

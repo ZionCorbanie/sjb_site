@@ -242,13 +242,19 @@ func TestCalendarPopupShowsGroupAttendanceAndComments(t *testing.T) {
 		`value="going"`,
 		`aria-pressed="true"`,
 		`value="maybe"`,
-		"Emma Smit",
-		"Daan Visser",
 		`hx-post="/agenda/5/reacties"`,
 		`hx-get="/agenda/5/reacties"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in calendar popup, got %s", want, body)
+		}
+	}
+	if !strings.Contains(body, "1 gaan · 1 misschien") {
+		t.Fatalf("expected attendance counts in popup: %s", body)
+	}
+	for _, unwanted := range []string{"Emma Smit", "Daan Visser"} {
+		if strings.Contains(body, unwanted) {
+			t.Fatalf("did not expect attendee name %q in calendar popup", unwanted)
 		}
 	}
 }

@@ -92,7 +92,7 @@ templ CalendarAttendanceSection(view AttendanceView) {
 		<div class="flex flex-wrap items-baseline justify-between gap-2">
 			<h3 class="font-semibold text-neutral-900">Ben je erbij?</h3>
 			<span class="text-xs text-neutral-500">
-				{ view.Counts.Going } ja · { view.Counts.Maybe } misschien
+				{ view.Counts.Going } gaan · { view.Counts.Maybe } misschien
 			</span>
 		</div>
 		<form
@@ -105,12 +105,6 @@ templ CalendarAttendanceSection(view AttendanceView) {
 			<button type="submit" name="status" value={ store.AttendanceMaybe } aria-pressed={ fmt.Sprintf("%t", view.CurrentStatus == store.AttendanceMaybe) } class={ attendanceButtonClass(view.CurrentStatus == store.AttendanceMaybe) }>Misschien</button>
 			<button type="submit" name="status" value={ store.AttendanceNotGoing } aria-pressed={ fmt.Sprintf("%t", view.CurrentStatus == store.AttendanceNotGoing) } class={ attendanceButtonClass(view.CurrentStatus == store.AttendanceNotGoing) }>Ik kan niet</button>
 		</form>
-		if len(view.Going) > 0 {
-			<p class="text-xs text-neutral-600"><span class="font-semibold text-neutral-800">Gaan:</span> { attendanceNames(view.Going) }</p>
-		}
-		if len(view.Maybe) > 0 {
-			<p class="text-xs text-neutral-600"><span class="font-semibold text-neutral-800">Misschien:</span> { attendanceNames(view.Maybe) }</p>
-		}
 	</section>
 }
 
