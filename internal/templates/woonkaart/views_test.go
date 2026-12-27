@@ -3,6 +3,7 @@ package woonkaart
 import (
 	"encoding/json"
 	"html"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -103,7 +104,12 @@ func TestPublicPageRendersMapAndData(t *testing.T) {
 	body := html.UnescapeString(templatetest.Render(t, PublicPage(view)))
 	for _, want := range []string{
 		`id="woonkaart"`,
+		`data-woonkaart-theme="light"`,
 		`data-woonkaart-points=`,
+		`aria-describedby="woonkaart-zoom-hint"`,
+		`id="woonkaart-zoom-hint"`,
+		"Ctrl",
+		"+ scrollen om te zoomen",
 		`/static/img/sjb-kippebrug.svg`,
 		`/static/script/leaflet.js`,
 		`/static/css/leaflet.css`,
@@ -120,6 +126,42 @@ func TestPublicPageRendersMapAndData(t *testing.T) {
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in rendered woonkaart page, got %s", want, body)
+		}
+	}
+}
+
+func TestWoonkaartUsesLightThemeAndCtrlWheelZoom(t *testing.T) {
+	js, err := os.ReadFile("../../../static/script/woonkaart.js")
+	if err != nil {
+		t.Fatalf("read woonkaart.js: %v", err)
+	}
+	jsSource := string(js)
+	for _, want := range []string{
+		"scrollWheelZoom: false",
+		"enableCtrlWheelZoom(map, container)",
+		"event.ctrlKey",
+		"event.preventDefault()",
+		"{ passive: false }",
+		"map.setZoom(nextZoom)",
+	} {
+		if !strings.Contains(jsSource, want) {
+			t.Fatalf("expected %q in woonkaart.js", want)
+		}
+	}
+
+	css, err := os.ReadFile("../../../static/css/input.css")
+	if err != nil {
+		t.Fatalf("read input.css: %v", err)
+	}
+	cssSource := string(css)
+	for _, want := range []string{
+		".woonkaart-map .leaflet-tile-pane",
+		"filter: grayscale(0.55) saturate(0.85) brightness(1.08) contrast(0.88);",
+		".woonkaart-map .leaflet-control-zoom",
+		".woonkaart-map .leaflet-control-attribution",
+	} {
+		if !strings.Contains(cssSource, want) {
+			t.Fatalf("expected %q in input.css", want)
 		}
 	}
 }

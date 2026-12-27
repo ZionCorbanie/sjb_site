@@ -26,6 +26,8 @@
     sint_jansbrug: 500
   };
 
+  var CTRL_WHEEL_ZOOM_THRESHOLD = 50;
+
   var ICON_HTML = {
     member:
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 44" width="30" height="41" aria-hidden="true">' +
@@ -165,6 +167,46 @@
     return offsets;
   }
 
+  function normalizeWheelDelta(event) {
+    if (event.deltaMode === 1) {
+      return event.deltaY * 40;
+    }
+    if (event.deltaMode === 2) {
+      return event.deltaY * 400;
+    }
+    return event.deltaY;
+  }
+
+  // Keep normal wheel scrolling for the page and only zoom the map while
+  // Ctrl is held down.
+  function enableCtrlWheelZoom(map, container) {
+    var accumulatedDelta = 0;
+
+    container.addEventListener(
+      "wheel",
+      function (event) {
+        if (!event.ctrlKey) {
+          accumulatedDelta = 0;
+          return;
+        }
+
+        event.preventDefault();
+        accumulatedDelta += normalizeWheelDelta(event);
+        if (Math.abs(accumulatedDelta) < CTRL_WHEEL_ZOOM_THRESHOLD) {
+          return;
+        }
+
+        var direction = accumulatedDelta < 0 ? 1 : -1;
+        accumulatedDelta = 0;
+        var nextZoom = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), map.getZoom() + direction));
+        if (nextZoom !== map.getZoom()) {
+          map.setZoom(nextZoom);
+        }
+      },
+      { passive: false }
+    );
+  }
+
   function initWoonkaart() {
     var container = document.getElementById("woonkaart");
     if (!container || !window.L) {
@@ -179,6 +221,7 @@
       scrollWheelZoom: false,
       keyboard: true
     });
+    enableCtrlWheelZoom(map, container);
 
     window.L.tileLayer(OSM_TILES, {
       maxZoom: 19,
