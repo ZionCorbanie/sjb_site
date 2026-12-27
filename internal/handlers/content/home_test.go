@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"sjb_site/internal/middleware"
 	"sjb_site/internal/store"
@@ -89,5 +90,108 @@ func TestHomeDoesNotShowSjaarschSkeletonForGuest(t *testing.T) {
 	}
 	if strings.Contains(rec.Body.String(), `hx-get="/sjaarsch"`) {
 		t.Fatalf("did not expect sjaarsch skeleton for guest")
+	}
+}
+
+type stubHomeUpdatesStore struct {
+	updates []store.SiteUpdate
+	since   time.Time
+	limit   int
+	calls   int
+	err     error
+}
+
+func (s *stubHomeUpdatesStore) GetUpdatesSince(since time.Time, limit int) ([]store.SiteUpdate, error) {
+	s.calls++
+	s.since = since
+	s.limit = limit
+	if s.err != nil {
+		return nil, s.err
+	}
+	return s.updates, nil
+}
+
+type stubHomeLastSeenStore struct {
+	userID uint
+	at     time.Time
+	calls  int
+}
+
+func (s *stubHomeLastSeenStore) UpdateLastSeen(userID uint, at time.Time) error {
+	s.calls++
+	s.userID = userID
+	s.at = at
+	return nil
+}
+
+func TestHomeShowsUpdatesSinceLastVisitAndRecordsVisit(t *testing.T) {
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	lastVisit := now.Add(-48 * time.Hour)
+	updatedAt := now.Add(-2 * time.Hour)
+	updatesStore := &stubHomeUpdatesStore{updates: []store.SiteUpdate{{
+		Kind:  store.UpdateKindPost,
+		Title: "Nieuw bericht",
+		URL:   "/post/7",
+		Date:  updatedAt,
+	}}}
+	lastSeenStore := &stubHomeLastSeenStore{}
+	handler := NewHomeHandler(&HomeHandlerParams{
+		PostStore:     &stubHomePostStore{},
+		MenuStore:     &stubHomeMenuStore{},
+		UpdatesStore:  updatesStore,
+		LastSeenStore: lastSeenStore,
+		Now:           func() time.Time { return now },
+	})
+	user := &store.User{ID: 99, FirstName: "Ingelogd", LastName: "Lid", Username: "ingelogd", LastSeenAt: lastVisit}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req = req.WithContext(context.WithValue(req.Context(), middleware.UserKey, user))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{"Sinds je laatste bezoek", "Nieuw bericht", `href="/post/7"`, "Nieuw bericht"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in home body", want)
+		}
+	}
+	if updatesStore.calls != 1 || !updatesStore.since.Equal(lastVisit) || updatesStore.limit != 6 {
+		t.Fatalf("unexpected updates query: calls=%d since=%v limit=%d", updatesStore.calls, updatesStore.since, updatesStore.limit)
+	}
+	if lastSeenStore.calls != 1 || lastSeenStore.userID != 99 || !lastSeenStore.at.Equal(now) {
+		t.Fatalf("unexpected last seen update: %+v", lastSeenStore)
+	}
+}
+
+func TestHomeFirstVisitRecordsVisitWithoutUpdatesWidget(t *testing.T) {
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	updatesStore := &stubHomeUpdatesStore{}
+	lastSeenStore := &stubHomeLastSeenStore{}
+	handler := NewHomeHandler(&HomeHandlerParams{
+		PostStore:     &stubHomePostStore{},
+		MenuStore:     &stubHomeMenuStore{},
+		UpdatesStore:  updatesStore,
+		LastSeenStore: lastSeenStore,
+		Now:           func() time.Time { return now },
+	})
+	user := &store.User{ID: 99, FirstName: "Nieuw", LastName: "Lid", Username: "nieuw.lid"}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req = req.WithContext(context.WithValue(req.Context(), middleware.UserKey, user))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "Sinds je laatste bezoek") {
+		t.Fatalf("first visit should not show updates widget")
+	}
+	if updatesStore.calls != 0 {
+		t.Fatalf("updates should not be queried on first visit")
+	}
+	if lastSeenStore.calls != 1 || !lastSeenStore.at.Equal(now) {
+		t.Fatalf("expected first visit to be recorded: %+v", lastSeenStore)
 	}
 }

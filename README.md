@@ -213,6 +213,17 @@ Ingelogde leden zien bovenaan de homepagina het dagoverzicht **Vandaag bij Sint 
 
 De kaart gebruikt dezelfde deelmantels als de rest van de home (menu, agenda, aanwezigheid) en is alleen zichtbaar voor ingelogde leden.
 
+## Sinds je laatste bezoek
+
+De homepagina onthoudt per lid wanneer die voor het laatst de homepagina opende (`users.last_seen_at`). Bij een volgend bezoek toont de kaart **Sinds je laatste bezoek** welke nieuwe, voor leden zichtbare onderdelen er sindsdien zijn verschenen:
+
+* nieuwe gepubliceerde berichten;
+* nieuwe of bijgewerkte gepubliceerde fotoalbums;
+* nieuwe uitgaven van De Bromtol;
+* nieuwe muzieknummers.
+
+De kaart toont maximaal zes items, gesorteerd van nieuw naar oud, met een directe link. Zijn er geen wijzigingen, dan staat er **Je bent helemaal bij**. Bij het allereerste bezoek wordt alleen het tijdstip vastgelegd en verschijnt de kaart nog niet. De laatste-bezoek-tijd wordt uitsluitend bijgewerkt bij het laden van de volledige homepagina voor ingelogde leden, niet bij HTMX-fragmenten.
+
 ## Woonkaart
 
 De woonkaart op `/leden/woonkaart` is alleen voor ingelogde leden en staat in het ledenmenu en het ledenportaal. De kaart gebruikt OpenStreetMap-tiles via Leaflet (lokaal gevendord uit `leaflet`) met een licht thema dat aansluit bij de huisstijl: geel, groen en rood zijn uit de kaart verwijderd, huizen zijn wit, straten lichtgrijs en water heeft een blauwgrijze tint. Met Ctrl + scrollen zoom je op de kaart; zonder Ctrl scrollt de pagina gewoon verder. De kaart toont:

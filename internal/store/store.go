@@ -32,6 +32,7 @@ type User struct {
 	PhoneNumber  string    `json:"phone_number" gorm:"type:varchar(255)"`
 	Image        string    `json:"image" gorm:"type:varchar(255);default:'/static/img/placeholder-150x150.png'"`
 	DebtorNumber *uint     `gorm:"uniqueIndex" json:"debtor_number"`
+	LastSeenAt   time.Time `json:"last_seen_at"`
 	// ClearDebtorNumber is a form helper; it clears the nullable debtor number
 	// in PatchUser without affecting other updates.
 	ClearDebtorNumber bool `gorm:"-" json:"-"`

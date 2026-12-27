@@ -9,10 +9,18 @@ import (
 )
 
 templ Index(posts *[]store.Post, menu templ.Component) {
+	@IndexWithUpdates(posts, menu, nil, false)
+}
+
+templ IndexWithUpdates(posts *[]store.Post, menu templ.Component, updates []store.SiteUpdate, showUpdates bool) {
 	<div class="no-scrollbar flex h-full w-full flex-grow flex-col overflow-y-auto bg-fixed">
 		<div class="flex w-full justify-center bg-stone-100">
 			<div class="flex h-full w-full max-w-6xl flex-grow flex-col justify-between py-8 lg:px-8">
 				@TodaySkeleton()
+
+				if showUpdates {
+					@UpdatesWidget(updates)
+				}
 
 				<div id="widgets" class="flex flex-wrap lg:justify-between">
 					@menu

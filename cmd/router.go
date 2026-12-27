@@ -80,8 +80,10 @@ func registerPublicRoutes(r chi.Router, d routerDeps) {
 	s := d.stores
 
 	r.Get("/", content.NewHomeHandler(&content.HomeHandlerParams{
-		PostStore: s.posts,
-		MenuStore: s.menus,
+		PostStore:     s.posts,
+		MenuStore:     s.menus,
+		UpdatesStore:  s.updates,
+		LastSeenStore: s.users,
 	}).ServeHTTP)
 
 	r.Get("/about", pages.NewAboutHandler().ServeHTTP)

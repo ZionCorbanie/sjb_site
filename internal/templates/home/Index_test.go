@@ -87,3 +87,36 @@ func TestIndexRendersTodayWidgetSkeleton(t *testing.T) {
 		}
 	}
 }
+
+func TestIndexWithUpdatesRendersUpdatesAndEmptyState(t *testing.T) {
+	menuDay := menu.MenuDay(&store.Menu{})
+	updates := []store.SiteUpdate{
+		{Kind: store.UpdateKindPost, Title: "Lustrumnieuws", URL: "/post/9", Date: time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)},
+		{Kind: store.UpdateKindAlbum, Title: "Feestavond", URL: "/media/fotos/3", Date: time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)},
+	}
+	body := templatetest.Render(t, IndexWithUpdates(nil, menuDay, updates, true))
+	for _, want := range []string{
+		`id="sinds-laatste-bezoek"`,
+		"Sinds je laatste bezoek",
+		"Lustrumnieuws",
+		`href="/post/9"`,
+		"Feestavond",
+		`href="/media/fotos/3"`,
+		"Nieuw bericht",
+		"Nieuw fotoalbum",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in rendered updates widget", want)
+		}
+	}
+
+	empty := templatetest.Render(t, IndexWithUpdates(nil, menuDay, nil, true))
+	if !strings.Contains(empty, "Je bent helemaal bij") {
+		t.Fatalf("expected empty updates state")
+	}
+
+	hidden := templatetest.Render(t, Index(nil, menuDay))
+	if strings.Contains(hidden, "Sinds je laatste bezoek") {
+		t.Fatalf("did not expect updates widget without showUpdates")
+	}
+}

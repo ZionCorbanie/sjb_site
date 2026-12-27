@@ -342,3 +342,8 @@ func (s *UserStore) PatchUser(user store.User) error {
 func (s *UserStore) DeleteUser(userId string) error {
 	return s.db.Delete(&store.User{}, userId).Error
 }
+
+// UpdateLastSeen records when a member last opened the home page.
+func (s *UserStore) UpdateLastSeen(userID uint, at time.Time) error {
+	return s.db.Model(&store.User{}).Where("id = ?", userID).Update("last_seen_at", at).Error
+}

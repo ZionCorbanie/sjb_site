@@ -33,6 +33,7 @@ type appStores struct {
 	downloads     *dbstore.DownloadStore
 	music         *dbstore.MusicStore
 	afschrijf     *dbstore.AfschrijfStore
+	updates       *dbstore.UpdatesStore
 }
 
 func newAppStores(db *gorm.DB, passwordHash hash.PasswordHash) appStores {
