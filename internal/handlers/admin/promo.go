@@ -116,6 +116,10 @@ func (h *PromoHandler) Put(w http.ResponseWriter, r *http.Request) {
 
 	newImage, uploaded, err := handlers.SaveUploadedImage(r, "image", "promo", image)
 	if err != nil {
+		if handlers.IsImageUploadValidationError(err) {
+			renderFormError(w, r, "promo-form-error", err.Error())
+			return
+		}
 		http.Error(w, "Unable to save image", http.StatusInternalServerError)
 		return
 	}

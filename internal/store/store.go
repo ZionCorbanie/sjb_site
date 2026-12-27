@@ -252,7 +252,7 @@ type Comment struct {
 // their own table because post comments have a required foreign key to posts.
 type PromoComment struct {
 	ID       uint      `gorm:"primaryKey" json:"id"`
-	Content  string    `json:"content" gorm:"type:varchar(255);not null"`
+	Content  string    `json:"content" gorm:"type:varchar(128);not null"`
 	Date     time.Time `json:"date"`
 	AuthorID uint      `json:"author_id"`
 	Author   User      `gorm:"foreignKey:AuthorID;constraint:OnDelete:CASCADE;" json:"author"`

@@ -117,7 +117,7 @@ func TestPromoContentRendersCommentSection(t *testing.T) {
 		`hx-get="/promo/5/comments"`,
 		`id="promo-comment-error-5"`,
 		`name="content"`,
-		`maxlength="255"`,
+		`maxlength="128"`,
 		"Reacties",
 		"Plaats reactie",
 	} {
@@ -157,6 +157,15 @@ func TestPromoCommentsRenderAndRespectDeletePermissions(t *testing.T) {
 		if !strings.Contains(ownerBody, want) {
 			t.Fatalf("expected %q in promo comments, got %s", want, ownerBody)
 		}
+	}
+	// Comments are compact cards separated by divider lines, not large boxes.
+	for _, want := range []string{"divide-y", "divide-stone-200", "py-2.5"} {
+		if !strings.Contains(ownerBody, want) {
+			t.Fatalf("expected compact separated comment markup %q, got %s", want, ownerBody)
+		}
+	}
+	if strings.Contains(ownerBody, "bg-stone-50") {
+		t.Fatalf("promo comments should not use large card backgrounds")
 	}
 
 	otherBody := renderPromoComponent(t, PromoComments("5", &comments), &store.User{ID: 8, UserType: "lid"})

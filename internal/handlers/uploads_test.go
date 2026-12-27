@@ -207,18 +207,107 @@ func TestSaveUploadedProfilePictureRejectsInvalidImageAndKeepsOldFile(t *testing
 	}
 }
 
-func TestSaveUploadedImageKeepsRawFormatForOtherCategories(t *testing.T) {
+func TestSaveUploadedImageProcessesOtherCategoriesToResizedJPEG(t *testing.T) {
 	uploadsDir, _ := configureTestUploadRoots(t)
-	content := []byte("groeps-afbeelding")
-	publicPath, uploaded, err := SaveUploadedImage(uploadImageRequest(t, "groep.png", content), "image", "group", "")
-	if err != nil || !uploaded || !strings.HasPrefix(publicPath, "/static/uploads/group/") || !strings.HasSuffix(publicPath, ".png") {
-		t.Fatalf("SaveUploadedImage path=%q uploaded=%v err=%v", publicPath, uploaded, err)
+	content := testPNGBytes(t, 2000, 1000, color.RGBA{R: 40, G: 120, B: 200, A: 255})
+	publicPath, uploaded, err := SaveUploadedImage(uploadImageRequest(t, "promo.PNG", content), "image", "promo", "")
+	if err != nil || !uploaded {
+		t.Fatalf("SaveUploadedImage uploaded=%v err=%v", uploaded, err)
 	}
-	stored, err := os.ReadFile(filepath.Join(uploadsDir, "group", filepath.Base(publicPath)))
-	if err != nil || !bytes.Equal(stored, content) {
-		t.Fatalf("non-profile upload should keep raw content, got %q err=%v", stored, err)
+	if !strings.HasPrefix(publicPath, "/static/uploads/promo/") || !strings.HasSuffix(publicPath, ".jpg") {
+		t.Fatalf("unexpected public path %q", publicPath)
 	}
-	RemoveUploadedImage(publicPath, "group")
+	stored, err := os.ReadFile(filepath.Join(uploadsDir, "promo", filepath.Base(publicPath)))
+	if err != nil {
+		t.Fatalf("read promo image: %v", err)
+	}
+	if len(stored) < 2 || stored[0] != 0xff || stored[1] != 0xd8 {
+		t.Fatalf("processed upload should be a JPEG, got prefix %x", stored[:min(4, len(stored))])
+	}
+	config, err := jpeg.DecodeConfig(bytes.NewReader(stored))
+	if err != nil {
+		t.Fatalf("decode uploaded JPEG config: %v", err)
+	}
+	if config.Width != uploadImageMaxDimension || config.Height != 800 {
+		t.Fatalf("processed upload dimensions = %dx%d, want %dx800", config.Width, config.Height, uploadImageMaxDimension)
+	}
+	entries, err := os.ReadDir(filepath.Join(uploadsDir, "promo"))
+	if err != nil {
+		t.Fatalf("read promo upload dir: %v", err)
+	}
+	if len(entries) != 1 || entries[0].Name() != filepath.Base(publicPath) {
+		t.Fatalf("only the processed JPEG should be stored, entries=%v", entries)
+	}
+
+	// Replacing removes the previous processed file and keeps the same JPEG-only policy.
+	replacement, uploaded, err := SaveUploadedImage(uploadImageRequest(t, "nieuw.gif", testGIFBytes(t, 300, 200, color.RGBA{R: 20, G: 120, B: 220, A: 255})), "image", "promo", publicPath)
+	if err != nil || !uploaded || replacement == publicPath || !strings.HasSuffix(replacement, ".jpg") {
+		t.Fatalf("replacement path=%q uploaded=%v err=%v", replacement, uploaded, err)
+	}
+	if _, err := os.Stat(filepath.Join(uploadsDir, "promo", filepath.Base(publicPath))); !os.IsNotExist(err) {
+		t.Fatalf("old promo image should be removed, stat err=%v", err)
+	}
+	replacementContent, err := os.ReadFile(filepath.Join(uploadsDir, "promo", filepath.Base(replacement)))
+	if err != nil {
+		t.Fatalf("read replacement promo image: %v", err)
+	}
+	replacementConfig, err := jpeg.DecodeConfig(bytes.NewReader(replacementContent))
+	if err != nil || replacementConfig.Width != 300 || replacementConfig.Height != 200 {
+		t.Fatalf("small image should keep its dimensions, config=%+v err=%v", replacementConfig, err)
+	}
+	RemoveUploadedImage(replacement, "promo")
+}
+
+func TestSaveUploadedImageFlattensTransparencyToWhite(t *testing.T) {
+	configureTestUploadRoots(t)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 80, 60))); err != nil {
+		t.Fatalf("encode transparent png: %v", err)
+	}
+	publicPath, uploaded, err := SaveUploadedImage(uploadImageRequest(t, "transparant.png", buf.Bytes()), "image", "group", "")
+	if err != nil || !uploaded {
+		t.Fatalf("SaveUploadedImage uploaded=%v err=%v", uploaded, err)
+	}
+	defer RemoveUploadedImage(publicPath, "group")
+
+	stored, err := os.ReadFile(filepath.Join(configuredUploadsRoot(), "group", filepath.Base(publicPath)))
+	if err != nil {
+		t.Fatalf("read stored group image: %v", err)
+	}
+	img, err := jpeg.Decode(bytes.NewReader(stored))
+	if err != nil {
+		t.Fatalf("decode group jpeg: %v", err)
+	}
+	r, g, b, _ := img.At(40, 30).RGBA()
+	if r < 0xf000 || g < 0xf000 || b < 0xf000 {
+		t.Fatalf("transparent pixels should be flattened onto white, got r=%d g=%d b=%d", r, g, b)
+	}
+}
+
+func TestSaveUploadedImageRejectsInvalidImageAndKeepsOldFile(t *testing.T) {
+	uploadsDir, _ := configureTestUploadRoots(t)
+	oldRel := "posts/oud.png"
+	oldPath := filepath.Join(uploadsDir, filepath.FromSlash(oldRel))
+	if err := os.MkdirAll(filepath.Dir(oldPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(oldPath, []byte("oude-afbeelding"), 0o644); err != nil {
+		t.Fatalf("write old image: %v", err)
+	}
+	_, uploaded, err := SaveUploadedImage(uploadImageRequest(t, "kapot.png", []byte("geen-afbeelding")), "image", "posts", "/static/uploads/"+oldRel)
+	if uploaded || !errors.Is(err, ErrInvalidUploadImage) {
+		t.Fatalf("expected ErrInvalidUploadImage, got uploaded=%v err=%v", uploaded, err)
+	}
+	if content, err := os.ReadFile(oldPath); err != nil || string(content) != "oude-afbeelding" {
+		t.Fatalf("old image should remain after invalid upload: %q %v", content, err)
+	}
+	entries, err := os.ReadDir(filepath.Join(uploadsDir, "posts"))
+	if err != nil {
+		t.Fatalf("read posts upload dir: %v", err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "oud.png" {
+		t.Fatalf("invalid upload should not create files, entries=%v", entries)
+	}
 }
 
 type fakeProfileImageStore struct {

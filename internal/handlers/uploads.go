@@ -11,6 +11,7 @@ import (
 	_ "image/png"
 	"io"
 	"io/fs"
+	"math"
 	"mime/multipart"
 	"net/http"
 	"os"
@@ -29,6 +30,8 @@ import (
 const (
 	profileImageSize         = 512
 	profileImageJPEGQuality  = 85
+	uploadImageMaxDimension  = 1600
+	uploadImageJPEGQuality   = 85
 	maxProfileImageBytes     = 20 << 20
 	maxProfileImagePixels    = 50_000_000
 	profileImagePublicPrefix = "/static/uploads/user/"
@@ -41,6 +44,12 @@ var (
 	// ErrProfileImageTooLarge is returned when an uploaded profile picture
 	// exceeds the size or pixel limit.
 	ErrProfileImageTooLarge = errors.New("De profielfoto is te groot.")
+	// ErrInvalidUploadImage is returned when another uploaded image cannot be
+	// decoded as a supported image format.
+	ErrInvalidUploadImage = errors.New("Kies een geldige afbeelding (JPG, PNG, GIF of WebP).")
+	// ErrUploadImageTooLarge is returned when an uploaded image exceeds the
+	// size or pixel limit.
+	ErrUploadImageTooLarge = errors.New("De afbeelding is te groot.")
 )
 
 var (
@@ -84,6 +93,15 @@ func ConfigureLegacyUploadsRoot(root string) error {
 	legacyUploadsRoot = filepath.Clean(abs)
 	uploadsRootMu.Unlock()
 	return nil
+}
+
+// IsImageUploadValidationError reports whether err is a user-facing validation
+// error returned while processing an uploaded image.
+func IsImageUploadValidationError(err error) bool {
+	return errors.Is(err, ErrInvalidProfileImage) ||
+		errors.Is(err, ErrProfileImageTooLarge) ||
+		errors.Is(err, ErrInvalidUploadImage) ||
+		errors.Is(err, ErrUploadImageTooLarge)
 }
 
 func configuredUploadsRoot() string {
@@ -151,8 +169,9 @@ func uploadRootCandidates() []string {
 // SaveUploadedImage stores an uploaded file below the configured uploads root
 // and removes the previous image when it lives in the same category. It returns
 // the public path (/static/uploads/...) and whether a new file was saved.
-// Uploads in the "user" category are processed into square JPEG profile
-// pictures; other categories keep their original format.
+// Profile pictures ("user") are cropped to a square 512x512 JPEG; all other
+// image uploads are scaled down to at most 1600px and stored as JPEG as well.
+// The original upload is never kept.
 func SaveUploadedImage(r *http.Request, field string, uploadDir string, oldImage string) (string, bool, error) {
 	file, header, err := r.FormFile(field)
 	if err != nil {
@@ -182,25 +201,26 @@ func SaveUploadedImage(r *http.Request, field string, uploadDir string, oldImage
 		return saveProfileImage(file, header, dir, oldImage, uploadDir)
 	}
 
-	ext := strings.ToLower(filepath.Ext(header.Filename))
-	if strings.ContainsAny(ext, `/\`) || strings.ContainsRune(ext, '\x00') {
-		ext = ""
-	}
-	fileName := fmt.Sprintf("%s%s", id.NewShort(), ext)
-	filePath := filepath.Join(dir, fileName)
+	return saveUploadImage(file, header, dir, oldImage, category, uploadDir)
+}
 
-	dst, err := os.OpenFile(filePath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+func saveUploadImage(file io.Reader, header *multipart.FileHeader, dir string, oldImage string, category string, uploadDir string) (string, bool, error) {
+	if header.Size > maxProfileImageBytes {
+		return "", false, ErrUploadImageTooLarge
+	}
+	data, err := io.ReadAll(io.LimitReader(file, maxProfileImageBytes+1))
 	if err != nil {
 		return "", false, err
 	}
-
-	if _, err := io.Copy(dst, file); err != nil {
-		dst.Close()
-		os.Remove(filePath)
+	if int64(len(data)) > maxProfileImageBytes {
+		return "", false, ErrUploadImageTooLarge
+	}
+	encoded, err := encodeUploadJPEG(data, uploadImageMaxDimension)
+	if err != nil {
 		return "", false, err
 	}
-	if err := dst.Close(); err != nil {
-		os.Remove(filePath)
+	fileName, err := writeUploadJPEG(dir, encoded)
+	if err != nil {
 		return "", false, err
 	}
 
@@ -210,6 +230,46 @@ func SaveUploadedImage(r *http.Request, field string, uploadDir string, oldImage
 		publicPath = "/static/uploads/" + path.Join(category, fileName)
 	}
 	return publicPath, true, nil
+}
+
+func encodeUploadJPEG(data []byte, maxDimension int) ([]byte, error) {
+	config, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || config.Width <= 0 || config.Height <= 0 {
+		return nil, ErrInvalidUploadImage
+	}
+	if int64(config.Width)*int64(config.Height) > maxProfileImagePixels {
+		return nil, ErrUploadImageTooLarge
+	}
+	source, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, ErrInvalidUploadImage
+	}
+
+	bounds := source.Bounds()
+	width, height := bounds.Dx(), bounds.Dy()
+	if width <= 0 || height <= 0 {
+		return nil, ErrInvalidUploadImage
+	}
+	targetWidth, targetHeight := width, height
+	if maxDimension > 0 && (width > maxDimension || height > maxDimension) {
+		scale := float64(maxDimension) / float64(max(width, height))
+		targetWidth = max(1, int(math.Round(float64(width)*scale)))
+		targetHeight = max(1, int(math.Round(float64(height)*scale)))
+	}
+
+	processed := image.NewRGBA(image.Rect(0, 0, targetWidth, targetHeight))
+	stddraw.Draw(processed, processed.Bounds(), image.White, image.Point{}, stddraw.Src)
+	if targetWidth == width && targetHeight == height {
+		stddraw.Draw(processed, processed.Bounds(), source, bounds.Min, stddraw.Over)
+	} else {
+		xdraw.CatmullRom.Scale(processed, processed.Bounds(), source, bounds, xdraw.Over, nil)
+	}
+
+	var encoded bytes.Buffer
+	if err := jpeg.Encode(&encoded, processed, &jpeg.Options{Quality: uploadImageJPEGQuality}); err != nil {
+		return nil, err
+	}
+	return encoded.Bytes(), nil
 }
 
 func saveProfileImage(file io.Reader, header *multipart.FileHeader, dir string, oldImage string, uploadDir string) (string, bool, error) {
@@ -227,7 +287,7 @@ func saveProfileImage(file io.Reader, header *multipart.FileHeader, dir string, 
 	if err != nil {
 		return "", false, err
 	}
-	fileName, err := writeProfileJPEG(dir, encoded)
+	fileName, err := writeUploadJPEG(dir, encoded)
 	if err != nil {
 		return "", false, err
 	}
@@ -273,12 +333,12 @@ func encodeProfileJPEG(data []byte) ([]byte, error) {
 	return encoded.Bytes(), nil
 }
 
-func writeProfileJPEG(dir string, encoded []byte) (string, error) {
+func writeUploadJPEG(dir string, encoded []byte) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
 	fileName := id.NewUUID() + ".jpg"
-	temp, err := os.CreateTemp(dir, ".profile-*.tmp")
+	temp, err := os.CreateTemp(dir, ".upload-*.tmp")
 	if err != nil {
 		return "", err
 	}
@@ -375,7 +435,7 @@ func migrateProfileImage(imagePath string) (string, bool, error) {
 	if err != nil {
 		return "", false, err
 	}
-	fileName, err := writeProfileJPEG(filepath.Join(configuredUploadsRoot(), "user"), encoded)
+	fileName, err := writeUploadJPEG(filepath.Join(configuredUploadsRoot(), "user"), encoded)
 	if err != nil {
 		return "", false, err
 	}

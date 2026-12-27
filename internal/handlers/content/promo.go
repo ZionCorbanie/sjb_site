@@ -105,8 +105,8 @@ func (h *PromoHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 		handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, promotemplates.PromoCommentError("Reactie mag niet leeg zijn"))
 		return
 	}
-	if utf8.RuneCountInString(content) > 255 {
-		handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, promotemplates.PromoCommentError("Reactie mag maximaal 255 tekens bevatten."))
+	if utf8.RuneCountInString(content) > 128 {
+		handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, promotemplates.PromoCommentError("Reactie mag maximaal 128 tekens bevatten."))
 		return
 	}
 

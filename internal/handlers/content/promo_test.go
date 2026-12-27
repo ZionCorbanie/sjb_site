@@ -253,9 +253,16 @@ func TestPromoCommentListAndCreate(t *testing.T) {
 
 	longRec := httptest.NewRecorder()
 	handler.CreateComment(longRec, promoRequest(http.MethodPost, "/promo/4/comments",
-		url.Values{"content": {strings.Repeat("a", 256)}}, map[string]string{"promoId": "4"}, user))
-	if longRec.Code != http.StatusBadRequest || !strings.Contains(longRec.Body.String(), "maximaal 255") {
+		url.Values{"content": {strings.Repeat("a", 129)}}, map[string]string{"promoId": "4"}, user))
+	if longRec.Code != http.StatusBadRequest || !strings.Contains(longRec.Body.String(), "maximaal 128") {
 		t.Fatalf("unexpected long comment response: status=%d body=%s", longRec.Code, longRec.Body.String())
+	}
+
+	exactRec := httptest.NewRecorder()
+	handler.CreateComment(exactRec, promoRequest(http.MethodPost, "/promo/4/comments",
+		url.Values{"content": {strings.Repeat("a", 128)}}, map[string]string{"promoId": "4"}, user))
+	if exactRec.Code != http.StatusOK {
+		t.Fatalf("128 character comment status = %d, want 200: %s", exactRec.Code, exactRec.Body.String())
 	}
 
 	missingPromoRec := httptest.NewRecorder()
