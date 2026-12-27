@@ -87,7 +87,7 @@ func TestDefaultSidebarIncludesTodayWidget(t *testing.T) {
 		`hx-get="/vandaag"`,
 		`hx-swap="outerHTML"`,
 		`hx-trigger="load"`,
-		"Vandaag bij Sint Jansbrug",
+		"Vandaag bij SJB",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in default sidebar", want)

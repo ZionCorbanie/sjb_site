@@ -83,7 +83,7 @@ func TestTodayShowsMenuOpeningStatusAndUpcomingEvents(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		`id="vandaag"`,
-		"Vandaag bij Sint Jansbrug",
+		"Vandaag bij SJB",
 		"Goedemiddag",
 		"maandag 28 december 2026",
 		"Stamppot",

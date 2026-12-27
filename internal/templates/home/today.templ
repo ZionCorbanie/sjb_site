@@ -7,7 +7,7 @@ templ TodaySkeleton() {
 		<div class="flex items-center gap-3 py-2">
 			<span class="size-6 animate-spin text-red-600 icon-[line-md--loading-loop]" aria-hidden="true"></span>
 			<div>
-				<h2 class="text-xl font-medium text-red-700">Vandaag bij Sint Jansbrug</h2>
+				<h2 class="text-xl font-medium text-red-700">Vandaag bij SJB</h2>
 				<p class="text-sm text-neutral-500">Dagoverzicht laden...</p>
 			</div>
 		</div>
@@ -17,7 +17,7 @@ templ TodaySkeleton() {
 templ Today(view TodayView) {
 	<section id="vandaag" class="w-full" hx-get="/vandaag" hx-swap="outerHTML" hx-trigger="every 5m">
 		<div class="border-b border-stone-200 pb-3">
-			<h2 class="text-xl font-medium text-red-700">Vandaag bij Sint Jansbrug</h2>
+			<h2 class="text-xl font-medium text-red-700">Vandaag bij SJB</h2>
 			<p class="text-sm text-neutral-600">{ view.Greeting } · { view.DateLabel }</p>
 		</div>
 		<div class="divide-y divide-stone-200">

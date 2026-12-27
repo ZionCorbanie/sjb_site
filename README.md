@@ -202,9 +202,9 @@ Aanmeldingen, reacties en herinneringen staan in `calendar_attendances`, `calend
 
 Achtergrondtaak: leden die **Ik ga** of **Misschien** hebben gekozen, ontvangen twee e-mails: de dag ervoor (zodra een activiteit binnen 24 uur begint) en nog een keer binnen 4 uur voor aanvang. Elke herinnering wordt per activiteit, lid en soort vastgelegd, zodat iemand niet dubbel gemaild wordt. De taak gebruikt dezelfde mailer als de afschrijfmap en controleert elke minuut.
 
-## Vandaag bij Sint Jansbrug
+## Vandaag bij SJB
 
-Het dagoverzicht **Vandaag bij Sint Jansbrug** staat niet op de homepagina (daar staan al de vaste widgets), maar in de zijbalk van de Webalmanak-pagina's voor leden en groepen. Het blok wordt via HTMX geladen (`/vandaag`) en ververst zichzelf elke vijf minuten. Het toont:
+Het dagoverzicht **Vandaag bij SJB** staat niet op de homepagina (daar staan al de vaste widgets), maar in de zijbalk van de Webalmanak-pagina's voor leden en groepen. Het blok wordt via HTMX geladen (`/vandaag`) en ververst zichzelf elke vijf minuten. Het toont:
 
 * een begroeting en de datum van vandaag;
 * het eettafel-menu van vandaag (basis, vlees, vega en toe) of een nette melding als er geen menu bekend is;
