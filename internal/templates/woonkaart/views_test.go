@@ -105,6 +105,10 @@ func TestPublicPageRendersMapAndData(t *testing.T) {
 	for _, want := range []string{
 		`id="woonkaart"`,
 		`data-woonkaart-theme="light"`,
+		`id="woonkaart-map-theme"`,
+		`feColorMatrix`,
+		`flood-color="#d4d4d4"`,
+		`flood-color="#c7d5db"`,
 		`data-woonkaart-points=`,
 		`aria-describedby="woonkaart-zoom-hint"`,
 		`id="woonkaart-zoom-hint"`,
@@ -156,12 +160,28 @@ func TestWoonkaartUsesLightThemeAndCtrlWheelZoom(t *testing.T) {
 	cssSource := string(css)
 	for _, want := range []string{
 		".woonkaart-map .leaflet-tile-pane",
-		"filter: grayscale(0.55) saturate(0.85) brightness(1.08) contrast(0.88);",
+		`filter: url("#woonkaart-map-theme");`,
 		".woonkaart-map .leaflet-control-zoom",
 		".woonkaart-map .leaflet-control-attribution",
 	} {
 		if !strings.Contains(cssSource, want) {
 			t.Fatalf("expected %q in input.css", want)
+		}
+	}
+
+	templateSource, err := os.ReadFile("public.templ")
+	if err != nil {
+		t.Fatalf("read public.templ: %v", err)
+	}
+	for _, want := range []string{
+		`id="woonkaart-map-theme"`,
+		`type="saturate" values="0"`,
+		`flood-color="#ffffff"`,
+		`flood-color="#d4d4d4"`,
+		`flood-color="#c7d5db"`,
+	} {
+		if !strings.Contains(string(templateSource), want) {
+			t.Fatalf("expected %q in woonkaart template", want)
 		}
 	}
 }

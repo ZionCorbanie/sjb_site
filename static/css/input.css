@@ -132,13 +132,14 @@
 .woonkaart-map {
   z-index: 0;
   isolation: isolate;
-  background-color: #f5f5f4;
+  background-color: #eeeeee;
   font-family: inherit;
 }
 
 .woonkaart-map .leaflet-tile-pane {
-  /* Maakt land vrijwel wit/lichtgrijs en houdt water licht blauwgrijs. */
-  filter: grayscale(0.55) saturate(0.85) brightness(1.08) contrast(0.88);
+  /* Maakt van de kaart wit/grijs met blauwgrijs water: geen geel, groen of rood. */
+  filter: grayscale(1) contrast(0.92) brightness(1.08);
+  filter: url("#woonkaart-map-theme");
 }
 
 .woonkaart-map .leaflet-control-zoom {

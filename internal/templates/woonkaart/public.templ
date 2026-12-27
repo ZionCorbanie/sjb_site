@@ -7,6 +7,42 @@ import (
 templ PublicPage(view PublicPageView) {
 	@templates.ContentLayout("Woonkaart", "Waar Sint Jansbruggers wonen en waar de verenigingshuizen en ambassadeurshuizen van Sint Jansbrug te vinden zijn.", "/static/img/delft_background.jpg") {
 		<div class="space-y-6" data-woonkaart-root>
+			<svg width="0" height="0" class="pointer-events-none absolute" aria-hidden="true" focusable="false">
+				<defs>
+					<filter id="woonkaart-map-theme" color-interpolation-filters="sRGB">
+						<feColorMatrix in="SourceGraphic" type="saturate" values="0" result="grayscale"/>
+						<feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  30 0 -30 0 -0.8" result="buildingMask"/>
+						<feFlood flood-color="#ffffff" result="white"/>
+						<feComposite in="white" in2="buildingMask" operator="in" result="buildingOverlay"/>
+						<feMerge result="lightBase">
+							<feMergeNode in="grayscale"/>
+							<feMergeNode in="buildingOverlay"/>
+						</feMerge>
+						<feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  10 0 -10 0 -1.1" result="coloredRoadMask"/>
+						<feFlood flood-color="#d4d4d4" result="roadGray"/>
+						<feComposite in="roadGray" in2="coloredRoadMask" operator="in" result="coloredRoadOverlay"/>
+						<feMerge result="withoutColoredRoads">
+							<feMergeNode in="lightBase"/>
+							<feMergeNode in="coloredRoadOverlay"/>
+						</feMerge>
+						<feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  4.252 14.304 1.444 0 -18.6" result="whiteRoadMask"/>
+						<feFlood flood-color="#d4d4d4" result="whiteRoadGray"/>
+						<feComposite in="whiteRoadGray" in2="whiteRoadMask" operator="in" result="whiteRoadOverlay"/>
+						<feMerge result="withRoads">
+							<feMergeNode in="withoutColoredRoads"/>
+							<feMergeNode in="whiteRoadOverlay"/>
+						</feMerge>
+						<feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -8 0 8 0 -0.5" result="waterMask"/>
+						<feFlood flood-color="#c7d5db" result="waterColor"/>
+						<feComposite in="waterColor" in2="waterMask" operator="in" result="waterOverlay"/>
+						<feMerge>
+							<feMergeNode in="withRoads"/>
+							<feMergeNode in="waterOverlay"/>
+						</feMerge>
+					</filter>
+				</defs>
+			</svg>
+
 			<div class="flex flex-wrap items-start justify-between gap-4">
 				<div class="min-w-0">
 					<h2 class="text-2xl text-secondary-600">Leden en huizen in Delft</h2>
