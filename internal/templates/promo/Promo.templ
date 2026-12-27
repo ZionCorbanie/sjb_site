@@ -11,8 +11,8 @@ import (
 )
 
 templ Prikbord(promos *[]store.Promo) {
-	<div class="relative mb-5 w-full overflow-hidden rounded-xl bg-white shadow-xl md:w-80" data-promo-carousel>
-		<div class="flex items-center justify-between gap-2 px-3 py-2">
+	<div class="relative mb-5 flex h-80 w-full flex-col overflow-hidden rounded-xl bg-white shadow-xl md:w-80" data-promo-carousel>
+		<div class="flex flex-none items-center justify-between gap-2 px-3 py-2">
 			<h2 class="text-xl font-medium text-red-700">Promoties</h2>
 			if promos != nil && len(*promos) > 1 {
 				<div class="flex items-center gap-1">
@@ -30,7 +30,7 @@ templ Prikbord(promos *[]store.Promo) {
 		if promos != nil && len(*promos) > 0 {
 			<div
 				data-promo-track
-				class="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain scroll-smooth no-scrollbar"
+				class="flex min-h-0 w-full flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain scroll-smooth no-scrollbar"
 				tabindex="0"
 				aria-label="Promoties"
 			>
@@ -38,13 +38,13 @@ templ Prikbord(promos *[]store.Promo) {
 					<button
 						type="button"
 						data-promo-slide
-						class="group relative block aspect-[16/10] min-w-full shrink-0 snap-start overflow-hidden text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-red-600"
+						class="group relative block h-full w-full min-w-0 shrink-0 basis-full snap-start overflow-hidden text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-red-600"
 						hx-get={ fmt.Sprintf("/promo/%d", promo.ID) }
 						hx-target="body"
 						hx-swap="beforeend"
 						aria-label={ fmt.Sprintf("Open promo: %s", promo.Title) }
 					>
-						<img src={ promo.Image } class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" alt={ promo.Title }/>
+						<img src={ promo.Image } class="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" alt={ promo.Title }/>
 						<span class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent px-3 pb-2.5 pt-10">
 							<span class="block text-base font-semibold leading-snug text-white drop-shadow-sm">{ promo.Title }</span>
 						</span>
@@ -52,10 +52,10 @@ templ Prikbord(promos *[]store.Promo) {
 				}
 			</div>
 			if len(*promos) > 1 {
-				<p class="px-3 pb-2 pt-1 text-center text-[11px] text-neutral-500 md:hidden">Veeg om meer promo's te bekijken</p>
+				<p class="flex-none px-3 pb-2 pt-1 text-center text-[11px] text-neutral-500 md:hidden">Veeg om meer promo's te bekijken</p>
 			}
 		} else {
-			<div class="flex h-48 items-center justify-center px-4 text-sm text-neutral-500">Geen actieve promoties</div>
+			<div class="flex min-h-0 flex-1 items-center justify-center px-4 text-sm text-neutral-500">Geen actieve promoties</div>
 		}
 	</div>
 }

@@ -66,8 +66,10 @@ func TestPrikbordRendersAllPromosWithTitleAndScrollableTrack(t *testing.T) {
 	for _, want := range []string{
 		`data-promo-carousel`,
 		`data-promo-track`,
+		`h-80`,
 		`overflow-x-auto`,
 		`snap-x`,
+		`basis-full`,
 		`data-promo-slide`,
 		`data-promo-prev`,
 		`data-promo-next`,
