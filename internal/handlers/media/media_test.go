@@ -164,13 +164,14 @@ func (e *recordingMediaEnqueuer) has(directory string) bool {
 }
 
 type mediaTestFixture struct {
-	root     string
-	service  *mediafiles.Service
-	albums   *fakeMediaAlbumStore
-	activity *recordingMediaActivityStore
-	enqueuer *recordingMediaEnqueuer
-	handler  *Handler
-	manage   *ManageHandler
+	root      string
+	service   *mediafiles.Service
+	albums    *fakeMediaAlbumStore
+	reactions *fakeMediaReactionStore
+	activity  *recordingMediaActivityStore
+	enqueuer  *recordingMediaEnqueuer
+	handler   *Handler
+	manage    *ManageHandler
 }
 
 func newMediaTestFixture(t *testing.T, albums ...store.MediaAlbum) *mediaTestFixture {
@@ -185,21 +186,25 @@ func newMediaTestFixture(t *testing.T, albums ...store.MediaAlbum) *mediaTestFix
 		t.Fatalf("NewService: %v", err)
 	}
 	albumStore := newFakeMediaAlbumStore(albums...)
+	reactions := newFakeMediaReactionStore()
 	activity := &recordingMediaActivityStore{}
 	enqueuer := &recordingMediaEnqueuer{}
 	return &mediaTestFixture{
-		root:     root,
-		service:  service,
-		albums:   albumStore,
-		activity: activity,
-		enqueuer: enqueuer,
+		root:      root,
+		service:   service,
+		albums:    albumStore,
+		reactions: reactions,
+		activity:  activity,
+		enqueuer:  enqueuer,
 		handler: NewHandler(HandlerParams{
-			AlbumStore: albumStore,
-			Files:      service,
-			Processor:  enqueuer,
+			AlbumStore:    albumStore,
+			ReactionStore: reactions,
+			Files:         service,
+			Processor:     enqueuer,
 		}),
 		manage: NewManageHandler(ManageHandlerParams{
 			AlbumStore:    albumStore,
+			ReactionStore: reactions,
 			Files:         service,
 			ActivityStore: activity,
 			Processor:     enqueuer,

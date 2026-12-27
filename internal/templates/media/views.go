@@ -9,13 +9,21 @@ import (
 )
 
 type AlbumCardView struct {
-	ID           uint
-	Name         string
-	ThumbnailURL string
-	Date         time.Time
-	DateLabel    string
-	MediaCount   string
-	IsDraft      bool
+	ID            uint
+	Name          string
+	ThumbnailURL  string
+	Date          time.Time
+	DateLabel     string
+	MediaCount    string
+	ReactionCount int
+	IsDraft       bool
+}
+
+type ReactionOptionView struct {
+	Emoji  string
+	Label  string
+	Count  int
+	Active bool
 }
 
 type PhotosView struct {
@@ -24,11 +32,13 @@ type PhotosView struct {
 }
 
 type AlbumItemView struct {
-	Name         string
-	URL          string
-	ThumbnailURL string
-	ViewerURL    string
-	IsVideo      bool
+	Name            string
+	URL             string
+	ThumbnailURL    string
+	ViewerURL       string
+	IsVideo         bool
+	ReactionTotal   int
+	ReactionSummary store.MediaReactionSummary
 }
 
 type AlbumView struct {
@@ -43,14 +53,18 @@ type AlbumView struct {
 }
 
 type MediaViewerView struct {
-	Name          string
-	FullURL       string
-	DisplayURL    string
-	ThumbnailURL  string
-	IsVideo       bool
-	PrevURL       string
-	NextURL       string
-	PositionLabel string
+	Name            string
+	Filename        string
+	FullURL         string
+	DisplayURL      string
+	ThumbnailURL    string
+	IsVideo         bool
+	PrevURL         string
+	NextURL         string
+	PositionLabel   string
+	ReactionAction  string
+	ReactionTotal   int
+	ReactionOptions []ReactionOptionView
 }
 
 type AdminAlbumFileView struct {
@@ -147,4 +161,43 @@ func ThumbnailOrDefault(url string) string {
 		return "/static/img/placeholder-group.png"
 	}
 	return url
+}
+
+var mediaReactionLabels = map[string]string{
+	"❤️": "Vind ik leuk",
+	"😂":  "Grappig",
+	"🔥":  "Vet",
+	"👍":  "Mooi",
+}
+
+func BuildReactionOptions(summary store.MediaReactionSummary) []ReactionOptionView {
+	options := make([]ReactionOptionView, 0, len(store.MediaReactionEmojis))
+	for _, emoji := range store.MediaReactionEmojis {
+		label := mediaReactionLabels[emoji]
+		if label == "" {
+			label = emoji
+		}
+		options = append(options, ReactionOptionView{
+			Emoji:  emoji,
+			Label:  label,
+			Count:  summary.Counts[emoji],
+			Active: summary.UserReaction == emoji,
+		})
+	}
+	return options
+}
+
+func ReactionCountLabel(count int) string {
+	if count == 1 {
+		return "1 reactie"
+	}
+	return fmt.Sprintf("%d reacties", count)
+}
+
+func reactionButtonClass(active bool) string {
+	base := "inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-sm transition-colors"
+	if active {
+		return base + " bg-white text-neutral-900 shadow-sm"
+	}
+	return base + " bg-white/10 text-white hover:bg-white/20"
 }

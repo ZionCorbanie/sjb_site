@@ -288,9 +288,10 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 // All routes inherit the LoggedIn middleware of registerMemberRoutes.
 func registerMediaRoutes(r chi.Router, d routerDeps) {
 	mediaHandler := mediahandler.NewHandler(mediahandler.HandlerParams{
-		AlbumStore: d.stores.mediaAlbums,
-		Files:      d.mediaFiles,
-		Processor:  d.mediaProcessor,
+		AlbumStore:    d.stores.mediaAlbums,
+		ReactionStore: d.stores.mediaReactions,
+		Files:         d.mediaFiles,
+		Processor:     d.mediaProcessor,
 	})
 	musicHandler := musichandler.NewHandler(musichandler.HandlerParams{
 		MusicStore: d.stores.music,
@@ -298,6 +299,7 @@ func registerMediaRoutes(r chi.Router, d routerDeps) {
 	})
 	manageHandler := mediahandler.NewManageHandler(mediahandler.ManageHandlerParams{
 		AlbumStore:    d.stores.mediaAlbums,
+		ReactionStore: d.stores.mediaReactions,
 		Files:         d.mediaFiles,
 		ActivityStore: d.stores.activity,
 		Processor:     d.mediaProcessor,
@@ -323,6 +325,7 @@ func registerMediaRoutes(r chi.Router, d routerDeps) {
 		r.Get("/bestand/{albumId}/*", mediaHandler.File)
 		r.Get("/thumbnail/{albumId}/{thumbnail}", mediaHandler.Thumbnail)
 		r.Get("/foto/{albumId}/*", mediaHandler.Viewer)
+		r.Post("/reactie/{albumId}", mediaHandler.React)
 
 		r.Route("/bromtol", func(r chi.Router) {
 			r.Get("/", bromtolHandler.List)

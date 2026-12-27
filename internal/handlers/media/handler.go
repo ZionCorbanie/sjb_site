@@ -51,22 +51,25 @@ func mediaContentType(filename string) string {
 }
 
 type Handler struct {
-	albumStore store.MediaAlbumStore
-	files      *mediafiles.Service
-	processor  mediafiles.AlbumEnqueuer
+	albumStore    store.MediaAlbumStore
+	reactionStore store.MediaReactionStore
+	files         *mediafiles.Service
+	processor     mediafiles.AlbumEnqueuer
 }
 
 type HandlerParams struct {
-	AlbumStore store.MediaAlbumStore
-	Files      *mediafiles.Service
-	Processor  mediafiles.AlbumEnqueuer
+	AlbumStore    store.MediaAlbumStore
+	ReactionStore store.MediaReactionStore
+	Files         *mediafiles.Service
+	Processor     mediafiles.AlbumEnqueuer
 }
 
 func NewHandler(params HandlerParams) *Handler {
 	return &Handler{
-		albumStore: params.AlbumStore,
-		files:      params.Files,
-		processor:  params.Processor,
+		albumStore:    params.AlbumStore,
+		reactionStore: params.ReactionStore,
+		files:         params.Files,
+		processor:     params.Processor,
 	}
 }
 
@@ -248,6 +251,30 @@ func albumItems(album *store.MediaAlbum, manifest *mediafiles.Manifest, files []
 	return items
 }
 
+func reactionActionURL(albumID uint) string {
+	return fmt.Sprintf("/media/reactie/%d", albumID)
+}
+
+func (h *Handler) albumItemsWithReactions(album *store.MediaAlbum, manifest *mediafiles.Manifest, files []mediafiles.File, userID uint) ([]mediatemplates.AlbumItemView, error) {
+	items := albumItems(album, manifest, files)
+	if h.reactionStore == nil {
+		return items, nil
+	}
+	summaries, err := h.reactionStore.GetReactionSummaries(album.ID, userID)
+	if err != nil {
+		return nil, err
+	}
+	for index := range items {
+		summary := summaries[items[index].Name]
+		items[index].ReactionSummary = summary
+		items[index].ReactionTotal = summary.Total
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		return items[i].ReactionTotal > items[j].ReactionTotal
+	})
+	return items, nil
+}
+
 func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
 	handlers.RenderTemplate(w, r, mediatemplates.IndexPage())
 }
@@ -259,6 +286,19 @@ func (h *Handler) Photos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	canManage := canManageAlbums(r)
+	albumIDs := make([]uint, 0, len(*albums))
+	for _, album := range *albums {
+		albumIDs = append(albumIDs, album.ID)
+	}
+	reactionCounts := map[uint]int{}
+	if h.reactionStore != nil {
+		loaded, err := h.reactionStore.GetAlbumReactionCounts(albumIDs)
+		if err != nil {
+			http.Error(w, "Error getting media reactions", http.StatusInternalServerError)
+			return
+		}
+		reactionCounts = loaded
+	}
 	cards := make([]mediatemplates.AlbumCardView, 0, len(*albums))
 	for _, album := range *albums {
 		if !album.Published && !canManage {
@@ -273,13 +313,14 @@ func (h *Handler) Photos(w http.ResponseWriter, r *http.Request) {
 		}
 		photos, videos, date := albumStats(manifest, files, album.Date)
 		cards = append(cards, mediatemplates.AlbumCardView{
-			ID:           album.ID,
-			Name:         album.Name,
-			ThumbnailURL: mediatemplates.ThumbnailOrDefault(albumThumbnailURL(album, manifest, files)),
-			Date:         date,
-			DateLabel:    mediatemplates.DateLabel(date),
-			MediaCount:   mediatemplates.MediaCountLabel(photos, videos),
-			IsDraft:      !album.Published,
+			ID:            album.ID,
+			Name:          album.Name,
+			ThumbnailURL:  mediatemplates.ThumbnailOrDefault(albumThumbnailURL(album, manifest, files)),
+			Date:          date,
+			DateLabel:     mediatemplates.DateLabel(date),
+			MediaCount:    mediatemplates.MediaCountLabel(photos, videos),
+			ReactionCount: reactionCounts[album.ID],
+			IsDraft:       !album.Published,
 		})
 	}
 	sort.SliceStable(cards, func(i, j int) bool {
@@ -321,7 +362,15 @@ func (h *Handler) Album(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := albumItems(album, manifest, files)
+	userID := uint(0)
+	if user := middleware.GetUser(r.Context()); user != nil {
+		userID = user.ID
+	}
+	items, err := h.albumItemsWithReactions(album, manifest, files, userID)
+	if err != nil {
+		http.Error(w, "Error getting media reactions", http.StatusInternalServerError)
+		return
+	}
 	photos, videos, date := albumStats(manifest, files, album.Date)
 	thumbnailURL := albumThumbnailURL(*album, manifest, files)
 	banner := thumbnailURL
@@ -410,13 +459,23 @@ func (h *Handler) Viewer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	userID := uint(0)
+	if user := middleware.GetUser(r.Context()); user != nil {
+		userID = user.ID
+	}
 	var prevURL, nextURL, positionLabel string
+	var viewerSummary store.MediaReactionSummary
 	if indexErr == nil {
-		items := albumItems(album, manifest, files)
+		items, err := h.albumItemsWithReactions(album, manifest, files, userID)
+		if err != nil {
+			slog.Warn("Media-reacties laden voor viewer mislukt", slog.Uint64("album_id", uint64(albumID)), slog.Any("err", err))
+			items = albumItems(album, manifest, files)
+		}
 		for index, item := range items {
 			if item.Name != filename {
 				continue
 			}
+			viewerSummary = item.ReactionSummary
 			positionLabel = fmt.Sprintf("%d / %d", index+1, len(items))
 			if len(items) > 1 {
 				prevURL = items[(index-1+len(items))%len(items)].ViewerURL
@@ -427,15 +486,93 @@ func (h *Handler) Viewer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	handlers.RenderTemplate(w, r, mediatemplates.MediaViewer(mediatemplates.MediaViewerView{
-		Name:          filename,
-		FullURL:       fullURL,
-		DisplayURL:    displayURL,
-		ThumbnailURL:  thumbnailURL,
-		IsVideo:       kind == mediafiles.FileKindVideo,
-		PrevURL:       prevURL,
-		NextURL:       nextURL,
-		PositionLabel: positionLabel,
+		Name:            filename,
+		Filename:        filename,
+		FullURL:         fullURL,
+		DisplayURL:      displayURL,
+		ThumbnailURL:    thumbnailURL,
+		IsVideo:         kind == mediafiles.FileKindVideo,
+		PrevURL:         prevURL,
+		NextURL:         nextURL,
+		PositionLabel:   positionLabel,
+		ReactionAction:  reactionActionURL(album.ID),
+		ReactionTotal:   viewerSummary.Total,
+		ReactionOptions: mediatemplates.BuildReactionOptions(viewerSummary),
 	}))
+}
+
+func (h *Handler) React(w http.ResponseWriter, r *http.Request) {
+	if h.reactionStore == nil {
+		http.Error(w, "Reacties zijn niet beschikbaar", http.StatusInternalServerError)
+		return
+	}
+	albumID, err := handlers.ParsePathID(r, "albumId")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	album, err := h.albumStore.GetAlbum(albumID)
+	if err != nil {
+		http.Error(w, "Error getting media album", http.StatusInternalServerError)
+		return
+	}
+	if album == nil || !canViewAlbum(r, album) {
+		http.NotFound(w, r)
+		return
+	}
+	user := middleware.GetUser(r.Context())
+	if user == nil {
+		http.Error(w, "Not authorized", http.StatusUnauthorized)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Ongeldig formulier", http.StatusBadRequest)
+		return
+	}
+	filename, err := mediafiles.NormalizeMediaFilename(strings.TrimSpace(r.FormValue("filename")))
+	if err != nil {
+		http.Error(w, "Ongeldig mediabestand", http.StatusBadRequest)
+		return
+	}
+	emoji := strings.TrimSpace(r.FormValue("emoji"))
+	if !store.ValidMediaReactionEmoji(emoji) {
+		http.Error(w, "Ongeldige reactie", http.StatusBadRequest)
+		return
+	}
+	file, _, err := h.files.OpenFile(album.Directory, filename)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	file.Close()
+
+	summaries, err := h.reactionStore.GetReactionSummaries(album.ID, user.ID)
+	if err != nil {
+		http.Error(w, "Error getting media reactions", http.StatusInternalServerError)
+		return
+	}
+	summary := summaries[filename]
+	if summary.UserReaction == emoji {
+		err = h.reactionStore.RemoveReaction(album.ID, filename, user.ID)
+	} else {
+		err = h.reactionStore.SetReaction(album.ID, filename, user.ID, emoji)
+	}
+	if err != nil {
+		http.Error(w, "Error saving media reaction", http.StatusInternalServerError)
+		return
+	}
+	summaries, err = h.reactionStore.GetReactionSummaries(album.ID, user.ID)
+	if err != nil {
+		http.Error(w, "Error getting media reactions", http.StatusInternalServerError)
+		return
+	}
+	summary = summaries[filename]
+	handlers.RenderTemplate(w, r, mediatemplates.MediaReactions(
+		reactionActionURL(album.ID),
+		filename,
+		mediatemplates.BuildReactionOptions(summary),
+		summary.Total,
+	))
 }
 
 func (h *Handler) Thumbnail(w http.ResponseWriter, r *http.Request) {

@@ -100,6 +100,7 @@ func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
 		"GET /media/bestand/{albumId}/*",
 		"GET /media/thumbnail/{albumId}/{thumbnail}",
 		"GET /media/foto/{albumId}/*",
+		"POST /media/reactie/{albumId}",
 		"GET /media/bromtol/",
 		"GET /media/bromtol/{bromtolId}/pdf",
 		"GET /media/bromtol/{bromtolId}/thumbnail",

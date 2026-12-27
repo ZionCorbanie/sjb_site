@@ -151,6 +151,12 @@ Voor de laadtijd van de site houdt de applicatie per album een gegenereerde map 
 
 De map `thumbnails/` is gereserveerd en wordt niet als album of mediabestand getoond. De indexering is incrementeel: bestaande manifestitems met geldige thumbnails en weergaveversies worden hergebruikt en niet opnieuw gerenderd. Alleen nieuwe of gewijzigde mediabestanden, ontbrekende rendities en hernoemde items worden verwerkt. Bij een nieuw album of zip-upload wordt de beginindexering op de achtergrond opgebouwd. Bij extra uploads worden alleen de nieuwe bestanden als wachtend item aan het manifest toegevoegd en op de achtergrond gerenderd. Bij hernoemen worden de bestaande thumbnail en weergaveversie naar de nieuwe hash verplaatst en wordt de bestandsnaam in het manifest bijgewerkt; alleen een ontbrekende renditie wordt nog gegenereerd. Bij verwijderen worden het manifestitem en de bijbehorende rendities direct opgeruimd. Alleen albumgegevens, publicatiestatus of de gekozen thumbnail opslaan start geen mediaverwerking. De periodieke controle (`MEDIA_SCAN_INTERVAL`, standaard `5m`) en de opstartcontrole vangen nieuwe of extern gewijzigde bestanden op en verwijderen verweesde rendities; zet `MEDIA_SCAN_INTERVAL` op `0` om periodiek herscannen uit te schakelen.
 
+### Reacties op media
+
+Leden kunnen in de viewer op een foto of video reageren met een van de vaste emoji's (❤️, 😂, 🔥 of 👍). Eén lid heeft per mediabestand één reactie: opnieuw op dezelfde emoji klikken haalt de reactie weg, een andere emoji kiest een nieuwe reactie. Reacties worden opgeslagen in `media_reactions`, gekoppeld aan album-ID en bestandsnaam.
+
+In het albumoverzicht `/media/fotos` staat achter het aantal media ook het totaal aantal reacties van dat album. Op de albumpagina zelf staan mediabestanden met reacties vooraan (gesorteerd op aantal reacties, daarna in de oorspronkelijke volgorde) en tonen ze een klein hartjesteller op de tegel. Bij het hernoemen of verwijderen van een mediabestand worden bijbehorende reacties bijgewerkt of opgeruimd.
+
 ### Publicatiestatus
 
 Albums hebben de status **concept** of **gepubliceerd**. Nieuwe en geüploade albums staan standaard op concept. Alleen gepubliceerde albums (en hun mediabestanden, thumbnails en viewer) zijn zichtbaar voor gewone leden; albumbeheerders en beheerders kunnen concepten bekijken met een duidelijke conceptmelding. In `/media/beheer` en op de album-bewerkpagina kan de status met een knop worden omgezet; in het albumformulier staat daarnaast een selectievakje **Gepubliceerd**.

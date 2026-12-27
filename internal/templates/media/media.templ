@@ -48,6 +48,13 @@ templ PhotosPage(view PhotosView) {
 									<span>·</span>
 								}
 								<span>{ album.MediaCount }</span>
+								if album.ReactionCount > 0 {
+									<span>·</span>
+									<span class="inline-flex items-center gap-1 font-medium text-red-600">
+										<span aria-hidden="true">❤️</span>
+										{ ReactionCountLabel(album.ReactionCount) }
+									</span>
+								}
 							</div>
 						</div>
 					</a>
@@ -98,6 +105,12 @@ templ AlbumPage(view AlbumView) {
 										<span class="flex size-12 items-center justify-center rounded-full bg-black/60 text-white">
 											<span class="size-8 icon-[material-symbols-light--play-arrow-rounded]"></span>
 										</span>
+									</span>
+								}
+								if item.ReactionTotal > 0 {
+									<span class="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-xs font-medium text-white backdrop-blur-sm">
+										<span aria-hidden="true">❤️</span>
+										{ fmt.Sprintf("%d", item.ReactionTotal) }
 									</span>
 								}
 							</div>
@@ -169,6 +182,9 @@ templ MediaViewer(view MediaViewerView) {
 			} else {
 				<img src={ view.DisplayURL } alt={ view.Name } class="max-h-[82vh] w-auto max-w-full rounded-xl object-contain"/>
 			}
+			<div class="mt-3 w-full">
+				@MediaReactions(view.ReactionAction, view.Filename, view.ReactionOptions, view.ReactionTotal)
+			</div>
 			<div class="mt-3 flex w-full flex-wrap items-center justify-between gap-3 text-sm text-white">
 				<span class="truncate">{ view.Name }</span>
 				<div class="flex items-center gap-4">
@@ -182,3 +198,35 @@ templ MediaViewer(view MediaViewerView) {
 	</div>
 }
 
+
+templ MediaReactions(action string, filename string, options []ReactionOptionView, total int) {
+	<div data-media-reactions class="flex flex-wrap items-center justify-center gap-2">
+		<form
+			class="flex flex-wrap items-center justify-center gap-1.5"
+			hx-post={ action }
+			hx-target="closest [data-media-reactions]"
+			hx-swap="outerHTML"
+		>
+			<input type="hidden" name="filename" value={ filename }/>
+			for _, option := range options {
+				<button
+					type="submit"
+					name="emoji"
+					value={ option.Emoji }
+					aria-pressed={ fmt.Sprintf("%t", option.Active) }
+					title={ option.Label }
+					aria-label={ option.Label }
+					class={ reactionButtonClass(option.Active) }
+				>
+					<span aria-hidden="true">{ option.Emoji }</span>
+					if option.Count > 0 {
+						<span class="text-xs font-medium tabular-nums">{ fmt.Sprintf("%d", option.Count) }</span>
+					}
+				</button>
+			}
+		</form>
+		if total > 0 {
+			<span class="text-xs text-white/70">{ ReactionCountLabel(total) }</span>
+		}
+	</div>
+}

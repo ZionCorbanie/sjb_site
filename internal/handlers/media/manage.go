@@ -27,6 +27,7 @@ const (
 
 type ManageHandler struct {
 	albumStore    store.MediaAlbumStore
+	reactionStore store.MediaReactionStore
 	files         *mediafiles.Service
 	activityStore store.ActivityStore
 	processor     mediafiles.AlbumEnqueuer
@@ -34,6 +35,7 @@ type ManageHandler struct {
 
 type ManageHandlerParams struct {
 	AlbumStore    store.MediaAlbumStore
+	ReactionStore store.MediaReactionStore
 	Files         *mediafiles.Service
 	ActivityStore store.ActivityStore
 	Processor     mediafiles.AlbumEnqueuer
@@ -42,6 +44,7 @@ type ManageHandlerParams struct {
 func NewManageHandler(params ManageHandlerParams) *ManageHandler {
 	return &ManageHandler{
 		albumStore:    params.AlbumStore,
+		reactionStore: params.ReactionStore,
 		files:         params.Files,
 		activityStore: params.ActivityStore,
 		processor:     params.Processor,
@@ -642,6 +645,11 @@ func (h *ManageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error deleting media album", http.StatusInternalServerError)
 		return
 	}
+	if h.reactionStore != nil {
+		if err := h.reactionStore.DeleteReactionsForAlbum(album.ID); err != nil {
+			slog.Warn("Media-reacties opruimen na verwijderen album mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
+		}
+	}
 	handlers.RecordActivity(h.activityStore, r, "media", "deleted", album.ID, fmt.Sprintf("Media-album “%s” verwijderd", album.Name))
 	http.Redirect(w, r, "/media/beheer?deleted=1", http.StatusSeeOther)
 }
@@ -1019,6 +1027,11 @@ func (h *ManageHandler) DeleteFile(w http.ResponseWriter, r *http.Request) {
 		slog.Warn("Manifest bijwerken na verwijderen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
 		h.enqueue(album.Directory)
 	}
+	if h.reactionStore != nil {
+		if err := h.reactionStore.DeleteReactionsForFile(album.ID, clean); err != nil {
+			slog.Warn("Media-reacties opruimen na verwijderen bestand mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
+		}
+	}
 
 	handlers.RecordActivity(h.activityStore, r, "media", "file_deleted", album.ID,
 		fmt.Sprintf("Bestand “%s” verwijderd uit Media-album “%s”", clean, album.Name))
@@ -1140,6 +1153,11 @@ func (h *ManageHandler) RenameFile(w http.ResponseWriter, r *http.Request) {
 	}
 	if needsProcessing {
 		h.enqueue(album.Directory)
+	}
+	if h.reactionStore != nil {
+		if err := h.reactionStore.RenameReactionsForFile(album.ID, oldClean, newClean); err != nil {
+			slog.Warn("Media-reacties bijwerken na hernoemen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
+		}
 	}
 
 	handlers.RecordActivity(h.activityStore, r, "media", "file_renamed", album.ID,
