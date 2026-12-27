@@ -61,5 +61,6 @@ func newAppStores(db *gorm.DB, passwordHash hash.PasswordHash) appStores {
 		downloads:     dbstore.NewDownloadStore(dbstore.DownloadStoreParams{DB: db}),
 		music:         dbstore.NewMusicStore(dbstore.MusicStoreParams{DB: db}),
 		afschrijf:     dbstore.NewAfschrijfStore(dbstore.AfschrijfStoreParams{DB: db}),
+		updates:       dbstore.NewUpdatesStore(dbstore.UpdatesStoreParams{DB: db}),
 	}
 }

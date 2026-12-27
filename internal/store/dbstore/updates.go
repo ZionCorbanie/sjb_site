@@ -26,7 +26,7 @@ func NewUpdatesStore(params UpdatesStoreParams) *UpdatesStore {
 // and music tracks since the given moment, newest first.
 func (s *UpdatesStore) GetUpdatesSince(since time.Time, limit int) ([]store.SiteUpdate, error) {
 	updates := []store.SiteUpdate{}
-	if since.IsZero() {
+	if s == nil || s.db == nil || since.IsZero() {
 		return updates, nil
 	}
 	if limit <= 0 {
