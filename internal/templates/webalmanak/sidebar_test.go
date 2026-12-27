@@ -30,14 +30,14 @@ func TestSidebarUserUsesCompactMemberList(t *testing.T) {
 			{ID: 8, FirstName: "Daan", LastName: "Visser", Username: "daan.visser"},
 		},
 	}
-	body := templatetest.Render(t, SidebarUserWithCohort(cohort))
+	body := templatetest.Render(t, SidebarUserWithMembers(cohort.Users))
 	for _, want := range []string{
 		`id="sidebar-leden"`,
 		`hx-post="/webalmanak/leden"`,
 		`hx-target="#sidebar-leden"`,
 		"compact",
 		"max-h-80",
-		"Jaarlaag 2026 · 2 leden",
+		"Willekeurige leden", "Andere leden",
 		"Emma Smit",
 		`href="/webalmanak/leden/7"`,
 		"Daan Visser",

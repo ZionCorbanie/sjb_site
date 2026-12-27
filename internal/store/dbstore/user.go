@@ -347,3 +347,15 @@ func (s *UserStore) DeleteUser(userId string) error {
 func (s *UserStore) UpdateLastSeen(userID uint, at time.Time) error {
 	return s.db.Model(&store.User{}).Where("id = ?", userID).Update("last_seen_at", at).Error
 }
+
+// GetRandomMembers returns a random sample of current members for the compact
+// member sidebar. It is not part of store.UserStore so small test stubs do not
+// need to implement it.
+func (s *UserStore) GetRandomMembers(limit int) ([]store.User, error) {
+	if limit <= 0 {
+		limit = 6
+	}
+	var users []store.User
+	err := s.db.Where("user_type = ?", "lid").Order("RAND()").Limit(limit).Find(&users).Error
+	return users, err
+}

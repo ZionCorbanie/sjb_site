@@ -211,7 +211,7 @@ Het dagoverzicht **Vandaag bij SJB** staat niet op de homepagina (daar staan al 
 * de komende activiteiten uit de agenda (maximaal vijf) met datum, tijd, locatie, gekoppelde groep en het aantal aanmeldingen. Klikken op een activiteit opent direct dezelfde agendapopup als in de agenda;
 * optioneel een willekeurige actieve promotie als aanklikbaar plaatje, als er promo's lopen.
 
-De kaart gebruikt dezelfde deelmantels als de rest van de site (menu, agenda, aanwezigheid) en is alleen zichtbaar voor ingelogde leden.
+De kaart gebruikt dezelfde deelmantels als de rest van de site (menu, agenda, aanwezigheid) en is alleen zichtbaar voor ingelogde leden. In dezelfde zijbalk staat een compacte ledenzoeker die een willekeurige set leden toont, met de knop **Andere leden** om een nieuwe set op te halen.
 
 ## Sinds je laatste bezoek
 

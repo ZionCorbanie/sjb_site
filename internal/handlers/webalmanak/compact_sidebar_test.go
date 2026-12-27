@@ -11,8 +11,9 @@ import (
 
 type compactSearchableUserStore struct {
 	*stubPublicUserStore
-	entries []store.DirectoryEntry
-	cohort  *store.UserCohort
+	entries       []store.DirectoryEntry
+	cohort        *store.UserCohort
+	randomMembers []store.User
 }
 
 func (s *compactSearchableUserStore) SearchDirectory(string) (*[]store.DirectoryEntry, error) {
@@ -21,6 +22,16 @@ func (s *compactSearchableUserStore) SearchDirectory(string) (*[]store.Directory
 
 func (s *compactSearchableUserStore) GetUsersByJaarlaag(int) (*store.UserCohort, error) {
 	return s.cohort, nil
+}
+
+func (s *compactSearchableUserStore) GetRandomMembers(int) ([]store.User, error) {
+	if s.randomMembers != nil {
+		return append([]store.User(nil), s.randomMembers...), nil
+	}
+	if s.cohort == nil {
+		return nil, nil
+	}
+	return append([]store.User(nil), s.cohort.Users...), nil
 }
 
 func compactSearchRequest(values string) *http.Request {
@@ -48,7 +59,7 @@ func TestUserSearchCompactReturnsCompactFragments(t *testing.T) {
 		t.Fatalf("status = %d, want 200", emptyRec.Code)
 	}
 	emptyBody := emptyRec.Body.String()
-	for _, want := range []string{"Jaarlaag 2026 · 1 lid", "Emma Smit", `href="/webalmanak/leden/7"`} {
+	for _, want := range []string{"Willekeurige leden", "Emma Smit", `href="/webalmanak/leden/7"`} {
 		if !strings.Contains(emptyBody, want) {
 			t.Fatalf("expected %q in compact cohort response, got %s", want, emptyBody)
 		}
@@ -70,5 +81,23 @@ func TestUserSearchCompactReturnsCompactFragments(t *testing.T) {
 	}
 	if strings.Contains(searchBody, "rounded-xl border-2") {
 		t.Fatalf("compact search response should not render large search cards")
+	}
+}
+
+func TestSidebarMembersUsesRandomProvider(t *testing.T) {
+	userStore := &compactSearchableUserStore{
+		stubPublicUserStore: &stubPublicUserStore{},
+		randomMembers: []store.User{
+			{ID: 11, FirstName: "Lotte", LastName: "de Vries", Username: "lotte"},
+			{ID: 12, FirstName: "Sanne", LastName: "Bakker", Username: "sanne.bakker"},
+		},
+	}
+	handler := NewUserHandler(UserHandlerParams{UserStore: userStore})
+	members, err := handler.sidebarMembers()
+	if err != nil {
+		t.Fatalf("sidebarMembers: %v", err)
+	}
+	if len(members) != 2 || members[0].ID != 11 || members[1].ID != 12 {
+		t.Fatalf("unexpected sidebar members: %+v", members)
 	}
 }

@@ -19,6 +19,12 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
+const sidebarMemberLimit = 6
+
+type randomMemberStore interface {
+	GetRandomMembers(limit int) ([]store.User, error)
+}
+
 type UserHandler struct {
 	userStore      store.UserStore
 	groupUserStore store.GroupUserStore
@@ -58,13 +64,18 @@ func (h *UserHandler) Search(w http.ResponseWriter, r *http.Request) {
 	search := strings.TrimSpace(r.FormValue("search"))
 	compact := strings.TrimSpace(r.FormValue("compact")) == "1"
 	if search == "" {
+		if compact {
+			members, err := h.sidebarMembers()
+			if err != nil {
+				http.Error(w, "Error getting users", http.StatusInternalServerError)
+				return
+			}
+			handlers.RenderTemplate(w, r, webalmanaktemplates.CompactMemberList(members))
+			return
+		}
 		cohort, err := h.userStore.GetUsersByJaarlaag(0)
 		if err != nil {
 			http.Error(w, "Error getting users", http.StatusInternalServerError)
-			return
-		}
-		if compact {
-			handlers.RenderTemplate(w, r, webalmanaktemplates.CompactCohortList(cohort))
 			return
 		}
 		handlers.RenderTemplate(w, r, webalmanaktemplates.DirectoryCohortList(cohort))
@@ -105,6 +116,17 @@ func (h *UserHandler) Jaarlaag(w http.ResponseWriter, r *http.Request) {
 	handlers.RenderTemplate(w, r, webalmanaktemplates.DirectoryCohortRow(cohort, index+1))
 }
 
+func (h *UserHandler) sidebarMembers() ([]store.User, error) {
+	if provider, ok := h.userStore.(randomMemberStore); ok {
+		return provider.GetRandomMembers(sidebarMemberLimit)
+	}
+	cohort, err := h.userStore.GetUsersByJaarlaag(0)
+	if err != nil || cohort == nil {
+		return nil, err
+	}
+	return cohort.Users, nil
+}
+
 func (h *UserHandler) Show(w http.ResponseWriter, r *http.Request) {
 	userID := chi.URLParam(r, "userId")
 	user, err := h.userStore.GetUserById(userID)
@@ -128,7 +150,7 @@ func (h *UserHandler) Show(w http.ResponseWriter, r *http.Request) {
 		groups = &visible
 	}
 
-	cohort, err := h.userStore.GetUsersByJaarlaag(0)
+	members, err := h.sidebarMembers()
 	if err != nil {
 		http.Error(w, "Error getting users", http.StatusInternalServerError)
 		return
@@ -136,7 +158,7 @@ func (h *UserHandler) Show(w http.ResponseWriter, r *http.Request) {
 
 	handlers.RenderPage(w, r, "Sint Jansbrug", components.Sidebar(
 		components.Card(webalmanaktemplates.User(user, groups)),
-		components.Card(webalmanaktemplates.SidebarUserWithCohort(cohort)),
+		components.Card(webalmanaktemplates.SidebarUserWithMembers(members)),
 	))
 }
 
