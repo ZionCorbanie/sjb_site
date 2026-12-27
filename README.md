@@ -191,7 +191,7 @@ In development seedt `SeedDev` voorbeeldobjecten (Achterzaal, Benedenzaal, Verga
 
 ## Woonkaart
 
-De woonkaart op `/leden/woonkaart` is alleen voor ingelogde leden en staat in het ledenmenu en het ledenportaal. De kaart gebruikt OpenStreetMap-tiles via Leaflet (lokaal gevendord uit `leaflet`) met een licht thema dat aansluit bij de huisstijl: geel, groen en rood zijn uit de kaart verwijderd, huizen zijn wit, straten grijs en water heeft een blauwgrijze tint. Met Ctrl + scrollen zoom je op de kaart; zonder Ctrl scrollt de pagina gewoon verder. De kaart toont:
+De woonkaart op `/leden/woonkaart` is alleen voor ingelogde leden en staat in het ledenmenu en het ledenportaal. De kaart gebruikt OpenStreetMap-tiles via Leaflet (lokaal gevendord uit `leaflet`) met een licht thema dat aansluit bij de huisstijl: geel, groen en rood zijn uit de kaart verwijderd, huizen zijn wit, straten lichtgrijs en water heeft een blauwgrijze tint. Met Ctrl + scrollen zoom je op de kaart; zonder Ctrl scrollt de pagina gewoon verder. De kaart toont:
 
 * huidige leden als eenvoudige rode pin, met in de popup hun naam en een link naar hun Webalmanakpagina;
 * verenigingshuizen als huisicoon;

@@ -107,7 +107,7 @@ func TestPublicPageRendersMapAndData(t *testing.T) {
 		`data-woonkaart-theme="light"`,
 		`id="woonkaart-map-theme"`,
 		`feColorMatrix`,
-		`flood-color="#d4d4d4"`,
+		`flood-color="#e0e0e0"`,
 		`flood-color="#c7d5db"`,
 		`data-woonkaart-points=`,
 		`aria-describedby="woonkaart-zoom-hint"`,
@@ -177,7 +177,7 @@ func TestWoonkaartUsesLightThemeAndCtrlWheelZoom(t *testing.T) {
 		`id="woonkaart-map-theme"`,
 		`type="saturate" values="0"`,
 		`flood-color="#ffffff"`,
-		`flood-color="#d4d4d4"`,
+		`flood-color="#e0e0e0"`,
 		`flood-color="#c7d5db"`,
 	} {
 		if !strings.Contains(string(templateSource), want) {

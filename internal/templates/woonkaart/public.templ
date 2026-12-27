@@ -19,14 +19,14 @@ templ PublicPage(view PublicPageView) {
 							<feMergeNode in="buildingOverlay"/>
 						</feMerge>
 						<feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  10 0 -10 0 -1.1" result="coloredRoadMask"/>
-						<feFlood flood-color="#d4d4d4" result="roadGray"/>
+						<feFlood flood-color="#e0e0e0" result="roadGray"/>
 						<feComposite in="roadGray" in2="coloredRoadMask" operator="in" result="coloredRoadOverlay"/>
 						<feMerge result="withoutColoredRoads">
 							<feMergeNode in="lightBase"/>
 							<feMergeNode in="coloredRoadOverlay"/>
 						</feMerge>
 						<feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  4.252 14.304 1.444 0 -18.6" result="whiteRoadMask"/>
-						<feFlood flood-color="#d4d4d4" result="whiteRoadGray"/>
+						<feFlood flood-color="#e0e0e0" result="whiteRoadGray"/>
 						<feComposite in="whiteRoadGray" in2="whiteRoadMask" operator="in" result="whiteRoadOverlay"/>
 						<feMerge result="withRoads">
 							<feMergeNode in="withoutColoredRoads"/>
