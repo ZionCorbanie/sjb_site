@@ -574,6 +574,7 @@ func TestDayPageResourcePageAndPopupsShowCalendarDetails(t *testing.T) {
 		"Goedgekeurd",
 		"22:00 – 02:00",
 		`data-schedule-grid`,
+		`schedule-timeline-backdrop`,
 		`data-schedule-toggle`,
 		`aria-label="Objecten in-/klappen"`,
 		`class="schedule-label-short text-xs font-semibold text-neutral-900 hover:text-red-700" data-schedule-short title="Achterzaal">ACH</a>`,
@@ -585,7 +586,7 @@ func TestDayPageResourcePageAndPopupsShowCalendarDetails(t *testing.T) {
 			t.Fatalf("day page does not contain %q", want)
 		}
 	}
-	if !strings.Contains(body, "left: 60.125rem") || !strings.Contains(body, "width: 19.750rem") {
+	if !strings.Contains(body, "left: 27.125rem") || !strings.Contains(body, "width: 8.750rem") {
 		t.Fatalf("day page does not contain positioned block style")
 	}
 	if strings.Contains(body, "Afschrijfmap beheren") {
@@ -754,15 +755,19 @@ func TestDayAndResourceViewsUseHTMXDateUpdatesAndEmptySlotLinks(t *testing.T) {
 		`hx-push-url="true"`,
 		`hx-trigger="change"`,
 		`hx-include="#afschrijfmap-day-form"`,
-		`href="/leden/afschrijfmap/nieuw?datum=2026-12-25&amp;start=0&amp;eind=1&amp;object=1"`,
-		`href="/leden/afschrijfmap/nieuw?datum=2026-12-25&amp;start=0&amp;eind=1&amp;object=2"`,
+		`href="/leden/afschrijfmap/nieuw?datum=2026-12-25&amp;start=0&amp;eind=2&amp;object=1"`,
+		`href="/leden/afschrijfmap/nieuw?datum=2026-12-25&amp;start=0&amp;eind=2&amp;object=2"`,
+		`title="Reserveer van 10:00 tot 11:00"`,
 	} {
 		if !strings.Contains(dayBody, want) {
 			t.Fatalf("day page does not contain %q", want)
 		}
 	}
-	if strings.Contains(dayBody, "start=4&amp;eind=5&amp;object=1") {
-		t.Fatalf("occupied slot should not have an empty-slot reservation link")
+	if strings.Contains(dayBody, "start=4&amp;eind=6&amp;object=1") || strings.Contains(dayBody, "start=6&amp;eind=8&amp;object=1") {
+		t.Fatalf("occupied hour should not have an empty-slot reservation link")
+	}
+	if strings.Contains(dayBody, "start=0&amp;eind=1&amp;object=1") {
+		t.Fatalf("overview should link whole hours instead of half-hour cells")
 	}
 
 	partialDay := httptest.NewRecorder()
@@ -786,15 +791,15 @@ func TestDayAndResourceViewsUseHTMXDateUpdatesAndEmptySlotLinks(t *testing.T) {
 		`hx-target="#afschrijfmap-resource-content"`,
 		`hx-get="/leden/afschrijfmap/object/1"`,
 		`hx-include="#afschrijfmap-resource-form"`,
-		`href="/leden/afschrijfmap/nieuw?datum=2026-12-25&amp;start=0&amp;eind=1&amp;object=1"`,
-		`href="/leden/afschrijfmap/nieuw?datum=2026-12-26&amp;start=0&amp;eind=1&amp;object=1"`,
+		`href="/leden/afschrijfmap/nieuw?datum=2026-12-25&amp;start=0&amp;eind=2&amp;object=1"`,
+		`href="/leden/afschrijfmap/nieuw?datum=2026-12-26&amp;start=0&amp;eind=2&amp;object=1"`,
 	} {
 		if !strings.Contains(resourceBody, want) {
 			t.Fatalf("resource page does not contain %q", want)
 		}
 	}
-	if strings.Contains(resourceBody, "datum=2026-12-25&amp;start=4&amp;eind=5&amp;object=1") {
-		t.Fatalf("occupied resource slot should not have an empty-slot link")
+	if strings.Contains(resourceBody, "datum=2026-12-25&amp;start=4&amp;eind=6&amp;object=1") || strings.Contains(resourceBody, "datum=2026-12-25&amp;start=6&amp;eind=8&amp;object=1") {
+		t.Fatalf("occupied resource hour should not have an empty-slot link")
 	}
 
 	partialResource := httptest.NewRecorder()
@@ -827,6 +832,14 @@ func TestDayAndResourceViewsUseHTMXDateUpdatesAndEmptySlotLinks(t *testing.T) {
 			t.Fatalf("prefilled form does not contain %q", want)
 		}
 	}
+	hourPrefill := httptest.NewRecorder()
+	f.handler.NewReservation(hourPrefill, afschrijfRequest(http.MethodGet, "/leden/afschrijfmap/nieuw?datum=2026-12-26&start=24&eind=26&object=2", nil, nil, f.member))
+	if hourPrefill.Code != http.StatusOK {
+		t.Fatalf("new hour reservation prefill status=%d", hourPrefill.Code)
+	}
+	if body := hourPrefill.Body.String(); !strings.Contains(body, `<option value="26" selected>23:00</option>`) {
+		t.Fatalf("hour prefill should respect eind query: %s", body)
+	}
 }
 
 func TestReservationPreviewShowsExistingScheduleAndBluePreview(t *testing.T) {
@@ -844,6 +857,7 @@ func TestReservationPreviewShowsExistingScheduleAndBluePreview(t *testing.T) {
 	body := preview.Body.String()
 	for _, want := range []string{
 		`id="reservation-preview"`,
+		`border-t border-stone-200 pt-4`,
 		"Jouw afschrijving in de planning",
 		"vrijdag 25 december 2026",
 		"00:00 – 02:00",
@@ -851,8 +865,8 @@ func TestReservationPreviewShowsExistingScheduleAndBluePreview(t *testing.T) {
 		"Beamer",
 		"Borrel",
 		"Jan Jansen",
-		"border-2 border-dashed border-blue-600",
-		"left: 70.125rem; width: 9.750rem;",
+		"z-[5] cursor-default border-2 border-dashed border-blue-600",
+		"left: 31.625rem; width: 4.250rem;",
 		"Jouw afschrijving",
 	} {
 		if !strings.Contains(body, want) {

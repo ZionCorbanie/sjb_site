@@ -8,8 +8,10 @@ import (
 	"sjb_site/internal/store"
 )
 
-const timelineWidthRem = 120.0
-const slotWidthRem = 2.5
+const hourWidthRem = 2.25
+const slotWidthRem = hourWidthRem / 2
+const timelineWidthRem = hourWidthRem * 24
+const slotsPerHour = 2
 
 type TimeOptionView struct {
 	Value    string
@@ -277,7 +279,7 @@ func blockClass(status string) string {
 	case store.ReservationStatusApproved:
 		return base + "z-10 border-red-500 bg-red-100 text-red-950 hover:bg-red-200"
 	case "preview":
-		return base + "z-20 cursor-default border-2 border-dashed border-blue-600 bg-blue-500/25 text-blue-950"
+		return base + "z-[5] cursor-default border-2 border-dashed border-blue-600 bg-blue-500/25 text-blue-950"
 	default:
 		return base + "z-10 border-stone-400 bg-stone-200 text-stone-800 hover:bg-stone-300"
 	}
@@ -300,10 +302,6 @@ func ScheduleTimelineWidthStyle() string {
 	return fmt.Sprintf("width: %.0frem; flex: 0 0 %.0frem;", timelineWidthRem, timelineWidthRem)
 }
 
-func ScheduleTimelineBackdropStyle() string {
-	return ScheduleTimelineWidthStyle() + " background-color: #ffffff; background-image: repeating-linear-gradient(to right, #e7e5e4 0, #e7e5e4 1px, transparent 1px, transparent 2.5rem), repeating-linear-gradient(to right, #d6d3d1 0, #d6d3d1 1px, transparent 1px, transparent 5rem);"
-}
-
 func SlotIsFree(blocks []ScheduleBlockView, slot int) bool {
 	for _, block := range blocks {
 		if block.StartSlot <= slot && block.EndSlot > slot {
@@ -313,12 +311,31 @@ func SlotIsFree(blocks []ScheduleBlockView, slot int) bool {
 	return true
 }
 
-func SlotCellStyle(slot int) string {
-	return fmt.Sprintf("left: %.3frem; width: %.3frem;", float64(slot)*slotWidthRem, slotWidthRem)
+// HourFreeRange returns the free slot range within an hour cell. A fully free
+// hour prefers a one-hour selection; a partially occupied hour falls back to
+// its free half hour so those slots remain clickable.
+func HourFreeRange(blocks []ScheduleBlockView, hour int) (int, int, bool) {
+	startSlot := hour * slotsPerHour
+	firstFree := SlotIsFree(blocks, startSlot)
+	secondFree := SlotIsFree(blocks, startSlot+1)
+	switch {
+	case firstFree && secondFree:
+		return startSlot, startSlot + 2, true
+	case firstFree:
+		return startSlot, startSlot + 1, true
+	case secondFree:
+		return startSlot + 1, startSlot + 2, true
+	default:
+		return 0, 0, false
+	}
 }
 
-func NewReservationURL(date string, slot int, resourceID uint) string {
-	return fmt.Sprintf("/leden/afschrijfmap/nieuw?datum=%s&start=%d&eind=%d&object=%d", date, slot, slot+1, resourceID)
+func HourCellStyle(hour int) string {
+	return fmt.Sprintf("left: %.3frem; width: %.3frem;", float64(hour)*hourWidthRem, hourWidthRem)
+}
+
+func NewReservationURL(date string, startSlot, endSlot int, resourceID uint) string {
+	return fmt.Sprintf("/leden/afschrijfmap/nieuw?datum=%s&start=%d&eind=%d&object=%d", date, startSlot, endSlot, resourceID)
 }
 
 func RequesterName(user store.User) string {

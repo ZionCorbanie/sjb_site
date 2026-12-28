@@ -48,7 +48,7 @@ templ ScheduleGrid(view ScheduleView) {
 					</div>
 					<div class="flex shrink-0" style={ ScheduleTimelineWidthStyle() }>
 						for hour := 0; hour < 24; hour++ {
-							<div class="w-20 shrink-0 border-l border-stone-200 px-1 text-xs font-medium text-neutral-500">
+							<div class="w-9 shrink-0 border-l border-stone-200 px-0.5 text-xs font-medium text-neutral-500">
 								{ afschrijfdomain.HourLabel(hour) }
 							</div>
 						}
@@ -68,16 +68,16 @@ templ ScheduleGrid(view ScheduleView) {
 								<span class="schedule-label-sub text-xs text-neutral-500">{ row.SubLabel }</span>
 							}
 						</div>
-						<div class="relative h-14 shrink-0" style={ ScheduleTimelineBackdropStyle() }>
+						<div class="schedule-timeline-backdrop h-14 shrink-0" style={ ScheduleTimelineWidthStyle() }>
 							if row.ReserveDate != "" && row.ReserveResourceID != 0 {
-								for slot := 0; slot < afschrijfdomain.SlotsPerDay; slot++ {
-									if SlotIsFree(row.Blocks, slot) {
+								for hour := 0; hour < afschrijfdomain.SlotsPerDay/2; hour++ {
+									if startSlot, endSlot, ok := HourFreeRange(row.Blocks, hour); ok {
 										<a
-											href={ templ.URL(NewReservationURL(row.ReserveDate, slot, row.ReserveResourceID)) }
+											href={ templ.URL(NewReservationURL(row.ReserveDate, startSlot, endSlot, row.ReserveResourceID)) }
 											class="absolute top-0 bottom-0 z-0 cursor-pointer transition-colors hover:bg-red-50/80"
-											style={ SlotCellStyle(slot) }
-											title={ fmt.Sprintf("Reserveer om %s", afschrijfdomain.SlotLabel(slot)) }
-											aria-label={ fmt.Sprintf("Reserveer om %s", afschrijfdomain.SlotLabel(slot)) }
+											style={ HourCellStyle(hour) }
+											title={ fmt.Sprintf("Reserveer van %s tot %s", afschrijfdomain.SlotLabel(startSlot), afschrijfdomain.SlotLabel(endSlot)) }
+											aria-label={ fmt.Sprintf("Reserveer van %s tot %s", afschrijfdomain.SlotLabel(startSlot), afschrijfdomain.SlotLabel(endSlot)) }
 											tabindex="-1"
 										></a>
 									}
@@ -184,7 +184,7 @@ templ DayContent(view DayPageView) {
 		</div>
 		@CalendarLegend()
 		@ScheduleGrid(view.Schedule)
-		<p class="text-xs text-neutral-500">De tijdlijn loopt van 10:00 tot 10:00 de volgende ochtend. Klik op een leeg vakje om direct voor dat object en tijdstip te reserveren; klik op een blok voor de details.</p>
+		<p class="text-xs text-neutral-500">De tijdlijn loopt van 10:00 tot 10:00 de volgende ochtend. Klik op een leeg uurvak om direct voor dat object en tijdstip te reserveren; halve uren stel je in het formulier met de tijdkeuzes in. Klik op een blok voor de details.</p>
 	</div>
 }
 
@@ -252,7 +252,7 @@ templ ResourceContent(view ResourcePageView) {
 		</div>
 		@CalendarLegend()
 		@ScheduleGrid(view.Schedule)
-		<p class="text-xs text-neutral-500">De tijdlijn loopt per dag van 10:00 tot 10:00 de volgende ochtend. Klik op een leeg vakje om voor die dag en tijd direct te reserveren.</p>
+		<p class="text-xs text-neutral-500">De tijdlijn loopt per dag van 10:00 tot 10:00 de volgende ochtend. Klik op een leeg uurvak om voor die dag en tijd direct te reserveren; halve uren stel je in het formulier met de tijdkeuzes in.</p>
 	</div>
 }
 
@@ -476,7 +476,7 @@ templ ReservationFormPage(view ReservationFormView) {
 }
 
 templ ReservationPreview(view ReservationPreviewView) {
-	<div id="reservation-preview" class="space-y-3 rounded-md border border-stone-200 bg-stone-50 p-4">
+	<div id="reservation-preview" class="space-y-3 border-t border-stone-200 pt-4">
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<h3 class="text-base font-semibold text-neutral-900">Jouw afschrijving in de planning</h3>
 			if view.Summary != "" {

@@ -877,6 +877,11 @@ func (h *Handler) NewReservation(w http.ResponseWriter, r *http.Request) {
 			input.EndSlot = startSlot + 1
 		}
 	}
+	if rawEnd := strings.TrimSpace(r.URL.Query().Get("eind")); rawEnd != "" {
+		if endSlot, err := afschrijfdomain.ParseSlot(rawEnd); err == nil && afschrijfdomain.ValidateSlotRange(input.StartSlot, endSlot) == nil {
+			input.EndSlot = endSlot
+		}
+	}
 	if rawObject := strings.TrimSpace(r.URL.Query().Get("object")); rawObject != "" {
 		if id, err := strconv.ParseUint(rawObject, 10, 64); err == nil && id > 0 {
 			input.ResourceIDs = []uint{uint(id)}

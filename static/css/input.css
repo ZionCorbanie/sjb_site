@@ -84,6 +84,49 @@
   display: inline;
 }
 
+/* Afschrijfmap: uurkolommen met lichte stippellijnen voor de halve uren. */
+.schedule-timeline-backdrop {
+  position: relative;
+  background-color: #ffffff;
+  background-image: repeating-linear-gradient(
+    to right,
+    #d6d3d1 0,
+    #d6d3d1 1px,
+    transparent 1px,
+    transparent 2.25rem
+  );
+}
+
+.schedule-timeline-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0,
+    transparent 1.125rem,
+    #e7e5e4 1.125rem,
+    #e7e5e4 calc(1.125rem + 1px),
+    transparent calc(1.125rem + 1px),
+    transparent 2.25rem
+  );
+  -webkit-mask-image: repeating-linear-gradient(
+    to bottom,
+    #000 0,
+    #000 4px,
+    transparent 4px,
+    transparent 8px
+  );
+  mask-image: repeating-linear-gradient(
+    to bottom,
+    #000 0,
+    #000 4px,
+    transparent 4px,
+    transparent 8px
+  );
+}
+
 /* Mobiel menu: snappy drawer die van rechts inschuift en naar rechts wegschuift. */
 .mobile-nav-overlay {
   visibility: hidden;
