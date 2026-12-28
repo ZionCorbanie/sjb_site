@@ -1976,9 +1976,14 @@ func TestManageCreateUpdatePersistPublicationAndEnqueueProcessing(t *testing.T) 
 	editRec := httptest.NewRecorder()
 	f.manage.Edit(editRec, mediaRequest(http.MethodGet, "/media/beheer/1", nil, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil))
 	editBody := html.UnescapeString(editRec.Body.String())
-	for _, want := range []string{`name="name"`, "Gepubliceerd (zichtbaar voor leden)", `action="/media/beheer/1/publication"`, "Publiceren"} {
+	for _, want := range []string{`name="name"`, "Gepubliceerd (zichtbaar voor leden)", `name="published"`} {
 		if !strings.Contains(editBody, want) {
 			t.Fatalf("edit page does not contain %q", want)
+		}
+	}
+	for _, forbidden := range []string{`action="/media/beheer/1/publication"`, "Naar concept zetten", "Publiceren"} {
+		if strings.Contains(editBody, forbidden) {
+			t.Fatalf("edit page should not contain %q", forbidden)
 		}
 	}
 

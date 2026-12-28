@@ -97,15 +97,6 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 			<div class="flex flex-wrap items-center gap-4 text-sm">
 				<a href="/media/beheer" class="link">Terug naar albums</a>
 				<a href="/media/fotos" class="link">Bekijk media</a>
-				if !view.IsNew {
-					<form method="post" action={ fmt.Sprintf("/media/beheer/%d/publication", view.Album.ID) }>
-						<input type="hidden" name="published" value={ publishToggleValue(view.Album.Published) }/>
-						<input type="hidden" name="return" value="edit"/>
-						<button type="submit" class="cursor-pointer rounded-md border border-stone-300 px-3 py-1.5 font-medium text-neutral-700 hover:bg-stone-50">
-							{ publishToggleLabel(view.Album.Published) }
-						</button>
-					</form>
-				}
 			</div>
 		</div>
 
