@@ -70,7 +70,7 @@ templ nav() {
 				<a class="relative flex min-h-12 min-w-0 items-center py-1.5 pl-16 lg:static lg:ml-5 lg:min-h-0 lg:gap-0 lg:py-0 lg:pl-0" href="/">
 					<img class="absolute top-2 hidden h-26 transform transition-transform duration-300 hover:translate-y-2 hover:scale-120 lg:block" src="/static/img/logo.png" alt="Sint Jansbrug logo"/>
 					<img class="absolute left-0 top-1 h-18 w-auto drop-shadow-sm lg:hidden" src="/static/img/logo-small.png" alt="Sint Jansbrug logo"/>
-					<div class="min-w-0 truncate px-1 font-serif text-base leading-tight lg:ml-22 lg:px-2 lg:text-3xl lg:font-weight-medium">D.S.V. Sint Jansbrug</div>
+					<div class="min-w-0 truncate pr-1 font-serif text-lg leading-tight lg:ml-22 lg:px-2 lg:text-3xl lg:font-weight-medium">D.S.V. Sint Jansbrug</div>
 				</a>
 				<ol class="hidden items-center space-x-4 lg:flex">
 					@dropDown("Vereniging", "/about", &verenigingDrop)
@@ -188,7 +188,7 @@ templ mobile(user *store.User) {
 	>
 		<div>
 			<div class="flex items-center justify-between border-b border-stone-200 px-4 py-3">
-				<span class="font-serif text-lg font-medium text-red-700">Menu</span>
+				<span class="text-lg font-medium text-red-700">Menu</span>
 				<button type="button" class="inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-red-600 hover:bg-stone-100" aria-label="Menu sluiten" data-nav-close>
 					<span class="size-6 icon-[material-symbols-light--close-rounded]"></span>
 				</button>
