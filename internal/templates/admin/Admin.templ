@@ -15,7 +15,7 @@ templ Admin(posts *[]store.Post, comments *[]store.RecentComment, activities *[]
 		<div class="grid grid-cols-2 gap-x-8 gap-y-4 border-y border-stone-200 py-4 sm:grid-cols-3 lg:grid-cols-6">
 			@adminStat(stats.Users, "leden")
 			@adminStat(stats.Groups, "groepen")
-			@adminStat(stats.Posts, "posts")
+			@adminStat(stats.Posts, "berichten")
 			@adminStat(stats.Comments, "reacties")
 			@adminStat(stats.Polls, "polls")
 			@adminStat(stats.Promos, "promo's")
@@ -30,7 +30,7 @@ templ Admin(posts *[]store.Post, comments *[]store.RecentComment, activities *[]
 					@adminLink("/admin/rollen", "Rollen beheren", "Koppel rechten aan rollen en wijs rollen toe aan leden of groepen.")
 					@adminLink("/admin/afschrijfmap", "Afschrijfmap beheren", "Keur reserveringen goed of af en beheer objecten en blokkades.")
 					@adminLink("/formulieren/beheer", "Formulieren beheren", "Formulieren aanmaken, reacties bekijken en CSV-bestanden exporteren.")
-					@adminLink("/admin/pas", "Pas en BEER", "Beheer debiteurnummers, kassa-accounts en synchronisatie.")
+					@adminLink("/admin/pas", "BEER en pas", "Beheer debiteurnummers, kassa-accounts en synchronisatie.")
 					<div class="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
 						<div>
 							<div class="font-medium text-neutral-900">Sjaarsch van de dag</div>
@@ -50,8 +50,8 @@ templ Admin(posts *[]store.Post, comments *[]store.RecentComment, activities *[]
 			<section>
 				@components.AdminSectionTitle("Content")
 				<div class="divide-y divide-stone-100">
-					@adminLink("/admin/post", "Post maken", "Nieuw bericht schrijven voor de site.")
-					@adminLink("/admin/posts", "Posts beheren", "Posts zoeken, openen in de editor en direct verbergen, intern of publiek maken.")
+					@adminLink("/admin/post", "Bericht maken", "Nieuw bericht schrijven voor de site.")
+					@adminLink("/admin/posts", "Berichten beheren", "Berichten zoeken, openen in de editor en direct verbergen, intern of publiek maken.")
 					@adminLink("/admin/poll", "Polls beheren", "Polls aanmaken, activeren en verwijderen.")
 					@adminLink("/admin/promo", "Prikbord beheren", "Promoties en aankondigingen op het prikbord.")
 					@adminLink("/admin/downloads", "Downloads beheren", "Beheer koppen en de laatste versie van documenten voor leden.")
@@ -92,11 +92,11 @@ templ Admin(posts *[]store.Post, comments *[]store.RecentComment, activities *[]
 		<div class="grid gap-x-10 gap-y-8 lg:grid-cols-2">
 			<section>
 				<div class="flex items-baseline justify-between gap-4 border-b border-stone-200 pb-2">
-					<h2 class="text-lg font-medium text-neutral-900">Recente posts</h2>
-					<a href="/admin/posts" class="text-sm link">Posts beheren</a>
+					<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Recente berichten</h2>
+					<a href="/admin/posts" class="text-sm link">Berichten beheren</a>
 				</div>
 				if posts == nil || len(*posts) == 0 {
-					<p class="py-3 text-sm text-neutral-500">Geen posts gevonden.</p>
+					<p class="py-3 text-sm text-neutral-500">Geen berichten gevonden.</p>
 				} else {
 					<div class="divide-y divide-stone-100">
 						for _, post := range *posts {
@@ -122,7 +122,7 @@ templ Admin(posts *[]store.Post, comments *[]store.RecentComment, activities *[]
 
 		<section>
 			<div class="flex items-baseline justify-between gap-4 border-b border-stone-200 pb-2">
-				<h2 class="text-lg font-medium text-neutral-900">Recente activiteit</h2>
+				<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Recente activiteit</h2>
 				<a href="/admin/log" class="text-sm link">Volledig log</a>
 			</div>
 			@components.AdminActivityEntries(activities, "Nog geen activiteiten vastgelegd.")

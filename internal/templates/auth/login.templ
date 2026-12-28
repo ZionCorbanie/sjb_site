@@ -9,7 +9,7 @@ import (
 templ Login(target string, turnstileSiteKey string) {
 	<div class="flex min-h-full w-full flex-col justify-center px-6 py-12 lg:px-8">
 		<div class="mx-auto w-full max-w-sm">
-			<h2 class="mt-10 text-center text-2xl/9 font-bold tracking-tight text-gray-900">Inloggen</h2>
+			<h2 class="mt-10 text-center text-2xl font-semibold tracking-tight text-red-700">Inloggen</h2>
 		</div>
 
 		<div class="mt-10 mx-auto w-full max-w-sm" hx-ext="response-targets">
@@ -23,7 +23,7 @@ templ Login(target string, turnstileSiteKey string) {
 				@components.InputField("Gebruikersnaam", "username", "username", "", "text", "", templ.Attributes{"autocomplete": "username", "required": true})
 				@components.InputField("Wachtwoord", "password", "password", "", "password", "", templ.Attributes{"autocomplete": "current-password", "required": true})
 				<div class="text-sm">
-					<a href="/wachtwoord-vergeten" class="font-semibold text-red-600 hover:text-red-500">Wachtwoord vergeten?</a>
+					<a href="/wachtwoord-vergeten" class="link font-semibold">Wachtwoord vergeten?</a>
 				</div>
 				if turnstileSiteKey != "" {
 					<div class="cf-turnstile" data-sitekey={ turnstileSiteKey } data-theme="light" data-language="nl"></div>
@@ -40,9 +40,9 @@ templ Login(target string, turnstileSiteKey string) {
 }
 
 templ LoginError() {
-	<p class="text-sm text-red-600" role="alert">Ongeldige gebruikersnaam of wachtwoord</p>
+	<p class="text-sm text-red-700" role="alert">Ongeldige gebruikersnaam of wachtwoord</p>
 }
 
 templ LoginCaptchaError() {
-	<p class="text-sm text-red-600" role="alert">De captcha-controle is mislukt. Probeer het opnieuw.</p>
+	<p class="text-sm text-red-700" role="alert">De captcha-controle is mislukt. Probeer het opnieuw.</p>
 }

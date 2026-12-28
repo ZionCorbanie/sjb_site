@@ -37,7 +37,7 @@ templ AdminIndex(view AdminIndexView) {
 		}
 
 		<div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-stone-200 pb-2">
-			<h2 class="text-lg font-medium text-neutral-900">Koppen en muziek</h2>
+			<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Koppen en muziek</h2>
 			<a href="/admin/muziek/koppen/nieuw" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Nieuwe kop</a>
 		</div>
 
@@ -49,7 +49,7 @@ templ AdminIndex(view AdminIndexView) {
 					<div id={ fmt.Sprintf("kop-%d", section.Section.ID) } class="space-y-3 rounded-md border border-stone-200 p-4">
 						<div class="flex flex-wrap items-start justify-between gap-3">
 							<div class="min-w-0">
-								<h3 class="text-lg font-medium text-neutral-900">{ section.Section.Title }</h3>
+								<h3 class="text-lg font-semibold tracking-tight text-neutral-900">{ section.Section.Title }</h3>
 								if section.Section.Description != "" {
 									<p class="mt-0.5 text-sm text-neutral-500">{ section.Section.Description }</p>
 								}
@@ -120,27 +120,30 @@ templ AdminSectionForm(view AdminSectionFormView) {
 
 		<form method="post" action={ musicSectionAction(view) } class="space-y-6">
 			<section class="space-y-4 rounded-md border border-stone-200 p-4">
-				<h2 class="text-lg font-medium text-neutral-900">Kopgegevens</h2>
+				<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Kopgegevens</h2>
 				<div>
-					<label for="music-section-title" class="block text-sm/6 font-medium text-gray-900">Titel</label>
+					<label for="music-section-title" class="block text-sm/6 font-medium text-neutral-900">Titel</label>
 					<input id="music-section-title" name="title" type="text" required maxlength="255" value={ view.Section.Title } placeholder="Bijvoorbeeld: Borrelnummers" class={ components.AdminFieldInputClass }/>
 				</div>
 				<div>
-					<label for="music-section-description" class="block text-sm/6 font-medium text-gray-900">Omschrijving</label>
+					<label for="music-section-description" class="block text-sm/6 font-medium text-neutral-900">Omschrijving</label>
 					<textarea id="music-section-description" name="description" rows="2" maxlength="512" placeholder="Optionele toelichting onder de kop" class={ components.AdminFieldInputClass }>{ view.Section.Description }</textarea>
 				</div>
 			</section>
 
-			<div class="flex flex-wrap items-center gap-4">
-				@components.SubmitButton(sectionFormSubmitLabel(view.IsNew), templ.Attributes{})
-				<a href="/admin/muziek" class="text-sm link">Annuleren</a>
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<div class="flex flex-wrap items-center gap-4">
+					@components.SubmitButton(sectionFormSubmitLabel(view.IsNew), templ.Attributes{})
+					<a href="/admin/muziek" class="text-sm link">Annuleren</a>
+				</div>
+				if !view.IsNew {
+					<button type="submit" form="music-section-delete-form" class="cursor-pointer text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Kop verwijderen</button>
+				}
 			</div>
 		</form>
 
 		if !view.IsNew {
-			<form method="post" action={ fmt.Sprintf("/admin/muziek/koppen/%d/delete", view.Section.ID) } onsubmit="return confirm('Weet je zeker dat je deze kop met alle muziek wilt verwijderen? De bestanden worden ook verwijderd.')">
-				<button type="submit" class="cursor-pointer text-sm text-red-600 hover:text-red-700 hover:underline">Kop verwijderen</button>
-			</form>
+			<form id="music-section-delete-form" method="post" action={ fmt.Sprintf("/admin/muziek/koppen/%d/delete", view.Section.ID) } class="hidden" onsubmit="return confirm('Weet je zeker dat je deze kop met alle muziek wilt verwijderen? De bestanden worden ook verwijderd.')"></form>
 		}
 	</div>
 }
@@ -162,16 +165,16 @@ templ AdminTrackForm(view AdminTrackFormView) {
 
 		<form method="post" action={ trackFormAction(view) } enctype="multipart/form-data" class="space-y-6">
 			<section class="space-y-4 rounded-md border border-stone-200 p-4">
-				<h2 class="text-lg font-medium text-neutral-900">Muziekgegevens</h2>
+				<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Muziekgegevens</h2>
 				<p class="text-sm text-neutral-500">Kop: <strong class="text-neutral-900">{ view.Section.Title }</strong></p>
 				<div>
-					<label for="music-track-name" class="block text-sm/6 font-medium text-gray-900">Naam</label>
+					<label for="music-track-name" class="block text-sm/6 font-medium text-neutral-900">Naam</label>
 					<input id="music-track-name" name="name" type="text" maxlength="255" value={ view.Track.Name } placeholder="Optioneel; leeg laten gebruikt de bestandsnaam" class={ components.AdminFieldInputClass }/>
 					<p class="mt-1 text-xs text-neutral-500">Deze naam wordt getoond op de muziekpagina. Laat leeg om de bestandsnaam te gebruiken.</p>
 				</div>
 				if !view.IsNew {
 					<div class="rounded-md bg-stone-50 p-3">
-						<span class="block text-sm/6 font-medium text-gray-900">Huidig bestand</span>
+						<span class="block text-sm/6 font-medium text-neutral-900">Huidig bestand</span>
 						<p class="break-all text-sm text-neutral-700">{ view.Track.OriginalName }</p>
 						<p class="mt-0.5 text-xs text-neutral-500">
 							{ view.CurrentKindLabel } · { view.CurrentSizeLabel }
@@ -186,7 +189,7 @@ templ AdminTrackForm(view AdminTrackFormView) {
 					</div>
 				}
 				<div>
-					<label for="music-file" class="block text-sm/6 font-medium text-gray-900">Audiobestand</label>
+					<label for="music-file" class="block text-sm/6 font-medium text-neutral-900">Audiobestand</label>
 					<input id="music-file" name="file" type="file" required?={ view.IsNew } accept=".mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.webm" class={ components.AdminFieldInputClass }/>
 					if view.IsNew {
 						<p class="mt-1 text-xs text-neutral-500">Maximaal 512 MB. Ondersteunde audio: MP3, M4A, AAC, WAV, OGG, OPUS, FLAC en WebM.</p>
@@ -196,16 +199,19 @@ templ AdminTrackForm(view AdminTrackFormView) {
 				</div>
 			</section>
 
-			<div class="flex flex-wrap items-center gap-4">
-				@components.SubmitButton(trackFormSubmitLabel(view.IsNew), templ.Attributes{})
-				<a href="/admin/muziek" class="text-sm link">Annuleren</a>
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<div class="flex flex-wrap items-center gap-4">
+					@components.SubmitButton(trackFormSubmitLabel(view.IsNew), templ.Attributes{})
+					<a href="/admin/muziek" class="text-sm link">Annuleren</a>
+				</div>
+				if !view.IsNew {
+					<button type="submit" form="music-track-delete-form" class="cursor-pointer text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Muziek verwijderen</button>
+				}
 			</div>
 		</form>
 
 		if !view.IsNew {
-			<form method="post" action={ fmt.Sprintf("/admin/muziek/nummers/%d/delete", view.Track.ID) } onsubmit="return confirm('Weet je zeker dat je dit muzieknummer wilt verwijderen? Het bestand wordt ook verwijderd.')">
-				<button type="submit" class="cursor-pointer text-sm text-red-600 hover:text-red-700 hover:underline">Muziek verwijderen</button>
-			</form>
+			<form id="music-track-delete-form" method="post" action={ fmt.Sprintf("/admin/muziek/nummers/%d/delete", view.Track.ID) } class="hidden" onsubmit="return confirm('Weet je zeker dat je dit muzieknummer wilt verwijderen? Het bestand wordt ook verwijderd.')"></form>
 		}
 	</div>
 }

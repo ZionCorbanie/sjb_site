@@ -180,7 +180,7 @@ templ DayContent(view DayPageView) {
 				>→</a>
 				<a href="/leden/afschrijfmap" hx-get="/leden/afschrijfmap" hx-target="#afschrijfmap-day-content" hx-swap="outerHTML" hx-push-url="true" class="link text-sm">Vandaag</a>
 			</div>
-			<h3 class="text-lg font-semibold text-neutral-900">{ view.DateLabel }</h3>
+			<h3 class="text-lg font-semibold tracking-tight text-neutral-900">{ view.DateLabel }</h3>
 		</div>
 		@CalendarLegend()
 		@ScheduleGrid(view.Schedule)
@@ -244,7 +244,7 @@ templ ResourceContent(view ResourcePageView) {
 				>→</a>
 			</div>
 			<div class="flex flex-wrap items-center gap-3">
-				<h3 class="text-lg font-semibold text-neutral-900">{ view.RangeLabel }</h3>
+				<h3 class="text-lg font-semibold tracking-tight text-neutral-900">{ view.RangeLabel }</h3>
 				if view.Resource.Active {
 					@components.ButtonLink("Dit object reserveren", fmt.Sprintf("/leden/afschrijfmap/nieuw?datum=%s&object=%d", view.NewDate, view.Resource.ID), templ.Attributes{})
 				}
@@ -373,7 +373,7 @@ templ ReservationFormPage(view ReservationFormView) {
 			@components.PageSection("Wanneer", "De afschrijfmap-dag loopt van 10:00 tot 10:00 de volgende ochtend.") {
 				<div class="grid gap-4 md:grid-cols-3">
 					<div>
-						<label for="reservation-date" class="block text-sm/6 font-medium text-gray-900">Datum</label>
+						<label for="reservation-date" class="block text-sm/6 font-medium text-neutral-900">Datum</label>
 						<input
 							id="reservation-date"
 							name="datum"
@@ -389,7 +389,7 @@ templ ReservationFormPage(view ReservationFormView) {
 						/>
 					</div>
 					<div>
-						<label for="reservation-start" class="block text-sm/6 font-medium text-gray-900">Van</label>
+						<label for="reservation-start" class="block text-sm/6 font-medium text-neutral-900">Van</label>
 						<select
 							id="reservation-start"
 							name="start"
@@ -407,7 +407,7 @@ templ ReservationFormPage(view ReservationFormView) {
 						</select>
 					</div>
 					<div>
-						<label for="reservation-end" class="block text-sm/6 font-medium text-gray-900">Tot</label>
+						<label for="reservation-end" class="block text-sm/6 font-medium text-neutral-900">Tot</label>
 						<select
 							id="reservation-end"
 							name="eind"
@@ -428,7 +428,7 @@ templ ReservationFormPage(view ReservationFormView) {
 				if view.IsNew {
 					<div class="grid gap-4 md:grid-cols-2">
 						<div>
-							<label for="reservation-recurrence" class="block text-sm/6 font-medium text-gray-900">Herhalen</label>
+							<label for="reservation-recurrence" class="block text-sm/6 font-medium text-neutral-900">Herhalen</label>
 							<select id="reservation-recurrence" name="herhaling" class={ components.AdminFieldInputClass }>
 								for _, option := range view.RecurrenceOptions {
 									<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
@@ -436,7 +436,7 @@ templ ReservationFormPage(view ReservationFormView) {
 							</select>
 						</div>
 						<div>
-							<label for="reservation-until" class="block text-sm/6 font-medium text-gray-900">Herhalen tot en met</label>
+							<label for="reservation-until" class="block text-sm/6 font-medium text-neutral-900">Herhalen tot en met</label>
 							<input id="reservation-until" name="herhalen_tot" type="date" value={ view.RecurrenceUntil } class={ components.AdminFieldInputClass }/>
 							<p class="mt-1 text-xs text-neutral-500">Alleen nodig als je een herhaling kiest. Maximaal één jaar vooruit.</p>
 						</div>
@@ -451,16 +451,16 @@ templ ReservationFormPage(view ReservationFormView) {
 				<div class="grid gap-4">
 					<div class="grid gap-4 md:grid-cols-2">
 						<div>
-							<label for="reservation-grouping" class="block text-sm/6 font-medium text-gray-900">Groepering</label>
+							<label for="reservation-grouping" class="block text-sm/6 font-medium text-neutral-900">Groepering</label>
 							<input id="reservation-grouping" name="groepering" type="text" required maxlength="150" value={ view.Grouping } placeholder="Bijvoorbeeld: Commissie Feest, J.C. De Vroege Vogels of eigen gebruik" class={ components.AdminFieldInputClass }/>
 						</div>
 						<div>
-							<label for="reservation-title" class="block text-sm/6 font-medium text-gray-900">Titel</label>
+							<label for="reservation-title" class="block text-sm/6 font-medium text-neutral-900">Titel</label>
 							<input id="reservation-title" name="titel" type="text" required maxlength="150" value={ view.Title } placeholder="Bijvoorbeeld: Borrel of vergadering" class={ components.AdminFieldInputClass }/>
 						</div>
 					</div>
 					<div>
-						<label for="reservation-description" class="block text-sm/6 font-medium text-gray-900">Beschrijving</label>
+						<label for="reservation-description" class="block text-sm/6 font-medium text-neutral-900">Beschrijving</label>
 						<textarea id="reservation-description" name="beschrijving" rows="4" maxlength="1000" placeholder="Optionele toelichting voor het bestuur" class={ components.AdminFieldInputClass }>{ view.Description }</textarea>
 					</div>
 					<p class="text-xs text-neutral-500">Na het opslaan ontvang je een bevestiging per e-mail. Het bestuur keurt je aanvraag goed of wijst deze af.</p>
@@ -518,7 +518,7 @@ templ ReservationPopup(view ReservationDetailView) {
 				<span class="inline-flex items-center rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">Onderdeel van reeks</span>
 			}
 		</div>
-		<p class="text-lg font-semibold text-neutral-900">{ view.Title }</p>
+		<p class="text-lg font-semibold tracking-tight text-neutral-900">{ view.Title }</p>
 		<dl class="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-2">
 			<dt class="text-neutral-500">Datum</dt>
 			<dd>{ view.DateLabel }</dd>
@@ -549,7 +549,7 @@ templ BlockPopup(view BlockDetailView) {
 				<span class="inline-flex items-center rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">Onderdeel van reeks</span>
 			}
 		</div>
-		<p class="text-lg font-semibold text-neutral-900">{ view.Title }</p>
+		<p class="text-lg font-semibold tracking-tight text-neutral-900">{ view.Title }</p>
 		<dl class="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-2">
 			<dt class="text-neutral-500">Object</dt>
 			<dd>{ view.ResourceName }</dd>

@@ -12,7 +12,7 @@ import (
 templ Calendar() {
 	<div id="agenda" class="relative mb-5 flex max-h-90 w-screen flex-col overflow-hidden bg-primary shadow-xl md:w-100 lg:rounded-xl">
 		<div class="border-b-2 py-2 pl-3">
-			<a href="/agenda" class="cursor-pointer text-2xl font-medium text-red-700 hover:text-red-600 hover:underline">Agenda</a>
+			<a href="/agenda" class="cursor-pointer text-2xl font-semibold tracking-tight text-red-700 hover:text-red-600 hover:underline">Agenda</a>
 		</div>
 		<div id="evenementen" class="h-full w-full grow overflow-y-auto md:overscroll-contain"
 			hx-get="/agenda/0" hx-swap="innerHTML" hx-trigger="load">
@@ -48,7 +48,7 @@ templ CalendarPopup(event *store.CalendarItem, attendance AttendanceView) {
 
 		<a
 			href={ templ.URL(fmt.Sprintf("/agenda/%d/agenda.ics", event.ID)) }
-			class="inline-flex w-fit items-center gap-1.5 rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 transition-colors hover:border-red-300 hover:text-red-700"
+			class={ components.SecondaryButtonClass }
 		>
 			<span class="size-4 icon-[material-symbols-light--calendar-month-outline]" aria-hidden="true"></span>
 			Voeg toe aan agenda
@@ -57,7 +57,7 @@ templ CalendarPopup(event *store.CalendarItem, attendance AttendanceView) {
 		@CalendarAttendanceSection(attendance)
 
 		<section class="border-t border-stone-200 pt-4">
-			<h3 class="text-lg font-semibold text-secondary-600">Reacties</h3>
+			<h3 class="text-lg font-semibold tracking-tight text-red-700">Reacties</h3>
 			<form
 				class="mt-2 space-y-2"
 				hx-post={ fmt.Sprintf("/agenda/%d/reacties", event.ID) }
@@ -75,13 +75,10 @@ templ CalendarPopup(event *store.CalendarItem, attendance AttendanceView) {
 					maxlength="512"
 					required
 					placeholder="Schrijf hier je reactie..."
-					class="block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300 placeholder:text-gray-400 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600 sm:text-sm/6"
+					class={ components.AdminFieldInputClass }
 				></textarea>
 				<div id={ fmt.Sprintf("agenda-reactie-fout-%d", event.ID) }></div>
-				<button type="submit" class="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-red-500">
-					<span class="size-4 icon-[material-symbols-light--send-outline-rounded]" aria-hidden="true"></span>
-					Plaats reactie
-				</button>
+				@components.SubmitButton("Plaats reactie", templ.Attributes{})
 			</form>
 			<div
 				id={ fmt.Sprintf("agenda-reacties-%d", event.ID) }
@@ -159,12 +156,12 @@ templ CalendarComment(eventID string, comment store.CalendarComment) {
 }
 
 templ CalendarCommentError(message string) {
-	<p class="text-sm text-red-600" role="alert">{ message }</p>
+	<p class="text-sm text-red-700" role="alert">{ message }</p>
 }
 
 templ CalendarDay(index int, events *[]store.CalendarItem) {
 	if events != nil && len(*events) > 0 {
-		<h3 class="sticky top-0 border-b-2 bg-white px-2 py-1 text-xl font-medium text-red-700">
+		<h3 class="sticky top-0 border-b-2 bg-white px-2 py-1 text-xl font-semibold tracking-tight text-red-700">
 			{ format.DateShortNL((*events)[0].StartDate) }
 		</h3>
 		<div class="bg-white pb-3 pt-2">

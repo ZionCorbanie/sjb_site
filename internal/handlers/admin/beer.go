@@ -229,7 +229,7 @@ func (h *BeerHandler) render(w http.ResponseWriter, r *http.Request, status int,
 			return
 		}
 	}
-	handlers.RenderStatusCardPage(w, r, status, "Sint Jansbrug - Pas en BEER", admintemplates.BeerAdmin(view))
+	handlers.RenderStatusCardPage(w, r, status, "Sint Jansbrug - BEER en pas", admintemplates.BeerAdmin(view))
 }
 
 func (h *BeerHandler) GroupPicker(w http.ResponseWriter, r *http.Request) {

@@ -35,7 +35,7 @@ templ UserEdit(user *store.User) {
 				class="hidden"
 				data-image-preview-input="profile-image-preview"
 			/>
-			@components.InputField("Email", "email", "email", user.Email, "email", "naam@mail.com", templ.Attributes{"required": true})
+			@components.InputField("E-mail", "email", "email", user.Email, "email", "naam@voorbeeld.nl", templ.Attributes{"required": true})
 			@components.InputField("Telefoon", "phone", "phone", user.PhoneNumber, "tel", "+31 xxxxxx", templ.Attributes{"required": true})
 			<div class="space-y-3 rounded-md border border-stone-200 p-4">
 				<div>

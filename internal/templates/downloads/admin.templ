@@ -37,7 +37,7 @@ templ AdminIndex(view AdminIndexView) {
 		}
 
 		<div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-stone-200 pb-2">
-			<h2 class="text-lg font-medium text-neutral-900">Koppen en documenten</h2>
+			<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Koppen en documenten</h2>
 			<a href="/admin/downloads/koppen/nieuw" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Nieuwe kop</a>
 		</div>
 
@@ -49,7 +49,7 @@ templ AdminIndex(view AdminIndexView) {
 					<div id={ fmt.Sprintf("kop-%d", section.Section.ID) } class="space-y-3 rounded-md border border-stone-200 p-4">
 						<div class="flex flex-wrap items-start justify-between gap-3">
 							<div class="min-w-0">
-								<h3 class="text-lg font-medium text-neutral-900">{ section.Section.Title }</h3>
+								<h3 class="text-lg font-semibold tracking-tight text-neutral-900">{ section.Section.Title }</h3>
 								if section.Section.Description != "" {
 									<p class="mt-0.5 text-sm text-neutral-500">{ section.Section.Description }</p>
 								}
@@ -120,27 +120,30 @@ templ AdminSectionForm(view AdminSectionFormView) {
 
 		<form method="post" action={ downloadSectionAction(view) } class="space-y-6">
 			<section class="space-y-4 rounded-md border border-stone-200 p-4">
-				<h2 class="text-lg font-medium text-neutral-900">Kopgegevens</h2>
+				<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Kopgegevens</h2>
 				<div>
-					<label for="download-section-title" class="block text-sm/6 font-medium text-gray-900">Titel</label>
+					<label for="download-section-title" class="block text-sm/6 font-medium text-neutral-900">Titel</label>
 					<input id="download-section-title" name="title" type="text" required maxlength="255" value={ view.Section.Title } placeholder="Bijvoorbeeld: Statuten en reglementen" class={ components.AdminFieldInputClass }/>
 				</div>
 				<div>
-					<label for="download-section-description" class="block text-sm/6 font-medium text-gray-900">Omschrijving</label>
+					<label for="download-section-description" class="block text-sm/6 font-medium text-neutral-900">Omschrijving</label>
 					<textarea id="download-section-description" name="description" rows="2" maxlength="512" placeholder="Optionele toelichting onder de kop" class={ components.AdminFieldInputClass }>{ view.Section.Description }</textarea>
 				</div>
 			</section>
 
-			<div class="flex flex-wrap items-center gap-4">
-				@components.SubmitButton(sectionFormSubmitLabel(view.IsNew), templ.Attributes{})
-				<a href="/admin/downloads" class="text-sm link">Annuleren</a>
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<div class="flex flex-wrap items-center gap-4">
+					@components.SubmitButton(sectionFormSubmitLabel(view.IsNew), templ.Attributes{})
+					<a href="/admin/downloads" class="text-sm link">Annuleren</a>
+				</div>
+				if !view.IsNew {
+					<button type="submit" form="download-section-delete-form" class="cursor-pointer text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Kop verwijderen</button>
+				}
 			</div>
 		</form>
 
 		if !view.IsNew {
-			<form method="post" action={ fmt.Sprintf("/admin/downloads/koppen/%d/delete", view.Section.ID) } onsubmit="return confirm('Weet je zeker dat je deze kop met alle downloads wilt verwijderen? De bestanden worden ook verwijderd.')">
-				<button type="submit" class="cursor-pointer text-sm text-red-600 hover:text-red-700 hover:underline">Kop verwijderen</button>
-			</form>
+			<form id="download-section-delete-form" method="post" action={ fmt.Sprintf("/admin/downloads/koppen/%d/delete", view.Section.ID) } class="hidden" onsubmit="return confirm('Weet je zeker dat je deze kop met alle downloads wilt verwijderen? De bestanden worden ook verwijderd.')"></form>
 		}
 	</div>
 }
@@ -162,16 +165,16 @@ templ AdminDownloadForm(view AdminDownloadFormView) {
 
 		<form method="post" action={ downloadFormAction(view) } enctype="multipart/form-data" class="space-y-6">
 			<section class="space-y-4 rounded-md border border-stone-200 p-4">
-				<h2 class="text-lg font-medium text-neutral-900">Documentgegevens</h2>
+				<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Documentgegevens</h2>
 				<p class="text-sm text-neutral-500">Kop: <strong class="text-neutral-900">{ view.Section.Title }</strong></p>
 				<div>
-					<label for="download-name" class="block text-sm/6 font-medium text-gray-900">Naam</label>
+					<label for="download-name" class="block text-sm/6 font-medium text-neutral-900">Naam</label>
 					<input id="download-name" name="name" type="text" maxlength="255" value={ view.Download.Name } placeholder="Optioneel; leeg laten gebruikt de bestandsnaam" class={ components.AdminFieldInputClass }/>
 					<p class="mt-1 text-xs text-neutral-500">Deze naam wordt getoond op de downloads-pagina. Laat leeg om de bestandsnaam te gebruiken.</p>
 				</div>
 				if !view.IsNew {
 					<div class="rounded-md bg-stone-50 p-3">
-						<span class="block text-sm/6 font-medium text-gray-900">Huidig bestand</span>
+						<span class="block text-sm/6 font-medium text-neutral-900">Huidig bestand</span>
 						<p class="break-all text-sm text-neutral-700">{ view.Download.OriginalName }</p>
 						<p class="mt-0.5 text-xs text-neutral-500">
 							{ view.CurrentKindLabel } · { view.CurrentSizeLabel }
@@ -186,7 +189,7 @@ templ AdminDownloadForm(view AdminDownloadFormView) {
 					</div>
 				}
 				<div>
-					<label for="download-file" class="block text-sm/6 font-medium text-gray-900">Bestand</label>
+					<label for="download-file" class="block text-sm/6 font-medium text-neutral-900">Bestand</label>
 					<input id="download-file" name="file" type="file" required?={ view.IsNew } accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt,.csv" class={ components.AdminFieldInputClass }/>
 					if view.IsNew {
 						<p class="mt-1 text-xs text-neutral-500">Maximaal 512 MB. Ondersteunde documenten: PDF, Word, Excel, PowerPoint, OpenDocument, RTF, TXT en CSV.</p>
@@ -196,16 +199,19 @@ templ AdminDownloadForm(view AdminDownloadFormView) {
 				</div>
 			</section>
 
-			<div class="flex flex-wrap items-center gap-4">
-				@components.SubmitButton(downloadFormSubmitLabel(view.IsNew), templ.Attributes{})
-				<a href="/admin/downloads" class="text-sm link">Annuleren</a>
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<div class="flex flex-wrap items-center gap-4">
+					@components.SubmitButton(downloadFormSubmitLabel(view.IsNew), templ.Attributes{})
+					<a href="/admin/downloads" class="text-sm link">Annuleren</a>
+				</div>
+				if !view.IsNew {
+					<button type="submit" form="download-item-delete-form" class="cursor-pointer text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Document verwijderen</button>
+				}
 			</div>
 		</form>
 
 		if !view.IsNew {
-			<form method="post" action={ fmt.Sprintf("/admin/downloads/documenten/%d/delete", view.Download.ID) } onsubmit="return confirm('Weet je zeker dat je dit document wilt verwijderen? Het bestand wordt ook verwijderd.')">
-				<button type="submit" class="cursor-pointer text-sm text-red-600 hover:text-red-700 hover:underline">Document verwijderen</button>
-			</form>
+			<form id="download-item-delete-form" method="post" action={ fmt.Sprintf("/admin/downloads/documenten/%d/delete", view.Download.ID) } class="hidden" onsubmit="return confirm('Weet je zeker dat je dit document wilt verwijderen? Het bestand wordt ook verwijderd.')"></form>
 		}
 	</div>
 }

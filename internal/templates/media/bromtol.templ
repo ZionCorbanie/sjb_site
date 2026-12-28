@@ -69,7 +69,7 @@ templ AdminBromtols(view AdminBromtolListView) {
 		}
 
 		<div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-stone-200 pb-2">
-			<h2 class="text-lg font-medium text-neutral-900">Uitgebrachte Bromtols</h2>
+			<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Uitgebrachte Bromtols</h2>
 			<a href="/media/bromtol/beheer/nieuw" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Nieuwe Bromtol uploaden</a>
 		</div>
 
@@ -83,7 +83,7 @@ templ AdminBromtols(view AdminBromtolListView) {
 							<img src={ ThumbnailOrDefault(item.ThumbnailURL) } alt={ fmt.Sprintf("Cover van %s", item.Bromtol.Title) } class="h-full w-full object-contain"/>
 						</div>
 						<div class="min-w-0 flex-1">
-							<h3 class="font-medium text-neutral-900">{ item.Bromtol.Title }</h3>
+							<h3 class="font-semibold tracking-tight text-neutral-900">{ item.Bromtol.Title }</h3>
 							<p class="mt-0.5 break-all text-xs text-neutral-500">PDF: <code>{ item.Bromtol.Filename }</code></p>
 							if item.DateLabel != "" {
 								<p class="mt-1 text-xs text-neutral-500">{ item.DateLabel }</p>
@@ -126,14 +126,14 @@ templ AdminBromtolForm(view AdminBromtolFormView) {
 
 		<form method="post" action={ bromtolFormAction(view) } enctype="multipart/form-data" class="space-y-6">
 			<section class="space-y-4 rounded-md border border-stone-200 p-4">
-				<h2 class="text-lg font-medium text-neutral-900">Bromtolgegevens</h2>
+				<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Bromtolgegevens</h2>
 				<div>
-					<label for="bromtol-title" class="block text-sm/6 font-medium text-gray-900">Titel</label>
+					<label for="bromtol-title" class="block text-sm/6 font-medium text-neutral-900">Titel</label>
 					<input id="bromtol-title" name="title" type="text" required maxlength="255" value={ view.Bromtol.Title } placeholder="Bijvoorbeeld: De Bromtol 2026" class={ components.AdminFieldInputClass }/>
 				</div>
 				if !view.IsNew {
 					<div>
-						<label for="bromtol-date" class="block text-sm/6 font-medium text-gray-900">Uitbrengdatum</label>
+						<label for="bromtol-date" class="block text-sm/6 font-medium text-neutral-900">Uitbrengdatum</label>
 						<input id="bromtol-date" name="date" type="date" required value={ view.DateInput } class={ components.AdminFieldInputClass }/>
 						<p class="mt-1 text-xs text-neutral-500">Deze datum bepaalt de volgorde en datumweergave op de Bromtol-pagina.</p>
 					</div>
@@ -144,7 +144,7 @@ templ AdminBromtolForm(view AdminBromtolFormView) {
 							<img src={ ThumbnailOrDefault(view.ThumbnailURL) } alt={ "Huidige cover van " + view.Bromtol.Title } class="h-full w-full object-contain"/>
 						</div>
 						<div class="min-w-0 flex-1 space-y-1">
-							<span class="block text-sm/6 font-medium text-gray-900">Huidige PDF</span>
+							<span class="block text-sm/6 font-medium text-neutral-900">Huidige PDF</span>
 							<a href={ templ.URL(view.PDFURL) } target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-sm text-red-600 hover:text-red-700 hover:underline">
 								Bekijk huidige PDF
 								<span class="size-4 icon-[material-symbols-light--open-in-new-rounded]"></span>
@@ -154,7 +154,7 @@ templ AdminBromtolForm(view AdminBromtolFormView) {
 					</div>
 				}
 				<div>
-					<label for="bromtol-pdf" class="block text-sm/6 font-medium text-gray-900">PDF-bestand</label>
+					<label for="bromtol-pdf" class="block text-sm/6 font-medium text-neutral-900">PDF-bestand</label>
 					<input id="bromtol-pdf" name="pdf" type="file" required?={ view.IsNew } accept=".pdf,application/pdf" class={ components.AdminFieldInputClass }/>
 					if view.IsNew {
 						<p class="mt-1 text-xs text-neutral-500">Kies de PDF van het nieuwe nummer (maximaal 512 MB). De eerste pagina wordt automatisch als verticale thumbnail gebruikt.</p>
@@ -164,16 +164,19 @@ templ AdminBromtolForm(view AdminBromtolFormView) {
 				</div>
 			</section>
 
-			<div class="flex flex-wrap items-center gap-4">
-				@components.SubmitButton(bromtolFormSubmitLabel(view.IsNew), templ.Attributes{})
-				<a href="/media/bromtol/beheer" class="text-sm link">Annuleren</a>
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<div class="flex flex-wrap items-center gap-4">
+					@components.SubmitButton(bromtolFormSubmitLabel(view.IsNew), templ.Attributes{})
+					<a href="/media/bromtol/beheer" class="text-sm link">Annuleren</a>
+				</div>
+				if !view.IsNew {
+					<button type="submit" form="bromtol-delete-form" class="cursor-pointer text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Bromtol verwijderen</button>
+				}
 			</div>
 		</form>
 
 		if !view.IsNew {
-			<form method="post" action={ fmt.Sprintf("/media/bromtol/beheer/%d/delete", view.Bromtol.ID) } onsubmit="return confirm('Weet je zeker dat je deze Bromtol en de PDF definitief wilt verwijderen?')">
-				<button type="submit" class="cursor-pointer text-sm text-red-600 hover:text-red-700 hover:underline">Bromtol verwijderen</button>
-			</form>
+			<form id="bromtol-delete-form" method="post" action={ fmt.Sprintf("/media/bromtol/beheer/%d/delete", view.Bromtol.ID) } class="hidden" onsubmit="return confirm('Weet je zeker dat je deze Bromtol en de PDF definitief wilt verwijderen?')"></form>
 		}
 	</div>
 }

@@ -22,7 +22,7 @@ templ groupMembersPanel(group *store.Group, members []store.GroupUser, basePath 
 		<div id="group-members" class={ rootClass } hx-ext="response-targets">
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<div class="flex items-baseline gap-2">
-					<h3 class="text-lg font-medium text-neutral-900">Leden en rollen</h3>
+					<h3 class="text-lg font-semibold tracking-tight text-neutral-900">Leden en rollen</h3>
 					<span class="text-xs text-neutral-500">{ memberCountLabel(len(members)) }</span>
 				</div>
 				if len(members) > 0 {
@@ -65,7 +65,7 @@ templ groupMembersPanel(group *store.Group, members []store.GroupUser, basePath 
 				</form>
 			}
 			<div class="border-t border-stone-100 pt-4">
-				<label for="group-user-search" class="block text-sm/6 font-medium text-gray-900">Lid toevoegen</label>
+				<label for="group-user-search" class="block text-sm/6 font-medium text-neutral-900">Lid toevoegen</label>
 				<input
 					id="group-user-search"
 					type="search"

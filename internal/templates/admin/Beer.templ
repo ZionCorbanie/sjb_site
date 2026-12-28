@@ -10,15 +10,15 @@ import (
 templ BeerAdmin(view BeerAdminView) {
 	<div id="beer-admin" class="space-y-8" hx-ext="response-targets">
 		<div class="flex flex-wrap items-start justify-between gap-3">
-			@components.AdminPageHeader("Pas en BEER", "Beheer de kassa-koppeling, debiteurnummers en synchronisatie.")
+			@components.AdminPageHeader("BEER en pas", "Beheer de kassa-koppeling, debiteurnummers en synchronisatie.")
 			<a href="/admin" class="text-sm link">Terug naar beheer</a>
 		</div>
 
 		if view.Notice != "" {
-			<div class="rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800" role="status">{ view.Notice }</div>
+			<div class="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700" role="status">{ view.Notice }</div>
 		}
 		if view.Error != "" {
-			<div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">{ view.Error }</div>
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.Error }</div>
 		}
 		if !view.Configured {
 			@components.Callout("Kassakoppeling niet geconfigureerd", "icon-[material-symbols-light--warning-outline]") {
@@ -200,7 +200,7 @@ templ BeerAccountsHTMXResults(view BeerAdminView) {
 templ BeerJobsResults(view BeerAdminView) {
 	<div>
 		if view.JobRangeError != "" {
-			<div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">{ view.JobRangeError }</div>
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.JobRangeError }</div>
 		} else if len(view.Jobs) == 0 {
 			if view.JobRangeActive {
 				@components.AdminEmptyState("Geen synchronisatietaken in de gekozen periode.")
@@ -246,13 +246,13 @@ templ BeerGroupPickerPopup(view BeerGroupPickerView) {
 templ beerGroupPickerContent(view BeerGroupPickerView) {
 	<div class="space-y-4">
 		if view.Error != "" {
-			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">{ view.Error }</div>
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.Error }</div>
 		}
 		<p class="text-sm text-neutral-600">
 			Kies een groep voor <strong class="text-neutral-900">{ view.AccountName }</strong> met debiteurnummer <strong class="text-neutral-900">{ view.DebtorLabel }</strong>.
 		</p>
 		<div>
-			<label for="beer-group-picker-search" class="block text-sm/6 font-medium text-gray-900">Groep zoeken</label>
+			<label for="beer-group-picker-search" class="block text-sm/6 font-medium text-neutral-900">Groep zoeken</label>
 			<input
 				id="beer-group-picker-search"
 				type="search"

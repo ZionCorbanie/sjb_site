@@ -22,7 +22,7 @@ templ MemberBeerDashboard(view PageView) {
 			hx-trigger="submit, change"
 		>
 			<div>
-				<label for="beer-select" class="block text-sm/6 font-medium text-gray-900">BEER</label>
+				<label for="beer-select" class="block text-sm/6 font-medium text-neutral-900">BEER</label>
 				<select id="beer-select" name="beer" class={ components.AdminFieldSelectClass }>
 					for _, option := range view.BeerOptions {
 						<option value={ option.Value } selected?={ option.Value == view.SelectedBeer }>{ option.Label }</option>
@@ -30,7 +30,7 @@ templ MemberBeerDashboard(view PageView) {
 				</select>
 			</div>
 			<div>
-				<label for="beer-view" class="block text-sm/6 font-medium text-gray-900">Weergave</label>
+				<label for="beer-view" class="block text-sm/6 font-medium text-neutral-900">Weergave</label>
 				<select id="beer-view" name="weergave" class={ components.AdminFieldSelectClass }>
 					for _, option := range view.ViewOptions {
 						<option value={ option.Value } selected?={ option.Value == view.ViewMode }>{ option.Label }</option>
@@ -38,11 +38,11 @@ templ MemberBeerDashboard(view PageView) {
 				</select>
 			</div>
 			<div>
-				<label for="beer-from" class="block text-sm/6 font-medium text-gray-900">Van</label>
+				<label for="beer-from" class="block text-sm/6 font-medium text-neutral-900">Van</label>
 				<input id="beer-from" type="date" lang="nl" name="from" value={ view.FromValue } class={ components.AdminFieldInputClass }/>
 			</div>
 			<div>
-				<label for="beer-to" class="block text-sm/6 font-medium text-gray-900">Tot en met</label>
+				<label for="beer-to" class="block text-sm/6 font-medium text-neutral-900">Tot en met</label>
 				<input id="beer-to" type="date" lang="nl" name="to" value={ view.ToValue } class={ components.AdminFieldInputClass }/>
 			</div>
 			<div>
@@ -59,12 +59,12 @@ templ MemberBeerDashboard(view PageView) {
 templ BeerResults(view PageView) {
 	<div class="space-y-4">
 		if view.Error != "" {
-			<div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">{ view.Error }</div>
+			<div class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{ view.Error }</div>
 		}
 
 		if view.Account == nil {
 			<div class="rounded-xl border border-stone-200 bg-stone-50 p-6">
-				<h2 class="text-lg font-semibold text-neutral-900">Nog geen pas gekoppeld</h2>
+				<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Nog geen pas gekoppeld</h2>
 				if view.IsGroup {
 					<p class="mt-2 text-sm/6 text-neutral-600">Nog geen BEER/pas gekoppeld.</p>
 				} else {
@@ -80,7 +80,7 @@ templ BeerResults(view PageView) {
 					<span class="mx-2 text-neutral-300">·</span>
 					{ fmt.Sprintf("%d regels", view.TotalCount) } · totaal <strong class="font-medium text-neutral-900">{ format.EuroCents(view.TotalCents) }</strong>
 				</p>
-				<a href={ templ.URL(view.ExportHref) } class="inline-flex items-center justify-center gap-2 rounded-md bg-red-600 px-3 py-1.5 text-sm/6 font-semibold text-white shadow-xs transition-colors hover:bg-red-500">
+				<a href={ templ.URL(view.ExportHref) } class={ components.PrimaryButtonClass }>
 					Exporteer CSV
 				</a>
 			</div>

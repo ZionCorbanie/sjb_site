@@ -13,7 +13,7 @@ import (
 templ Prikbord(promos *[]store.Promo) {
 	<div class="relative mb-5 flex h-80 w-full flex-col overflow-hidden rounded-xl bg-white shadow-xl md:w-80" data-promo-carousel>
 		<div class="flex flex-none items-center justify-between gap-2 px-3 py-2">
-			<h2 class="text-xl font-medium text-red-700">Promoties</h2>
+			<h2 class="text-xl font-semibold tracking-tight text-red-700">Promoties</h2>
 			if promos != nil && len(*promos) > 1 {
 				<div class="flex items-center gap-1">
 					<button type="button" data-promo-prev class="flex size-7 cursor-pointer items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-stone-100 hover:text-red-700" aria-label="Vorige promo">
@@ -65,7 +65,7 @@ templ PromoContent(promo *store.Promo) {
 	<p class="text-neutral-700">{ promo.Description }</p>
 
 	<section class="mt-6 border-t border-stone-200 pt-4">
-		<h3 class="text-lg font-semibold text-secondary-600">Reacties</h3>
+		<h3 class="text-lg font-semibold tracking-tight text-red-700">Reacties</h3>
 		<form
 			class="mt-3 space-y-2"
 			hx-post={ fmt.Sprintf("/promo/%d/comments", promo.ID) }
@@ -83,13 +83,10 @@ templ PromoContent(promo *store.Promo) {
 				maxlength="128"
 				required
 				placeholder="Schrijf hier je reactie..."
-				class="block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300 placeholder:text-gray-400 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600 sm:text-sm/6"
+				class="block w-full rounded-md bg-white px-3 py-1.5 text-base text-neutral-900 outline-1 -outline-offset-1 outline-stone-300 placeholder:text-neutral-400 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600 sm:text-sm/6"
 			></textarea>
 			<div id={ fmt.Sprintf("promo-comment-error-%d", promo.ID) }></div>
-			<button type="submit" class="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">
-				<span class="size-4 icon-[material-symbols-light--send-outline-rounded]" aria-hidden="true"></span>
-				Plaats reactie
-			</button>
+			@components.SubmitButton("Plaats reactie", templ.Attributes{})
 		</form>
 		<div
 			id={ fmt.Sprintf("promo-comments-%d", promo.ID) }
@@ -145,7 +142,7 @@ templ PromoComment(promoID string, comment store.PromoComment) {
 }
 
 templ PromoCommentError(message string) {
-	<p class="text-sm text-red-600" role="alert">{ message }</p>
+	<p class="text-sm text-red-700" role="alert">{ message }</p>
 }
 
 templ AdminPromos(promos *[]store.Promo) {
@@ -159,7 +156,7 @@ templ AdminPromos(promos *[]store.Promo) {
 		<div class="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
 			<section class="min-w-0">
 				<div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-stone-200 pb-2">
-					<h2 class="text-lg font-medium text-neutral-900">Promo's</h2>
+					<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Promo's</h2>
 					if adminPromoInactiveCount(promos, now) > 0 {
 						<button
 							type="button"
@@ -269,7 +266,7 @@ templ AdminPromoEditor(promo *store.Promo) {
 	}}
 	<div class="flex items-baseline justify-between gap-4 border-b border-stone-200 pb-2">
 		if isEdit {
-			<h2 class="text-lg font-medium text-neutral-900">Promo bewerken</h2>
+			<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Promo bewerken</h2>
 			<button
 				type="button"
 				class="cursor-pointer text-sm link"
@@ -278,7 +275,7 @@ templ AdminPromoEditor(promo *store.Promo) {
 				hx-swap="innerHTML"
 			>Nieuwe promo</button>
 		} else {
-			<h2 class="text-lg font-medium text-neutral-900">Nieuwe promo</h2>
+			<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Nieuwe promo</h2>
 		}
 	</div>
 	<form

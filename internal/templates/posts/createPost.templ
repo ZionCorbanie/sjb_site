@@ -40,23 +40,23 @@ templ PostForm(post *store.Post) {
 				@components.CheckboxField("Publiek", "publiek", "publiek", published, templ.Attributes{})
 				@components.CheckboxField("Extern", "extern", "extern", external, templ.Attributes{})
 				if isEdit {
-					<button type="button" class="flex items-center py-1.5" aria-label="Post verwijderen"
+					<button type="button" class="inline-flex size-9 items-center justify-center rounded-md text-red-600 transition-colors hover:bg-red-50 hover:text-red-700" aria-label="Bericht verwijderen" title="Bericht verwijderen"
 						hx-delete={ fmt.Sprintf("/admin/post/%d", post.ID) }
 						hx-swap="none"
-						hx-confirm="Ben je zeker dat je deze post wil verwijderen?">
-						<span class="size-6 cursor-pointer text-red-500 hover:text-red-700 icon-[tabler--trash]"></span>
+						hx-confirm="Weet je zeker dat je dit bericht wilt verwijderen?">
+						<span class="size-5 icon-[material-symbols-light--delete-outline]"></span>
 					</button>
 				}
 			</div>
 
 			<label for="post-image" class="cursor-pointer">
 				<div class="h-72 overflow-hidden">
-					<img id="post-image-preview" class="h-full w-full object-cover object-center" src={ preview } alt={ fmt.Sprintf("Foto van %s", "deze post") }/>
+					<img id="post-image-preview" class="h-full w-full object-cover object-center" src={ preview } alt="Foto van dit bericht"/>
 				</div>
 			</label>
 			<input id="post-image" type="file" name="image" class="hidden" data-image-preview-input="post-image-preview"/>
 			<div class="mt-4">
-				@components.InputField("Titel", "title", "title", title, "text", "Post titel", templ.Attributes{"required": true, "autocomplete": "off"})
+				@components.InputField("Titel", "title", "title", title, "text", "Titel van het bericht", templ.Attributes{"required": true, "autocomplete": "off"})
 			</div>
 			<input type="hidden" name="content"/>
 

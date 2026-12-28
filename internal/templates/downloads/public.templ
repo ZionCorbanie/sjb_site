@@ -12,7 +12,7 @@ templ PublicPage(view PublicPageView) {
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<p class="max-w-3xl text-sm text-neutral-600">Hier vind je de actuele statuten en reglementen, privacyverklaring, handleidingen en formulieren.</p>
 			if view.CanManage {
-				<a href="/admin/downloads" class="inline-flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-red-700">
+				<a href="/admin/downloads" class={ components.PrimaryButtonClass }>
 					<span class="size-4 icon-[material-symbols-light--edit-outline]"></span>
 					Downloads beheren
 				</a>

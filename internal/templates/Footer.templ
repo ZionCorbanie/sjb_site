@@ -9,7 +9,7 @@ import (
 templ footer() {
 	{{ user := middleware.GetUser(ctx) }}
 	{{ year := time.Now().Year() }}
-	<footer class="w-full bg-neutral-800 text-neutral-300">
+	<footer class="w-full bg-stone-800 text-stone-300">
 		<div class="mx-auto w-full max-w-6xl p-4 pt-8 lg:pt-10">
 			<div class="grid gap-8 md:grid-cols-2 lg:grid-cols-4">
 				<div class="space-y-4">
@@ -74,12 +74,11 @@ templ footer() {
 				</div>
 			</div>
 
-			<hr class="mt-8 border-neutral-700"/>
+			<hr class="mt-8 border-stone-700"/>
 
 			<div class="w-full flex justify-center my-4">
-				<span class="text-sm text-neutral-600 text-center">
+				<span class="text-sm text-neutral-400 text-center">
 					Geschonken door J.C. Ouroboros ter gelegenheid van hun lustrum.
-					//Ter gelegenheid van zijn lustrum schenkt J.C. Ouroboros deze website aan de vereniging.
 				</span>
 			</div>
 
@@ -89,19 +88,19 @@ templ footer() {
 				</span>
 				<div class="flex flex-wrap items-center gap-4 text-sm text-neutral-400">
 					<a href="https://www.facebook.com/SintJansbrug" target="_blank" rel="noopener" class="flex items-center gap-1.5 hover:text-white hover:underline" aria-label="Sint Jansbrug op Facebook">
-						<span class="size-5 icon-[mdi--facebook]"></span>
+						<span class="size-5 icon-[mdi--facebook]" aria-hidden="true"></span>
 						<span>Facebook</span>
 					</a>
 					<a href="https://www.instagram.com/sintjansbrug/" target="_blank" rel="noopener" class="flex items-center gap-1.5 hover:text-white hover:underline" aria-label="Sint Jansbrug op Instagram">
-						<span class="size-5 icon-[mdi--instagram]"></span>
+						<span class="size-5 icon-[mdi--instagram]" aria-hidden="true"></span>
 						<span>Instagram</span>
 					</a>
 					<a href="https://twitter.com/sintjansbrug" target="_blank" rel="noopener" class="flex items-center gap-1.5 hover:text-white hover:underline" aria-label="Sint Jansbrug op X">
-						<span class="size-5 icon-[mdi--twitter]"></span>
+						<span class="size-5 icon-[mdi--twitter]" aria-hidden="true"></span>
 						<span>X</span>
 					</a>
 					<a href="https://www.linkedin.com/company/dsv-sint-jansbrug" target="_blank" rel="noopener" class="flex items-center gap-1.5 hover:text-white hover:underline" aria-label="Sint Jansbrug op LinkedIn">
-						<span class="size-5 icon-[mdi--linkedin]"></span>
+						<span class="size-5 icon-[mdi--linkedin]" aria-hidden="true"></span>
 						<span>LinkedIn</span>
 					</a>
 				</div>

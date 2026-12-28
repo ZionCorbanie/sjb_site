@@ -1,5 +1,14 @@
 package templates
 
+import "sjb_site/internal/templates/components"
+
 templ NotFound() {
-	<h1>404</h1>
+	<div class="flex flex-col items-center justify-center py-12 text-center">
+		<p class="text-sm font-semibold uppercase tracking-wide text-red-600">404</p>
+		<h1 class="mt-2 text-3xl font-semibold tracking-tight text-neutral-900">Pagina niet gevonden</h1>
+		<p class="mt-3 max-w-md text-sm/6 text-neutral-600">Deze pagina bestaat niet (meer) of je hebt geen toegang tot dit onderdeel.</p>
+		<div class="mt-6">
+			@components.ButtonLink("Terug naar de homepagina", "/", templ.Attributes{})
+		</div>
+	</div>
 }

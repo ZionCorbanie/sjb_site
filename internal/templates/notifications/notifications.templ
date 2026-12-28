@@ -27,7 +27,7 @@ templ NotificationsContent(notifications []store.Notification, unread int64) {
 			if unread > 0 {
 				<button
 					type="button"
-					class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 transition-colors hover:border-red-300 hover:text-red-700"
+					class={ components.SecondaryButtonClass }
 					hx-post="/meldingen/gelezen"
 					hx-target="#meldingen-content"
 					hx-swap="outerHTML"

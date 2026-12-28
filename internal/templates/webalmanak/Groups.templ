@@ -46,7 +46,7 @@ templ Groups(groups *[]store.Group) {
 	if groups == nil || len(*groups) == 0 {
 		<div class="text-neutral-500">Geen resultaten gevonden.</div>
 	} else {
-		<div class="mb-5 text-2xl text-red-600">{ groupText[(*groups)[0].GroupType] }</div>
+		<div class="mb-5 text-2xl font-semibold tracking-tight text-red-700">{ groupText[(*groups)[0].GroupType] }</div>
 		{{
 			var active, dead []store.Group
 			for _, group := range *groups {
@@ -59,21 +59,21 @@ templ Groups(groups *[]store.Group) {
 		}}
 		@groupGrid(active, false)
 		if len(dead) > 0 {
-			<div class="my-5 w-full text-2xl text-red-600">Dood</div>
+			<div class="my-5 w-full text-2xl font-semibold tracking-tight text-red-700">Dood</div>
 			@groupGrid(dead, true)
 		}
 	}
 }
 
 templ Jaarclubs() {
-	<div class="text-2xl text-red-600">Jaarclubs</div>
+	<div class="text-2xl font-semibold tracking-tight text-red-700">Jaarclubs</div>
 	<div hx-get="/webalmanak/jaarclubs/0" hx-trigger="load" hx-swap="outerHTML"></div>
 }
 
 templ JaarclubRow(groups *[]store.Group, jaarlaag int) {
 	<div data-collapsible data-collapsible-open="true">
 		if groups != nil && len(*groups) > 0 {
-			<button type="button" data-collapsible-toggle aria-expanded="true" class="my-2 flex w-full cursor-pointer select-none items-center justify-between text-left text-2xl text-red-600 hover:text-red-800 hover:underline">
+			<button type="button" data-collapsible-toggle aria-expanded="true" class="my-2 flex w-full cursor-pointer select-none items-center justify-between text-left text-2xl font-semibold tracking-tight text-red-700 hover:text-red-600 hover:underline">
 				<div class="h-1 w-10 rounded-full bg-stone-300"></div>
 				<span class="size-6 transition-transform duration-250 ease-in-out icon-[material-symbols-light--arrow-forward-ios-rounded] rotate-90" data-collapsible-icon data-icon-open-class="rotate-90"></span>
 				<div class="h-1 w-10 rounded-full bg-stone-300"></div>

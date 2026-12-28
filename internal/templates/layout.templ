@@ -67,7 +67,7 @@ templ ContentLayout(title string, subtitle string, banner string) {
 						<img class="h-full w-full object-cover" src={ banner } alt={ title }/>
 						<div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
 						<div class="absolute bottom-0 left-0 p-5 md:p-7">
-							<h1 class="text-3xl font-bold text-white drop-shadow md:text-4xl">{ title }</h1>
+							<h1 class="text-3xl font-semibold tracking-tight text-white drop-shadow md:text-4xl">{ title }</h1>
 						</div>
 					</div>
 				</div>
@@ -101,7 +101,7 @@ templ BannerLayout(contents templ.Component, banner string, title string) {
 					<div class="h-80 w-full">
 						<img class="h-full w-full object-cover" src={ banner } alt="banner"/>
 					</div>
-					<h1 class="p-3 pl-5 text-2xl text-secondary-600">{ title }</h1>
+					<h1 class="p-3 pl-5 text-2xl font-semibold tracking-tight text-red-700">{ title }</h1>
 				</div>
 				<main class="flex-grow">
 					@contents

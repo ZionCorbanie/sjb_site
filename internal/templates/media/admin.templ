@@ -31,7 +31,7 @@ templ AdminAlbums(view AdminAlbumsView) {
 		}
 
 		<div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-stone-200 pb-2">
-			<h2 class="text-lg font-medium text-neutral-900">Albums</h2>
+			<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Albums</h2>
 			<div class="flex flex-wrap items-center gap-4 text-sm">
 				<a href="/media/beheer/upload" class="font-medium text-red-600 hover:text-red-700 hover:underline">Album uploaden (zip)</a>
 				<a href="/media/beheer/nieuw" class="font-medium text-red-600 hover:text-red-700 hover:underline">Nieuw album</a>
@@ -49,7 +49,7 @@ templ AdminAlbums(view AdminAlbumsView) {
 						</div>
 						<div class="min-w-0 flex-1">
 							<div class="flex flex-wrap items-center gap-2">
-								<h3 class="font-medium text-neutral-900">{ item.Album.Name }</h3>
+								<h3 class="font-semibold tracking-tight text-neutral-900">{ item.Album.Name }</h3>
 								if item.Album.Published {
 									<span class="rounded bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">Gepubliceerd</span>
 								} else {
@@ -125,29 +125,29 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 		if view.RootError == "" {
 			<form method="post" action={ albumFormAction(view) } class="space-y-6">
 				<section class="space-y-4 rounded-md border border-stone-200 p-4">
-					<h2 class="text-lg font-medium text-neutral-900">Albumgegevens</h2>
+					<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Albumgegevens</h2>
 					if view.IsNew {
 						<p class="text-sm text-neutral-600">De map wordt automatisch aangemaakt onder de albums-map op de mediaopslag. De albummap bevat straks direct de foto's en video's, met daarnaast de gegenereerde thumbnails.</p>
 						<div>
-							<label for="album-name" class="block text-sm/6 font-medium text-gray-900">Albumnaam</label>
+							<label for="album-name" class="block text-sm/6 font-medium text-neutral-900">Albumnaam</label>
 							<input id="album-name" name="name" type="text" required maxlength="255" value={ view.Album.Name } placeholder="Bijv. Feestavond 2026" class={ components.AdminFieldInputClass }/>
 							<p class="mt-1 text-xs text-neutral-500">De mapnaam wordt automatisch afgeleid van deze naam.</p>
 						</div>
 					} else {
 						<div>
-							<span class="block text-sm/6 font-medium text-gray-900">Map in mediacatalogus</span>
+							<span class="block text-sm/6 font-medium text-neutral-900">Map in mediacatalogus</span>
 							<code class="mt-1 block break-all text-sm text-neutral-700">{ view.Album.Directory }</code>
 							<p class="mt-1 text-xs text-neutral-500">Deze map staat vast. Bestanden in de map worden automatisch op de site geplaatst.</p>
 						</div>
 						<div>
-							<label for="album-name" class="block text-sm/6 font-medium text-gray-900">Naam</label>
+							<label for="album-name" class="block text-sm/6 font-medium text-neutral-900">Naam</label>
 							<input id="album-name" name="name" type="text" maxlength="255" value={ view.Album.Name } placeholder="Leeg laten gebruikt de mapnaam" class={ components.AdminFieldInputClass }/>
 							<p class="mt-1 text-xs text-neutral-500">Laat leeg om de naam van de map te gebruiken.</p>
 						</div>
 					}
 					if !view.IsNew {
 						<div>
-							<label for="album-date" class="block text-sm/6 font-medium text-gray-900">Datum</label>
+							<label for="album-date" class="block text-sm/6 font-medium text-neutral-900">Datum</label>
 							<input id="album-date" name="date" type="date" required value={ DateInputValue(view.Album.Date) } class={ components.AdminFieldInputClass }/>
 							<p class="mt-1 text-xs text-neutral-500">Deze datum wordt gebruikt als publicatiedatum en voor de sortering van albums.</p>
 						</div>
@@ -183,7 +183,7 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 			<section class="space-y-4 rounded-md border border-stone-200 p-4">
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<div>
-						<h2 class="text-lg font-medium text-neutral-900">Media in dit album</h2>
+						<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Media in dit album</h2>
 						<p class="mt-1 text-xs text-neutral-500">Klik op de lege tegel om foto's of video's te uploaden (meerdere bestanden, maximaal 2 GB per keer). Beweeg over een mediabestand voor de acties; verwijderen haalt het bestand definitief van de mediaopslag.</p>
 					</div>
 					<span class="rounded bg-stone-100 px-2 py-0.5 text-xs font-medium text-neutral-600">{ adminFileCountLabel(len(view.Files)) }</span>
@@ -317,9 +317,9 @@ templ AdminAlbumUpload(view AdminAlbumUploadView) {
 		if view.RootError == "" {
 			<form method="post" action="/media/beheer/upload" enctype="multipart/form-data" class="space-y-6">
 				<section class="space-y-4 rounded-md border border-stone-200 p-4">
-					<h2 class="text-lg font-medium text-neutral-900">Zip-bestand en albumnaam</h2>
+					<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Zip-bestand en albumnaam</h2>
 					<div>
-						<label for="album-archive" class="block text-sm/6 font-medium text-gray-900">Album als zip-bestand</label>
+						<label for="album-archive" class="block text-sm/6 font-medium text-neutral-900">Album als zip-bestand</label>
 						<input
 							id="album-archive"
 							name="archive"
@@ -331,7 +331,7 @@ templ AdminAlbumUpload(view AdminAlbumUploadView) {
 						<p class="mt-1 text-xs text-neutral-500">Maximaal 2 GB. Alle foto's en video's uit de zip worden direct in de albummap geplaatst.</p>
 					</div>
 					<div>
-						<label for="upload-name" class="block text-sm/6 font-medium text-gray-900">Albumnaam</label>
+						<label for="upload-name" class="block text-sm/6 font-medium text-neutral-900">Albumnaam</label>
 						<input
 							id="upload-name"
 							name="name"

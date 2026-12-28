@@ -12,13 +12,13 @@ import (
 
 templ AdminPageHeader(title string, description string) {
 	<div>
-		<h1 class="text-2xl text-secondary-600">{ title }</h1>
-		<p class="mt-1 text-sm text-neutral-500">{ description }</p>
+		<h1 class="text-2xl font-semibold tracking-tight text-red-700">{ title }</h1>
+		<p class="mt-1 text-sm text-neutral-600">{ description }</p>
 	</div>
 }
 
 templ AdminSectionTitle(title string) {
-	<h2 class="border-b border-stone-200 pb-2 text-lg font-medium text-neutral-900">{ title }</h2>
+	<h2 class="border-b border-stone-200 pb-2 text-lg font-semibold tracking-tight text-neutral-900">{ title }</h2>
 }
 
 templ AdminEmptyState(text string) {
@@ -26,7 +26,7 @@ templ AdminEmptyState(text string) {
 }
 
 templ AdminFormError(targetID string, message string) {
-	<div id={ targetID } class="mt-4 text-sm text-red-600" role="alert">{ message }</div>
+	<div id={ targetID } class="mt-4 text-sm text-red-700" role="alert">{ message }</div>
 }
 
 templ AdminActivityEntries(activities *[]store.ActivityLog, emptyText string) {

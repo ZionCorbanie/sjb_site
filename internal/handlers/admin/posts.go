@@ -28,7 +28,7 @@ func (h *PostHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RenderCardPage(w, r, "Sint Jansbrug - Posts beheren", posttemplates.AdminPosts(view))
+	handlers.RenderCardPage(w, r, "Sint Jansbrug - Berichten beheren", posttemplates.AdminPosts(view))
 }
 
 func (h *PostHandler) buildPostListView(r *http.Request) (posttemplates.AdminPostListView, error) {
@@ -111,13 +111,13 @@ func (h *PostHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	switch r.FormValue("status") {
 	case "hidden":
 		published, external = false, false
-		action, verb, popup = "hidden", "verborgen", "Post verborgen"
+		action, verb, popup = "hidden", "verborgen", "Bericht verborgen"
 	case "internal":
 		published, external = true, false
-		action, verb, popup = "internal", "intern gemaakt", "Post intern gemaakt"
+		action, verb, popup = "internal", "intern gemaakt", "Bericht intern gemaakt"
 	case "public":
 		published, external = true, true
-		action, verb, popup = "published", "publiek gemaakt", "Post publiek gemaakt"
+		action, verb, popup = "published", "publiek gemaakt", "Bericht publiek gemaakt"
 	default:
 		http.Error(w, "Ongeldige status", http.StatusBadRequest)
 		return
@@ -125,7 +125,7 @@ func (h *PostHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 
 	post, err := h.postStore.GetPost(postID)
 	if err != nil {
-		http.Error(w, "Post niet gevonden", http.StatusNotFound)
+		http.Error(w, "Bericht niet gevonden", http.StatusNotFound)
 		return
 	}
 
@@ -134,7 +134,7 @@ func (h *PostHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RecordActivity(h.activityStore, r, "post", action, post.ID, fmt.Sprintf("Post “%s” %s", post.Title, verb))
+	handlers.RecordActivity(h.activityStore, r, "post", action, post.ID, fmt.Sprintf("Bericht “%s” %s", post.Title, verb))
 	handlers.SendPopup(w, popup)
 
 	view, err := h.buildPostListView(r)
@@ -150,7 +150,7 @@ func (h *PostHandler) DeleteFromList(w http.ResponseWriter, r *http.Request) {
 
 	post, err := h.postStore.GetPost(postID)
 	if err != nil {
-		http.Error(w, "Post niet gevonden", http.StatusNotFound)
+		http.Error(w, "Bericht niet gevonden", http.StatusNotFound)
 		return
 	}
 
@@ -160,8 +160,8 @@ func (h *PostHandler) DeleteFromList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RecordActivity(h.activityStore, r, "post", "deleted", post.ID, fmt.Sprintf("Post “%s” verwijderd", post.Title))
-	handlers.SendPopup(w, "Post verwijderd")
+	handlers.RecordActivity(h.activityStore, r, "post", "deleted", post.ID, fmt.Sprintf("Bericht “%s” verwijderd", post.Title))
+	handlers.SendPopup(w, "Bericht verwijderd")
 
 	view, err := h.buildPostListView(r)
 	if err != nil {

@@ -13,7 +13,7 @@ func TestAdminDashboardIncludesPasAndBeerLink(t *testing.T) {
 
 	for _, want := range []string{
 		`href="/admin/pas"`,
-		"Pas en BEER",
+		"BEER en pas",
 		"Beheer debiteurnummers, kassa-accounts en synchronisatie.",
 	} {
 		if !strings.Contains(body, want) {

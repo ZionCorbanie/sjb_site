@@ -11,7 +11,7 @@ templ AdminUserRoles(view AdminUserRolesView) {
 	<section id="user-roles" class="space-y-5 border-t border-stone-200 pt-6">
 		<div class="flex flex-wrap items-start justify-between gap-3">
 			<div>
-				<h2 class="text-xl text-secondary-600">Rollen en rechten</h2>
+				<h2 class="text-xl font-semibold tracking-tight text-red-700">Rollen en rechten</h2>
 				<p class="mt-1 text-sm text-neutral-500">Deze sectie wordt apart van de profielgegevens opgeslagen.</p>
 			</div>
 			<a href="/admin/rollen" class="text-sm link">Rollen beheren</a>
@@ -28,7 +28,7 @@ templ AdminUserRoles(view AdminUserRolesView) {
 			<section class="space-y-2 rounded-md border border-stone-200 p-4">
 				<h3 class="text-base font-medium text-neutral-900">Accounttoegang</h3>
 				<label class="inline-flex cursor-pointer items-start gap-2 text-sm text-neutral-900">
-					<input type="checkbox" name="is_admin" value="1" checked?={ view.AccountAdmin } class="mt-0.5 size-4 rounded border-gray-300 text-red-600 focus:ring-red-600"/>
+					<input type="checkbox" name="is_admin" value="1" checked?={ view.AccountAdmin } class="mt-0.5 size-4 rounded border-stone-300 text-red-600 focus:ring-red-600"/>
 					<span>
 						<span class="font-medium">Beheerder (admin)</span>
 						<span class="block text-xs text-neutral-500">Geeft volledige toegang tot alle beheerpagina's, ook zonder rol.</span>
@@ -48,7 +48,7 @@ templ AdminUserRoles(view AdminUserRolesView) {
 					<div class="grid max-h-64 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
 						for _, option := range view.AvailableRoles {
 							<label class="flex cursor-pointer items-start gap-2 rounded-md border border-stone-100 p-2 text-sm text-neutral-900 hover:bg-stone-50">
-								<input type="checkbox" name="role_ids" value={ fmt.Sprintf("%d", option.Role.ID) } checked?={ view.SelectedRoleIDs[option.Role.ID] } class="mt-0.5 size-4 rounded border-gray-300 text-red-600 focus:ring-red-600"/>
+								<input type="checkbox" name="role_ids" value={ fmt.Sprintf("%d", option.Role.ID) } checked?={ view.SelectedRoleIDs[option.Role.ID] } class="mt-0.5 size-4 rounded border-stone-300 text-red-600 focus:ring-red-600"/>
 								<span class="min-w-0">
 									<span class="font-medium">{ option.Role.Name }</span>
 									if option.Role.Description != "" {

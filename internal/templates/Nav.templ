@@ -45,7 +45,7 @@ var ledenDrop = []dropDownItem{
 	{name: "Downloads", link: "/leden/downloads"},
 	{name: "Printportaal", link: PrintPortalURL, newTab: true},
 	{name: "Afschrijfmap", link: "/leden/afschrijfmap"},
-	{name: "Beer en pas", link: "/leden/beer-en-pas"},
+	{name: "BEER en pas", link: "/leden/beer-en-pas"},
 	{name: "Webshop", link: "/leden/webshop"},
 }
 
@@ -70,7 +70,7 @@ templ nav() {
 				<a class="relative flex min-h-12 min-w-0 items-center py-1.5 pl-16 lg:static lg:ml-5 lg:min-h-0 lg:gap-0 lg:py-0 lg:pl-0" href="/">
 					<img class="absolute top-2 hidden h-26 transform transition-transform duration-300 hover:translate-y-2 hover:scale-120 lg:block" src="/static/img/logo.png" alt="Sint Jansbrug logo"/>
 					<img class="absolute left-0 top-1 h-18 w-auto drop-shadow-sm lg:hidden" src="/static/img/logo-small.png" alt="Sint Jansbrug logo"/>
-					<div class="min-w-0 truncate pr-1 font-serif text-lg leading-tight lg:ml-22 lg:px-2 lg:text-3xl lg:font-weight-medium">D.S.V. Sint Jansbrug</div>
+					<div class="min-w-0 truncate pr-1 font-serif text-lg leading-tight lg:ml-22 lg:px-2 lg:text-3xl lg:font-medium">D.S.V. Sint Jansbrug</div>
 				</a>
 				<ol class="hidden items-center space-x-4 lg:flex">
 					@dropDown("Vereniging", "/about", &verenigingDrop)
@@ -169,7 +169,7 @@ templ dropDown(title string, link string, items *[]dropDownItem) {
 		>
 			for _, item := range *items {
 				<li>
-					<a href={ templ.URL(item.link) } { newTabAttributes(item.newTab)... } class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm first-of-type:rounded-t-md last-of-type:rounded-b-md hover:bg-gray-50 disabled:text-gray-500">
+					<a href={ templ.URL(item.link) } { newTabAttributes(item.newTab)... } class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm first-of-type:rounded-t-md last-of-type:rounded-b-md hover:bg-stone-50 disabled:text-neutral-500">
 						<div>{ item.name }</div>
 					</a>
 				</li>

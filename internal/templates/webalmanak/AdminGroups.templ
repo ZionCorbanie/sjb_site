@@ -16,7 +16,7 @@ templ AdminGroups(list AdminGroupListView, editor AdminGroupEditorView) {
 		<div class="grid gap-8 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
 			<section class="min-w-0">
 				<div class="flex items-baseline justify-between gap-4 border-b border-stone-200 pb-2">
-					<h2 class="text-lg font-medium text-neutral-900">Groepen</h2>
+					<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Groepen</h2>
 					<button
 						type="button"
 						class="cursor-pointer text-sm text-neutral-600 hover:text-red-700 hover:underline"
@@ -54,7 +54,7 @@ templ AdminGroupFilters(view AdminGroupListView) {
 		hx-trigger="submit, change"
 	>
 		<div class="min-w-0">
-			<label for="group-search" class="block text-sm/6 font-medium text-gray-900">Groep zoeken</label>
+			<label for="group-search" class="block text-sm/6 font-medium text-neutral-900">Groep zoeken</label>
 			<input
 				id="group-search"
 				type="search"
@@ -72,7 +72,7 @@ templ AdminGroupFilters(view AdminGroupListView) {
 			/>
 		</div>
 		<div>
-			<label for="group-type-filter" class="block text-sm/6 font-medium text-gray-900">Type</label>
+			<label for="group-type-filter" class="block text-sm/6 font-medium text-neutral-900">Type</label>
 			<select id="group-type-filter" name="type" class={ components.AdminFieldSelectClass }>
 				<option value="">Alle types</option>
 				for _, option := range view.TypeOptions {
@@ -174,7 +174,7 @@ templ AdminGroupEditor(view AdminGroupEditorView) {
 	{{ isEdit := view.Group != nil }}
 	<div class="flex items-baseline justify-between gap-4 border-b border-stone-200 pb-2">
 		if isEdit {
-			<h2 class="text-lg font-medium text-neutral-900">Groep bewerken</h2>
+			<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Groep bewerken</h2>
 			<button
 				type="button"
 				class="cursor-pointer text-sm link"
@@ -183,7 +183,7 @@ templ AdminGroupEditor(view AdminGroupEditorView) {
 				hx-swap="innerHTML"
 			>Nieuwe groep</button>
 		} else {
-			<h2 class="text-lg font-medium text-neutral-900">Nieuwe groep</h2>
+			<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Nieuwe groep</h2>
 		}
 	</div>
 
@@ -300,7 +300,7 @@ templ adminGroupForm(view AdminGroupEditorView) {
 			</div>
 			<div class="grid gap-4 sm:grid-cols-2">
 				<div>
-					<label for="group-type" class="block text-sm/6 font-medium text-gray-900">Type</label>
+					<label for="group-type" class="block text-sm/6 font-medium text-neutral-900">Type</label>
 					<select id="group-type" name="group_type" data-group-type-select required class={ components.AdminFieldSelectClass }>
 						for _, option := range AdminGroupTypeOptions() {
 							<option value={ option.Value } selected?={ option.Value == groupType }>{ option.Label }</option>
@@ -308,7 +308,7 @@ templ adminGroupForm(view AdminGroupEditorView) {
 					</select>
 				</div>
 				<div style={ parentFieldStyle } data-group-parent-field>
-					<label for="group-parent" class="block text-sm/6 font-medium text-gray-900">Onder overkoepelende groep</label>
+					<label for="group-parent" class="block text-sm/6 font-medium text-neutral-900">Onder overkoepelende groep</label>
 					<select id="group-parent" name="parent_id" class={ components.AdminFieldSelectClass }>
 						<option value="0">Geen</option>
 						for _, option := range view.ParentOptions {

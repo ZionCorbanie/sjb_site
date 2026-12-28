@@ -5,7 +5,7 @@ import "sjb_site/internal/templates/components"
 templ RegisterPage() {
 	<div class="flex min-h-full flex-col justify-center px-6 py-12 lg:px-8" hx-ext="response-targets">
 		<div class="sm:mx-auto sm:w-full sm:max-w-sm">
-			<h1 class="mt-10 text-center text-2xl/9 font-bold tracking-tight text-gray-900">Registreren</h1>
+			<h1 class="mt-10 text-center text-2xl font-semibold tracking-tight text-red-700">Registreren</h1>
 		</div>
 		<div id="register-result" class="mt-10 sm:mx-auto sm:w-full sm:max-w-sm">
 			<form class="space-y-6"
@@ -20,9 +20,9 @@ templ RegisterPage() {
 				<div>
 					@components.SubmitButton("Registreren", templ.Attributes{})
 				</div>
-				<p class="text-sm text-gray-600">
+				<p class="text-sm text-neutral-600">
 					Al een account?
-					<a href="/login" class="font-semibold text-red-600 hover:text-red-500">Inloggen</a>
+					<a href="/login" class="link font-semibold">Inloggen</a>
 				</p>
 			</form>
 		</div>
@@ -37,5 +37,5 @@ templ RegisterSuccess() {
 }
 
 templ RegisterError() {
-	<div class="text-red-600" role="alert">Er ging iets mis bij het registreren.</div>
+	<div class="text-sm text-red-700" role="alert">Er ging iets mis bij het registreren.</div>
 }

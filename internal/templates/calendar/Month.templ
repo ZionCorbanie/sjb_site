@@ -21,7 +21,7 @@ templ MonthCalendar(view MonthView) {
 				>
 					<span class="size-5 icon-[material-symbols-light--chevron-left-rounded]" aria-hidden="true"></span>
 				</a>
-				<h2 class="min-w-36 text-center text-xl font-semibold text-neutral-900 sm:min-w-44">{ view.Title }</h2>
+				<h2 class="min-w-36 text-center text-xl font-semibold tracking-tight text-neutral-900 sm:min-w-44">{ view.Title }</h2>
 				<a
 					href={ templ.URL(view.NextURL) }
 					hx-get={ view.NextURL }
@@ -45,7 +45,7 @@ templ MonthCalendar(view MonthView) {
 					hx-push-url="true"
 				>
 					<label for="agenda-month-select" class="sr-only">Maand</label>
-					<select id="agenda-month-select" name="maand" class="rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm text-neutral-800 focus:border-red-400 focus:outline-none">
+					<select id="agenda-month-select" name="maand" class="rounded-md bg-white px-2 py-1.5 text-sm text-neutral-800 outline-1 -outline-offset-1 outline-stone-300 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600">
 						for _, option := range view.MonthOptions {
 							<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
 						}
@@ -58,9 +58,9 @@ templ MonthCalendar(view MonthView) {
 						min="1900"
 						max="2200"
 						value={ fmt.Sprintf("%d", view.Year) }
-						class="w-24 rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm text-neutral-800 focus:border-red-400 focus:outline-none"
+						class="w-24 rounded-md bg-white px-2 py-1.5 text-sm text-neutral-800 outline-1 -outline-offset-1 outline-stone-300 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600"
 					/>
-					<button type="submit" class="cursor-pointer rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 transition-colors hover:border-red-300 hover:text-red-700">Ga</button>
+					@components.SecondarySubmitButton("Ga", templ.Attributes{})
 					<a
 						href={ templ.URL(view.TodayURL) }
 						hx-get={ view.TodayURL }

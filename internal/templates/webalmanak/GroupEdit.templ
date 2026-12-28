@@ -28,7 +28,7 @@ templ GroupEdit(group *store.Group, members []store.GroupUser) {
 	<div id="group-edit" class="space-y-6">
 		<div class="flex flex-wrap items-start justify-between gap-3 border-b border-stone-200 pb-2">
 			<div>
-				<h1 class="text-2xl text-secondary-600">Groep bewerken</h1>
+				<h1 class="text-2xl font-semibold tracking-tight text-red-700">Groep bewerken</h1>
 				<p class="mt-1 text-sm text-neutral-500">{ GroupTypeLabel(group.GroupType) } · { format.GroupName(group) }</p>
 			</div>
 			<a href={ templ.URL(format.GroupLink(group.ID)) } class="text-sm link">Terug naar groep</a>
@@ -36,7 +36,7 @@ templ GroupEdit(group *store.Group, members []store.GroupUser) {
 		<div class="grid gap-8 xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
 			<section class="min-w-0">
 				<div class="border-b border-stone-200 pb-2">
-					<h2 class="text-lg font-medium text-neutral-900">Groepgegevens</h2>
+					<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Groepgegevens</h2>
 				</div>
 				<form
 					id="group-edit-form"

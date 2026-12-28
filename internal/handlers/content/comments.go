@@ -59,7 +59,7 @@ func (h *CommentHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	postID, err := strconv.ParseUint(chi.URLParam(r, "postId"), 10, 64)
 	if err != nil {
-		handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, posttemplates.CommentError("Ongeldige post"))
+		handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, posttemplates.CommentError("Ongeldig bericht"))
 		return
 	}
 
@@ -71,7 +71,7 @@ func (h *CommentHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	content := strings.TrimSpace(r.Form.Get("content"))
 	if content == "" {
-		handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, posttemplates.CommentError("Comment mag niet leeg zijn"))
+		handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, posttemplates.CommentError("Reactie mag niet leeg zijn"))
 		return
 	}
 

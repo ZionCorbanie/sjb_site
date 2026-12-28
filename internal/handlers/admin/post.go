@@ -35,7 +35,7 @@ func NewPostHandler(params PostHandlerParam) *PostHandler {
 }
 
 func (h *PostHandler) New(w http.ResponseWriter, r *http.Request) {
-	handlers.RenderCardPage(w, r, "Post toevoegen", posttemplates.PostForm(nil))
+	handlers.RenderCardPage(w, r, "Bericht toevoegen", posttemplates.PostForm(nil))
 }
 
 func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -56,7 +56,7 @@ func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
 	external := r.FormValue("extern") == "on"
 
 	if title == "" || content == "" {
-		http.Error(w, "Title and content are required", http.StatusBadRequest)
+		http.Error(w, "Titel en inhoud zijn verplicht.", http.StatusBadRequest)
 		return
 	}
 
@@ -86,8 +86,8 @@ func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RecordActivity(h.activityStore, r, "post", "created", post.ID, fmt.Sprintf("Post “%s” aangemaakt", post.Title))
-	handlers.SendPopup(w, "Post aangemaakt")
+	handlers.RecordActivity(h.activityStore, r, "post", "created", post.ID, fmt.Sprintf("Bericht “%s” aangemaakt", post.Title))
+	handlers.SendPopup(w, "Bericht aangemaakt")
 	w.Header().Set("HX-Redirect", fmt.Sprintf("/post/%d", post.ID))
 	w.WriteHeader(http.StatusOK)
 }
@@ -102,7 +102,7 @@ func (h *PostHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	post, err := h.postStore.GetPost(postID)
 	if err != nil {
-		http.Error(w, "Post not found", http.StatusNotFound)
+		http.Error(w, "Bericht niet gevonden", http.StatusNotFound)
 		return
 	}
 
@@ -113,8 +113,8 @@ func (h *PostHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RecordActivity(h.activityStore, r, "post", "deleted", post.ID, fmt.Sprintf("Post “%s” verwijderd", post.Title))
-	handlers.SendPopup(w, "Post verwijderd")
+	handlers.RecordActivity(h.activityStore, r, "post", "deleted", post.ID, fmt.Sprintf("Bericht “%s” verwijderd", post.Title))
+	handlers.SendPopup(w, "Bericht verwijderd")
 	w.Header().Set("HX-Redirect", "/posts")
 	w.WriteHeader(http.StatusOK)
 }
@@ -128,7 +128,7 @@ func (h *PostHandler) Edit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	c := posttemplates.PostForm(post)
-	handlers.RenderTemplate(w, r, templates.NoFooter(components.Card(c), "Sint Jansbrug - post maken"))
+	handlers.RenderTemplate(w, r, templates.NoFooter(components.Card(c), "Sint Jansbrug - bericht maken"))
 }
 
 func (h *PostHandler) Patch(w http.ResponseWriter, r *http.Request) {
@@ -154,13 +154,13 @@ func (h *PostHandler) Patch(w http.ResponseWriter, r *http.Request) {
 	external := r.FormValue("extern") == "on"
 
 	if title == "" || content == "" {
-		http.Error(w, "Title and content are required", http.StatusBadRequest)
+		http.Error(w, "Titel en inhoud zijn verplicht.", http.StatusBadRequest)
 		return
 	}
 
 	oldPost, err := h.postStore.GetPost(chi.URLParam(r, "postId"))
 	if err != nil {
-		http.Error(w, "Post not found", http.StatusNotFound)
+		http.Error(w, "Bericht niet gevonden", http.StatusNotFound)
 		return
 	}
 
@@ -187,8 +187,8 @@ func (h *PostHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handlers.RecordActivity(h.activityStore, r, "post", "updated", oldPost.ID, fmt.Sprintf("Post “%s” aangepast", title))
-	handlers.SendPopup(w, "Post aangepast")
+	handlers.RecordActivity(h.activityStore, r, "post", "updated", oldPost.ID, fmt.Sprintf("Bericht “%s” aangepast", title))
+	handlers.SendPopup(w, "Bericht aangepast")
 	w.Header().Set("HX-Redirect", fmt.Sprintf("/post/%d", postID))
 	w.WriteHeader(http.StatusOK)
 }

@@ -11,29 +11,33 @@ import (
 
 templ Post(post *store.Post) {
 	{{ currentUser := middleware.GetUser(ctx) }}
-	<div class="flex justify-between">
-		<div>
-			<a class="underline" href={ templ.URL(format.UserLink("/webalmanak/leden/", post.Author.ID)) }>{ format.PersonName(post.Author.FirstName, post.Author.LastName) }</a>
-			<p class="text-neutral-600">{ post.Date.Format("02-01-2006") }</p>
-		</div>
-		<div class="flex">
+	<article class="space-y-6">
+		<header class="flex flex-wrap items-start justify-between gap-3">
+			<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral-600">
+				if post.Author.ID != 0 {
+					<a class="link font-medium" href={ templ.URL(format.UserLink("/webalmanak/leden/", post.Author.ID)) }>{ format.PersonName(post.Author.FirstName, post.Author.LastName) }</a>
+					<span>·</span>
+				}
+				<time>{ post.Date.Format("02-01-2006") }</time>
+			</div>
 			if middleware.IsAdmin(ctx) {
-				if post.Published {
-					<div><span class="icon-[material-symbols-light--lock-open-right-outline]"></span></div>
-				} else {
-					<div><span class="icon-[material-symbols-light--lock-outline]"></span></div>
-				}
-				if post.External {
-					<div><span class="icon-[tabler--world]"></span></div>
-				} else {
-					<div><span class="icon-[tabler--world-off]"></span></div>
-				}
-				<a class="link" href={ templ.SafeURL(fmt.Sprintf("/admin/post/%d", post.ID)) }><span class="icon-[material-symbols-light--edit-square-outline-rounded]"></span></a>
+				<div class="flex items-center gap-1 text-neutral-500">
+					if post.Published {
+						<span class="inline-flex size-8 items-center justify-center" title="Gepubliceerd"><span class="size-5 icon-[material-symbols-light--lock-open-right-outline]" aria-hidden="true"></span></span>
+					} else {
+						<span class="inline-flex size-8 items-center justify-center" title="Concept"><span class="size-5 icon-[material-symbols-light--lock-outline]" aria-hidden="true"></span></span>
+					}
+					if post.External {
+						<span class="inline-flex size-8 items-center justify-center" title="Publiek"><span class="size-5 icon-[material-symbols-light--public]" aria-hidden="true"></span></span>
+					} else {
+						<span class="inline-flex size-8 items-center justify-center" title="Alleen leden"><span class="size-5 icon-[material-symbols-light--public-off]" aria-hidden="true"></span></span>
+					}
+					<a class="inline-flex size-8 items-center justify-center rounded-full transition-colors hover:bg-stone-100 hover:text-red-700" href={ templ.SafeURL(fmt.Sprintf("/admin/post/%d", post.ID)) } aria-label="Bericht bewerken" title="Bericht bewerken"><span class="size-5 icon-[material-symbols-light--edit-square-outline-rounded]" aria-hidden="true"></span></a>
+				</div>
 			}
-		</div>
-	</div>
+		</header>
 	<link href="/static/css/quill.snow.css" rel="stylesheet"/>
-	<div id="editor" class="mt-5 md:mx-10">
+	<div id="editor" class="md:mx-4">
 		{{ content := templ.Raw(post.Content) }}
 		@content
 	</div>
@@ -49,63 +53,74 @@ templ Post(post *store.Post) {
 	</script>
 
 	if currentUser != nil {
-		<hr class="my-5"/>
+		<section class="space-y-4 border-t border-stone-200 pt-6">
+			<h2 class="text-lg font-semibold tracking-tight text-red-700">Reacties</h2>
+			<form class="space-y-3" hx-post={ fmt.Sprintf("/comments/%d", post.ID) }
+				hx-swap="innerHTML"
+				hx-target="#comments"
+				hx-target-error="#commentError"
+				hx-ext="response-targets">
+				<label for="content" class="sr-only">Reactie</label>
+				<textarea id="content" class={ components.AdminFieldInputClass } name="content" rows="3" placeholder="Schrijf hier je reactie..." required></textarea>
+				<div id="commentError"></div>
+				<div>
+					@components.SubmitButton("Plaats reactie", templ.Attributes{})
+				</div>
+			</form>
 
-		<h2 class="text-secondary-600">Laat een comment achter</h2>
-		<form hx-post={ fmt.Sprintf("/comments/%d", post.ID) }
-			hx-swap="innerHTML"
-			hx-target="#comments"
-			hx-target-error="#commentError"
-			hx-ext="response-targets">
-			<textarea id="content" class="mt-1 block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600 sm:text-sm/6" name="content" placeholder="Schrijf hier je comment"></textarea>
-			<button class="cursor-pointer text-secondary-600" type="submit"><span class="icon-[material-symbols-light--send-outline-rounded]"></span></button>
-		</form>
-		<div id="commentError"></div>
-
-		<h2 class="text-secondary-600">Comments</h2>
-		<div id="comments"
-			hx-get={ fmt.Sprintf("/comments/%d", post.ID) }
-			hx-trigger="load"
-			hx-swap="innerHTML">
-			<span class="icon-[line-md--loading-loop]"></span>
-		</div>
+			<div id="comments"
+				hx-get={ fmt.Sprintf("/comments/%d", post.ID) }
+				hx-trigger="load"
+				hx-swap="innerHTML">
+				<span class="block size-6 text-red-600 icon-[line-md--loading-loop]" aria-label="Reacties laden"></span>
+			</div>
+		</section>
 	}
+	</article>
 }
 
 templ Comments(comments *[]store.Comment) {
-	if comments != nil {
-		for _, comment := range *comments {
-			@Comment(comment)
-		}
+	if comments == nil || len(*comments) == 0 {
+		<p class="pt-2 text-sm text-neutral-500">Nog geen reacties.</p>
+	} else {
+		<div class="divide-y divide-stone-200">
+			for _, comment := range *comments {
+				@Comment(comment)
+			}
+		</div>
 	}
 }
 
 templ Comment(comment store.Comment) {
 	{{ currentUser := middleware.GetUser(ctx) }}
-	<div class="mt-5 flex flex-row flex-wrap">
-		<div class="flex flex-row">
-			<a href={ templ.URL(format.UserLink("/webalmanak/leden/", comment.Author.ID)) }>
-				@components.Avatar(comment.Author.Image, fmt.Sprintf("Foto van %s", comment.Author.Username), "size-12")
+	<div class="py-3">
+		<div class="flex items-start gap-2.5">
+			<a class="shrink-0" href={ templ.URL(format.UserLink("/webalmanak/leden/", comment.Author.ID)) }>
+				@components.Avatar(comment.Author.Image, fmt.Sprintf("Foto van %s", comment.Author.Username), "size-8")
 			</a>
-			<div class="ml-2">
-				<a class="underline" href={ templ.URL(format.UserLink("/webalmanak/leden/", comment.Author.ID)) }>{ format.PersonName(comment.Author.FirstName, comment.Author.LastName) }</a>
-				<p class="text-neutral-600">{ comment.Date.Format("02-01-2006 15:04") }</p>
-				if currentUser != nil && (comment.Author.ID == currentUser.ID || middleware.IsAdmin(ctx)) {
-					<button type="button"
-						class="cursor-pointer text-secondary-600"
-						hx-delete={ fmt.Sprintf("/comments/%d/%d", comment.PostID, comment.ID) }
-						hx-swap="innerHTML"
-						hx-target="#comments"
-						hx-confirm="Ben je zeker dat je deze comment wil verwijderen?">
-						Delete
-					</button>
-				}
+			<div class="min-w-0 flex-1">
+				<div class="flex flex-wrap items-baseline justify-between gap-2">
+					<div class="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+						<a class="truncate text-xs font-semibold text-neutral-900 hover:text-red-700 hover:underline" href={ templ.URL(format.UserLink("/webalmanak/leden/", comment.Author.ID)) }>{ format.PersonName(comment.Author.FirstName, comment.Author.LastName) }</a>
+						<span class="text-[11px] text-neutral-400">{ comment.Date.Format("02-01-2006 15:04") }</span>
+					</div>
+					if currentUser != nil && (comment.Author.ID == currentUser.ID || middleware.IsAdmin(ctx)) {
+						<button type="button"
+							class="shrink-0 cursor-pointer text-[11px] font-medium text-red-600 hover:text-red-700 hover:underline"
+							hx-delete={ fmt.Sprintf("/comments/%d/%d", comment.PostID, comment.ID) }
+							hx-swap="innerHTML"
+							hx-target="#comments"
+							hx-confirm="Weet je zeker dat je deze reactie wilt verwijderen?">
+							Verwijderen
+						</button>
+					}
+				</div>
+				<p class="mt-1 break-words text-sm/5 text-neutral-700">{ comment.Content }</p>
 			</div>
 		</div>
-		<p class="ml-10">{ comment.Content }</p>
 	</div>
 }
 
 templ CommentError(err string) {
-	<div class="text-red-600">{ err }</div>
+	<p class="text-sm text-red-700" role="alert">{ err }</p>
 }

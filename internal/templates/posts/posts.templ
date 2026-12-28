@@ -6,6 +6,7 @@ import (
 	"sjb_site/internal/format"
 	"sjb_site/internal/store"
 	"sjb_site/internal/templates"
+	"sjb_site/internal/templates/components"
 )
 
 templ PostListCard(post store.Post) {
@@ -41,8 +42,8 @@ templ PostListPage(view PostListView) {
 		<div class="space-y-6">
 			<div class="flex flex-wrap items-end justify-between gap-4">
 				<div>
-					<h2 class="text-2xl text-secondary-600">Alle berichten</h2>
-					<p class="mt-1 text-sm text-neutral-600">Zoek in berichten of blader door de nieuwste posts.</p>
+					<h2 class="text-2xl font-semibold tracking-tight text-red-700">Alle berichten</h2>
+					<p class="mt-1 text-sm text-neutral-600">Zoek berichten of blader door de nieuwste.</p>
 				</div>
 				<a href="/" class="link text-sm font-medium">Terug naar home</a>
 			</div>
@@ -71,7 +72,7 @@ templ postSearchForm(view PostListView) {
 		<label for="posts-search" class="mb-2 block text-sm font-medium text-neutral-700">Berichten zoeken</label>
 		<div class="flex flex-col gap-2 sm:flex-row">
 			<div class="relative min-w-0 flex-1">
-				<span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-neutral-400 icon-[material-symbols-light--search]" aria-hidden="true"></span>
+				<span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-neutral-400 size-4 icon-[material-symbols-light--search]" aria-hidden="true"></span>
 				<input
 					id="posts-search"
 					type="search"
@@ -79,7 +80,7 @@ templ postSearchForm(view PostListView) {
 					value={ view.Query }
 					placeholder="Zoek op titel of inhoud..."
 					autocomplete="off"
-					class="block w-full rounded-md bg-white py-2 pl-10 pr-3 text-base text-gray-900 outline-1 -outline-offset-1 outline-stone-300 placeholder:text-neutral-400 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600 sm:text-sm/6"
+					class="block w-full rounded-md bg-white py-2 pl-10 pr-3 text-base text-neutral-900 outline-1 -outline-offset-1 outline-stone-300 placeholder:text-neutral-400 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600 sm:text-sm/6"
 					hx-get="/posts"
 					hx-target="#posts-list"
 					hx-swap="innerHTML"
@@ -90,7 +91,7 @@ templ postSearchForm(view PostListView) {
 				/>
 			</div>
 			if view.Query != "" {
-				<a href="/posts" class="inline-flex items-center justify-center gap-1.5 rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-neutral-700 transition-colors hover:border-red-300 hover:text-red-700">
+				<a href="/posts" class={ components.SecondaryButtonClass }>
 					<span class="size-4 icon-[material-symbols-light--close-rounded]" aria-hidden="true"></span>
 					Wissen
 				</a>
@@ -107,11 +108,11 @@ templ PostListResults(view PostListView) {
 			<div class="rounded-xl border border-dashed border-stone-300 bg-stone-50 px-6 py-12 text-center">
 				<span class="mx-auto mb-3 block size-10 text-stone-400 icon-[material-symbols-light--article-outline]" aria-hidden="true"></span>
 				if view.Query != "" {
-					<h3 class="text-lg font-medium text-neutral-900">Geen berichten gevonden</h3>
+					<h3 class="text-lg font-semibold tracking-tight text-neutral-900">Geen berichten gevonden</h3>
 					<p class="mt-1 text-sm text-neutral-600">Er zijn geen berichten die overeenkomen met “{ view.Query }”.</p>
 					<a href="/posts" class="link mt-4 inline-block text-sm font-medium">Bekijk alle berichten</a>
 				} else {
-					<h3 class="text-lg font-medium text-neutral-900">Nog geen berichten</h3>
+					<h3 class="text-lg font-semibold tracking-tight text-neutral-900">Nog geen berichten</h3>
 					<p class="mt-1 text-sm text-neutral-600">Er zijn nog geen berichten geplaatst.</p>
 				}
 			</div>
@@ -136,13 +137,13 @@ templ postPagination(view PostListView) {
 					hx-target="#posts-list"
 					hx-swap="innerHTML"
 					hx-push-url="true"
-					class="inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 transition-colors hover:border-red-300 hover:text-red-700"
+					class={ components.SecondaryButtonClass }
 				>
 					<span class="size-4 icon-[material-symbols-light--chevron-left-rounded]" aria-hidden="true"></span>
 					Vorige
 				</a>
 			} else {
-				<span class="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-sm font-medium text-neutral-300">
+				<span class={ components.SecondaryButtonClass + " pointer-events-none opacity-50" }>
 					<span class="size-4 icon-[material-symbols-light--chevron-left-rounded]" aria-hidden="true"></span>
 					Vorige
 				</span>
@@ -155,13 +156,13 @@ templ postPagination(view PostListView) {
 					hx-target="#posts-list"
 					hx-swap="innerHTML"
 					hx-push-url="true"
-					class="inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 transition-colors hover:border-red-300 hover:text-red-700"
+					class={ components.SecondaryButtonClass }
 				>
 					Volgende
 					<span class="size-4 icon-[material-symbols-light--chevron-right-rounded]" aria-hidden="true"></span>
 				</a>
 			} else {
-				<span class="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-sm font-medium text-neutral-300">
+				<span class={ components.SecondaryButtonClass + " pointer-events-none opacity-50" }>
 					Volgende
 					<span class="size-4 icon-[material-symbols-light--chevron-right-rounded]" aria-hidden="true"></span>
 				</span>

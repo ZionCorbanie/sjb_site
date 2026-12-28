@@ -39,7 +39,7 @@ templ UserEditAdmin(user *store.User, rolesView roles.AdminUserRolesView) {
 				/>
 				@components.InputField("Voornaam", "firstname", "firstname", user.FirstName, "text", "Voornaam", templ.Attributes{"required": true})
 				@components.InputField("Achternaam", "lastname", "lastname", user.LastName, "text", "Achternaam", templ.Attributes{"required": true})
-				@components.InputField("Email", "email", "email", user.Email, "email", "naam@mail.com", templ.Attributes{"required": true})
+				@components.InputField("E-mail", "email", "email", user.Email, "email", "naam@voorbeeld.nl", templ.Attributes{"required": true})
 				@components.InputField("Telefoon", "phone", "phone", user.PhoneNumber, "tel", "+31 xxxxxx", templ.Attributes{"required": true})
 				<div class="space-y-3 rounded-md border border-stone-200 p-4">
 					<div>
@@ -80,7 +80,7 @@ templ UserEditAdmin(user *store.User, rolesView roles.AdminUserRolesView) {
 }
 
 templ AdminSidebarUser(user *store.User) {
-	<h3 class="text-2xl">Lid bewerken</h3>
+	<h3 class="text-xl font-semibold tracking-tight text-neutral-900">Lid bewerken</h3>
 	<div class="flex flex-col space-y-5">
 		<a class="link" href="/admin/leden">Leden</a>
 		<button type="button" class="cursor-pointer text-left text-red-600 hover:text-red-700"

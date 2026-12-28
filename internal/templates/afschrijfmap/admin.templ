@@ -156,9 +156,9 @@ templ AdminResourceForm(view ResourceFormView) {
 
 		<form method="post" action={ adminResourceAction(view) } class="space-y-6">
 			<section class="space-y-4 rounded-md border border-stone-200 p-4">
-				<h2 class="text-lg font-medium text-neutral-900">Objectgegevens</h2>
+				<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Objectgegevens</h2>
 				<div>
-					<label for="resource-name" class="block text-sm/6 font-medium text-gray-900">Naam</label>
+					<label for="resource-name" class="block text-sm/6 font-medium text-neutral-900">Naam</label>
 					<input id="resource-name" name="name" type="text" required maxlength="255" value={ view.Resource.Name } placeholder="Bijvoorbeeld: Achterzaal of Beamer 1" class={ components.AdminFieldInputClass }/>
 				</div>
 				<div class="flex items-center gap-2">
@@ -167,16 +167,19 @@ templ AdminResourceForm(view ResourceFormView) {
 				</div>
 			</section>
 
-			<div class="flex flex-wrap items-center gap-4">
-				@components.SubmitButton(resourceFormSubmitLabel(view.IsNew), templ.Attributes{})
-				<a href="/admin/afschrijfmap/objecten" class="text-sm link">Annuleren</a>
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<div class="flex flex-wrap items-center gap-4">
+					@components.SubmitButton(resourceFormSubmitLabel(view.IsNew), templ.Attributes{})
+					<a href="/admin/afschrijfmap/objecten" class="text-sm link">Annuleren</a>
+				</div>
+				if !view.IsNew {
+					<button type="submit" form="resource-delete-form" class="cursor-pointer text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Object verwijderen</button>
+				}
 			</div>
 		</form>
 
 		if !view.IsNew {
-			<form method="post" action={ fmt.Sprintf("/admin/afschrijfmap/objecten/%d/delete", view.Resource.ID) } onsubmit="return confirm('Weet je zeker dat je dit object wilt verwijderen? Blokkades en reserveringen die alleen dit object gebruiken worden ook verwijderd.')">
-				<button type="submit" class="cursor-pointer text-sm text-red-600 hover:text-red-700 hover:underline">Object verwijderen</button>
-			</form>
+			<form id="resource-delete-form" method="post" action={ fmt.Sprintf("/admin/afschrijfmap/objecten/%d/delete", view.Resource.ID) } class="hidden" onsubmit="return confirm('Weet je zeker dat je dit object wilt verwijderen? Blokkades en reserveringen die alleen dit object gebruiken worden ook verwijderd.')"></form>
 		}
 	</div>
 }
@@ -243,7 +246,7 @@ templ AdminBlockForm(view BlockFormView) {
 
 		<form method="post" action="/admin/afschrijfmap/blokkades" class="space-y-6">
 			<section class="space-y-4 rounded-md border border-stone-200 p-4">
-				<h2 class="text-lg font-medium text-neutral-900">Objecten</h2>
+				<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Objecten</h2>
 				<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
 					for _, resource := range view.Resources {
 						<label class="flex cursor-pointer items-center gap-2 rounded-md border border-stone-200 px-3 py-2 text-sm text-neutral-800 hover:border-red-300">
@@ -255,14 +258,14 @@ templ AdminBlockForm(view BlockFormView) {
 			</section>
 
 			<section class="space-y-4 rounded-md border border-stone-200 p-4">
-				<h2 class="text-lg font-medium text-neutral-900">Periode</h2>
+				<h2 class="text-lg font-semibold tracking-tight text-neutral-900">Periode</h2>
 				<div class="grid gap-4 md:grid-cols-3">
 					<div>
-						<label for="block-date" class="block text-sm/6 font-medium text-gray-900">Datum</label>
+						<label for="block-date" class="block text-sm/6 font-medium text-neutral-900">Datum</label>
 						<input id="block-date" name="datum" type="date" required value={ view.Date } class={ components.AdminFieldInputClass }/>
 					</div>
 					<div>
-						<label for="block-start" class="block text-sm/6 font-medium text-gray-900">Van</label>
+						<label for="block-start" class="block text-sm/6 font-medium text-neutral-900">Van</label>
 						<select id="block-start" name="start" class={ components.AdminFieldInputClass }>
 							for _, option := range view.StartOptions {
 								<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
@@ -270,7 +273,7 @@ templ AdminBlockForm(view BlockFormView) {
 						</select>
 					</div>
 					<div>
-						<label for="block-end" class="block text-sm/6 font-medium text-gray-900">Tot</label>
+						<label for="block-end" class="block text-sm/6 font-medium text-neutral-900">Tot</label>
 						<select id="block-end" name="eind" class={ components.AdminFieldInputClass }>
 							for _, option := range view.EndOptions {
 								<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
@@ -284,11 +287,11 @@ templ AdminBlockForm(view BlockFormView) {
 				</div>
 				<div class="grid gap-4 md:grid-cols-2">
 					<div>
-						<label for="block-title" class="block text-sm/6 font-medium text-gray-900">Titel</label>
+						<label for="block-title" class="block text-sm/6 font-medium text-neutral-900">Titel</label>
 						<input id="block-title" name="titel" type="text" maxlength="150" value={ view.Title } placeholder="Bijvoorbeeld: Pand dicht of kapot" class={ components.AdminFieldInputClass }/>
 					</div>
 					<div>
-						<label for="block-recurrence" class="block text-sm/6 font-medium text-gray-900">Herhalen</label>
+						<label for="block-recurrence" class="block text-sm/6 font-medium text-neutral-900">Herhalen</label>
 						<select id="block-recurrence" name="herhaling" class={ components.AdminFieldInputClass }>
 							for _, option := range view.RecurrenceOptions {
 								<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
@@ -297,7 +300,7 @@ templ AdminBlockForm(view BlockFormView) {
 					</div>
 				</div>
 				<div>
-					<label for="block-until" class="block text-sm/6 font-medium text-gray-900">Herhalen tot en met</label>
+					<label for="block-until" class="block text-sm/6 font-medium text-neutral-900">Herhalen tot en met</label>
 					<input id="block-until" name="herhalen_tot" type="date" value={ view.RecurrenceUntil } class={ components.AdminFieldInputClass }/>
 					<p class="mt-1 text-xs text-neutral-500">Alleen nodig als je een herhaling kiest. Maximaal één jaar vooruit.</p>
 				</div>

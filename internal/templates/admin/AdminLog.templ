@@ -24,14 +24,14 @@ templ AdminLog(view AdminLogView) {
 			hx-push-url="true"
 			hx-trigger="submit, change">
 			<div class="min-w-0 sm:min-w-64 sm:flex-1">
-				<label for="log-search" class="block text-sm/6 font-medium text-gray-900">Zoeken</label>
+				<label for="log-search" class="block text-sm/6 font-medium text-neutral-900">Zoeken</label>
 				<input
 					id="log-search"
 					type="search"
 					name="q"
 					value={ view.Query }
 					placeholder="Zoek op omschrijving of beheerder"
-					class="mt-1 block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300 placeholder:text-gray-400 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600 sm:text-sm/6"
+					class={ components.AdminFieldInputClass }
 					hx-get="/admin/log"
 					hx-trigger="input changed delay:350ms, search"
 					hx-target="#log-results"
@@ -41,11 +41,11 @@ templ AdminLog(view AdminLogView) {
 				/>
 			</div>
 			<div>
-				<label for="log-type" class="block text-sm/6 font-medium text-gray-900">Onderdeel</label>
+				<label for="log-type" class="block text-sm/6 font-medium text-neutral-900">Onderdeel</label>
 				<select
 					id="log-type"
 					name="type"
-					class="mt-1 block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300 focus:outline-2 focus:-outline-offset-2 focus:outline-red-600 sm:w-48 sm:text-sm/6">
+					class={ components.AdminFieldSelectClass + " sm:w-48" }>
 					<option value="" selected?={ view.EntityType == "" }>Alle onderdelen</option>
 					for _, option := range view.EntityOptions {
 						<option value={ option.Value } selected?={ view.EntityType == option.Value }>{ option.Label }</option>
