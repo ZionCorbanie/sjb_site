@@ -98,6 +98,13 @@ func memberGroupID(members []mapMember) string {
 	return "members-" + strings.Join(ids, "-")
 }
 
+func woonkaartProfileEditURL(user *store.User) string {
+	if user == nil {
+		return "/webalmanak/leden"
+	}
+	return fmt.Sprintf("/webalmanak/leden/%d/edit", user.ID)
+}
+
 // NewPublicPageView builds the marker list from current members and houses.
 func NewPublicPageView(members []store.User, houses []store.Group, now time.Time) PublicPageView {
 	view := PublicPageView{}

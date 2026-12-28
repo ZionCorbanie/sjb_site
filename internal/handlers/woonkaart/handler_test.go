@@ -84,6 +84,9 @@ func TestHandlerRendersMemberAndHouseMarkers(t *testing.T) {
 		`"name":"Fort Fox"`,
 		`"url":"/webalmanak/groep/11"`,
 		`"kind":"sint_jansbrug"`,
+		"Zie je jezelf niet staan?",
+		"Update je adres in de Webalmanak",
+		`href="/webalmanak/leden/7/edit"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in woonkaart response, got %s", want, body)

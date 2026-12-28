@@ -127,9 +127,17 @@ func TestPublicPageRendersMapAndData(t *testing.T) {
 		"Verenigingshuizen (0)",
 		"Ambassadeurshuizen (1)",
 		"Leden (1)",
+		"Zie je jezelf niet staan?",
+		"Update je adres in de Webalmanak",
+		`href="/webalmanak/leden"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in rendered woonkaart page, got %s", want, body)
+		}
+	}
+	for _, forbidden := range []string{"Waar Sint Jansbruggers wonen", "Leden en huizen in Delft", "Klik op een pin voor de bewoners", ">Naar de Webalmanak<"} {
+		if strings.Contains(body, forbidden) {
+			t.Fatalf("did not expect old text %q above the map", forbidden)
 		}
 	}
 }

@@ -1,11 +1,12 @@
 package woonkaart
 
 import (
+	"sjb_site/internal/middleware"
 	"sjb_site/internal/templates"
 )
 
 templ PublicPage(view PublicPageView) {
-	@templates.ContentLayout("Woonkaart", "Waar Sint Jansbruggers wonen en waar de verenigingshuizen en ambassadeurshuizen van Sint Jansbrug te vinden zijn.", "/static/img/delft_background.jpg") {
+	@templates.ContentLayout("Woonkaart", "", "/static/img/delft_background.jpg") {
 		<div class="space-y-6" data-woonkaart-root>
 			<svg width="0" height="0" class="pointer-events-none absolute" aria-hidden="true" focusable="false">
 				<defs>
@@ -43,16 +44,6 @@ templ PublicPage(view PublicPageView) {
 				</defs>
 			</svg>
 
-			<div class="flex flex-wrap items-start justify-between gap-4">
-				<div class="min-w-0">
-					<h2 class="text-2xl text-secondary-600">Leden en huizen in Delft</h2>
-					<p class="mt-1 max-w-3xl text-sm text-neutral-600">
-						Klik op een pin voor de bewoners en een link naar de Webalmanak. Leden met een simpele pin, verenigingshuizen en ambassadeurshuizen met een huisicoon. Bewoners op hetzelfde adres staan samen op één pin.
-					</p>
-				</div>
-				<a href="/webalmanak/leden" class="link text-sm font-medium">Naar de Webalmanak</a>
-			</div>
-
 			<div class="relative isolate z-0 overflow-hidden rounded-xl border border-stone-200 bg-stone-50 shadow-lg">
 				<div
 					id="woonkaart"
@@ -64,6 +55,10 @@ templ PublicPage(view PublicPageView) {
 					aria-describedby="woonkaart-zoom-hint"
 				></div>
 			</div>
+
+			<p class="text-sm text-neutral-600">
+				Zie je jezelf niet staan? <a href={ templ.URL(woonkaartProfileEditURL(middleware.GetUser(ctx))) } class="link font-medium">Update je adres in de Webalmanak</a>.
+			</p>
 
 			<div class="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-neutral-700" aria-label="Legenda">
 				<span class="inline-flex items-center gap-2">
