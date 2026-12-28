@@ -173,11 +173,19 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 					}
 				</section>
 
-				<div class="flex flex-wrap items-center gap-4">
-					@components.SubmitButton(albumFormSubmitLabel(view.IsNew), templ.Attributes{})
-					<a href="/media/beheer" class="text-sm link">Annuleren</a>
+				<div class="flex flex-wrap items-center justify-between gap-4">
+					<div class="flex flex-wrap items-center gap-4">
+						@components.SubmitButton(albumFormSubmitLabel(view.IsNew), templ.Attributes{})
+						<a href="/media/beheer" class="text-sm link">Annuleren</a>
+					</div>
+					if !view.IsNew {
+						<button type="submit" form={ fmt.Sprintf("album-delete-form-%d", view.Album.ID) } class="cursor-pointer text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Album verwijderen</button>
+					}
 				</div>
 			</form>
+			if !view.IsNew {
+				<form id={ fmt.Sprintf("album-delete-form-%d", view.Album.ID) } method="post" action={ fmt.Sprintf("/media/beheer/%d/delete", view.Album.ID) } class="hidden" onsubmit="return confirm('Weet je zeker dat je dit album inclusief de map, mediabestanden en thumbnails definitief wilt verwijderen?')"></form>
+			}
 		}
 
 		if !view.IsNew && view.RootError == "" {
@@ -253,11 +261,6 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 			</section>
 		}
 
-		if !view.IsNew {
-			<form method="post" action={ fmt.Sprintf("/media/beheer/%d/delete", view.Album.ID) } onsubmit="return confirm('Weet je zeker dat je dit album inclusief de map, mediabestanden en thumbnails definitief wilt verwijderen?')">
-				<button type="submit" class="cursor-pointer text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Album verwijderen</button>
-			</form>
-		}
 	</div>
 }
 
