@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -44,6 +45,12 @@ func (s *fakeNotificationStore) GetNotifications(userID uint, limit int) ([]stor
 		if n.UserID == userID {
 			result = append(result, n)
 		}
+	}
+	sort.SliceStable(result, func(i, j int) bool {
+		return result[i].ID > result[j].ID
+	})
+	if limit > 0 && len(result) > limit {
+		result = result[:limit]
 	}
 	return result, nil
 }
@@ -173,5 +180,52 @@ func TestNotificationsMarkAllRead(t *testing.T) {
 		if n.ReadAt == nil {
 			t.Fatalf("expected notification %s to be read", strconv.FormatUint(uint64(n.ID), 10))
 		}
+	}
+}
+
+func TestNotificationsPopupShowsLatestFiveAndMarksAllRead(t *testing.T) {
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.Local)
+	st := &fakeNotificationStore{}
+	for i := 1; i <= 6; i++ {
+		st.notifications = append(st.notifications, store.Notification{
+			ID:        uint(i),
+			UserID:    7,
+			Kind:      store.NotificationKindAgenda,
+			Title:     "Melding " + strconv.Itoa(i),
+			CreatedAt: now.Add(time.Duration(i) * time.Minute),
+		})
+	}
+	handler := NewHandler(HandlerParams{Store: st, Now: func() time.Time { return now }})
+
+	rec := httptest.NewRecorder()
+	handler.Popup(rec, notificationRequest(http.MethodGet, "/meldingen/popup", "", &store.User{ID: 7}))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("popup status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Header().Get("Cache-Control"), "no-store") {
+		t.Fatalf("expected no-store cache header, got %q", rec.Header().Get("Cache-Control"))
+	}
+	if rec.Header().Get("HX-Trigger") != "notificationsChanged" {
+		t.Fatalf("expected notificationsChanged trigger, got %q", rec.Header().Get("HX-Trigger"))
+	}
+	body := rec.Body.String()
+	for _, want := range []string{"Melding 6", "Melding 5", "Melding 4", "Melding 3", "Melding 2", "Alle meldingen bekijken", `data-notification-close`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in popup body", want)
+		}
+	}
+	if strings.Contains(body, "Melding 1") {
+		t.Fatalf("popup should only show latest five notifications")
+	}
+	for _, n := range st.notifications {
+		if n.ReadAt == nil {
+			t.Fatalf("expected notification %d to be marked read after opening popup", n.ID)
+		}
+	}
+
+	countRec := httptest.NewRecorder()
+	handler.Count(countRec, notificationRequest(http.MethodGet, "/meldingen/teller", "", &store.User{ID: 7}))
+	if strings.Contains(countRec.Body.String(), ">") {
+		t.Fatalf("expected empty badge after popup marked all read, got %q", countRec.Body.String())
 	}
 }

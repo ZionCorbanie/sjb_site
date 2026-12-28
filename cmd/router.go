@@ -207,6 +207,7 @@ func registerMemberRoutes(r chi.Router, d routerDeps) {
 		r.Route("/meldingen", func(r chi.Router) {
 			r.Get("/", notificationsHandler.List)
 			r.Get("/teller", notificationsHandler.Count)
+			r.Get("/popup", notificationsHandler.Popup)
 			r.Post("/gelezen", notificationsHandler.MarkAllRead)
 			r.Get("/{notificationId}/open", notificationsHandler.Open)
 		})

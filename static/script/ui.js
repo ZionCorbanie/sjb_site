@@ -50,6 +50,20 @@
       element.setAttribute("aria-expanded", expanded ? "true" : "false");
     }
   }
+  function setNotificationPopupOpen(open) {
+    var popup = document.getElementById("notification-popup");
+    if (!popup) {
+      return;
+    }
+    popup.classList.toggle("hidden", !open);
+    document.querySelectorAll("[data-notification-toggle]").forEach(function (toggle) {
+      setExpanded(toggle, open);
+    });
+  }
+
+  function closeNotificationPopup() {
+    setNotificationPopupOpen(false);
+  }
 
   function closeDropdown(dropdown) {
     if (!dropdown) {
@@ -117,6 +131,39 @@
       setVisible(row.querySelector("[data-poll-option-remove]"), rows.length > 1);
     });
   }
+
+  document.addEventListener(
+    "click",
+    function (event) {
+      var popup = document.getElementById("notification-popup");
+      if (!popup || popup.classList.contains("hidden")) {
+        return;
+      }
+      if (closest(event.target, "[data-notification-close]")) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeNotificationPopup();
+        return;
+      }
+      if (closest(event.target, "[data-notification-toggle]")) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeNotificationPopup();
+        return;
+      }
+      if (!popup.contains(event.target)) {
+        closeNotificationPopup();
+      }
+    },
+    true
+  );
+
+  document.addEventListener("htmx:afterSwap", function (event) {
+    var target = event.detail && event.detail.target ? event.detail.target : event.target;
+    if (target && target.id === "notification-popup") {
+      setNotificationPopupOpen(true);
+    }
+  });
 
   document.addEventListener("click", function (event) {
     var mediaClose = closest(event.target, "[data-media-close]");
@@ -324,5 +371,12 @@
     document.querySelectorAll("[data-nav]").forEach(function (root) {
       setMobileNav(root, false);
     });
+    closeNotificationPopup();
+  });
+
+  window.addEventListener("pageshow", function () {
+    if (window.htmx && typeof window.htmx.trigger === "function") {
+      window.htmx.trigger(document.body, "notificationsChanged");
+    }
   });
 })();

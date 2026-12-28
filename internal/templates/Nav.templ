@@ -64,7 +64,7 @@ var meerDrop = []dropDownItem{
 
 templ nav() {
 	{{ user := middleware.GetUser(ctx) }}
-	<div data-nav>
+	<div data-nav class="relative">
 		<nav class="mt-4 flex justify-between border-t-4 border-red-600 px-4 lg:justify-center lg:pb-2">
 			<div class="flex w-full max-w-6xl justify-between lg:py-4">
 				<a class="static lg:ml-5" href="/">
@@ -107,7 +107,7 @@ templ nav() {
 					if user != nil {
 						<li class="group relative">
 							<span class="pointer-events-none absolute -left-5 -top-5 opacity-0 transition-opacity delay-300 duration-100 ease-in group-hover:opacity-100">Meldingen</span>
-							<a class="relative flex items-center rounded-full text-red-600 hover:bg-stone-200" href="/meldingen" aria-label="Meldingen">
+							<a class="relative flex items-center rounded-full text-red-600 hover:bg-stone-200" href="/meldingen" aria-label="Meldingen" aria-expanded="false" data-notification-toggle hx-get="/meldingen/popup" hx-target="#notification-popup" hx-swap="innerHTML">
 								<span class="icon-[material-symbols-light--notifications-outline]"></span>
 								<span class="pointer-events-none absolute -right-1 -top-1 flex" hx-get="/meldingen/teller" hx-trigger="load, every 60s, notificationsChanged from:body" hx-swap="innerHTML"></span>
 							</a>
@@ -133,12 +133,21 @@ templ nav() {
 						</li>
 					}
 				</ol>
-				<button type="button" class="cursor-pointer text-red-600 lg:hidden" aria-label="Menu openen" data-nav-open aria-expanded="false">
-					<span class="icon-[material-symbols-light--menu]"></span>
-				</button>
+				<div class="flex items-center gap-2 lg:hidden">
+					if user != nil {
+						<a class="relative flex items-center rounded-full p-1 text-red-600 hover:bg-stone-200" href="/meldingen" aria-label="Meldingen" aria-expanded="false" data-notification-toggle hx-get="/meldingen/popup" hx-target="#notification-popup" hx-swap="innerHTML">
+							<span class="icon-[material-symbols-light--notifications-outline]"></span>
+							<span class="pointer-events-none absolute -right-0.5 -top-0.5 flex" hx-get="/meldingen/teller" hx-trigger="load, every 60s, notificationsChanged from:body" hx-swap="innerHTML"></span>
+						</a>
+					}
+					<button type="button" class="cursor-pointer text-red-600" aria-label="Menu openen" data-nav-open aria-expanded="false">
+						<span class="icon-[material-symbols-light--menu]"></span>
+					</button>
+				</div>
 			</div>
 		</nav>
 		@mobile(user)
+		<div id="notification-popup" class="absolute right-4 top-full z-50 mt-2 hidden w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-stone-200 bg-white shadow-2xl"></div>
 	</div>
 }
 

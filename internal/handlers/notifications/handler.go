@@ -29,7 +29,14 @@ func NewHandler(params HandlerParams) *Handler {
 	return &Handler{store: params.Store, now: now}
 }
 
+func setNoStore(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+	w.Header().Set("Pragma", "no-cache")
+	w.Header().Set("Expires", "0")
+}
+
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
+	setNoStore(w)
 	user := middleware.GetUser(r.Context())
 	if user == nil {
 		http.Error(w, "Not authorized", http.StatusUnauthorized)
@@ -49,6 +56,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Count(w http.ResponseWriter, r *http.Request) {
+	setNoStore(w)
 	user := middleware.GetUser(r.Context())
 	if user == nil {
 		http.Error(w, "Not authorized", http.StatusUnauthorized)
@@ -62,7 +70,28 @@ func (h *Handler) Count(w http.ResponseWriter, r *http.Request) {
 	handlers.RenderTemplate(w, r, notificationtemplates.NotificationBadge(unread))
 }
 
+func (h *Handler) Popup(w http.ResponseWriter, r *http.Request) {
+	setNoStore(w)
+	user := middleware.GetUser(r.Context())
+	if user == nil {
+		http.Error(w, "Not authorized", http.StatusUnauthorized)
+		return
+	}
+	notifications, err := h.store.GetNotifications(user.ID, 5)
+	if err != nil {
+		http.Error(w, "Error getting notifications", http.StatusInternalServerError)
+		return
+	}
+	if err := h.store.MarkAllNotificationsRead(user.ID, h.now()); err != nil {
+		http.Error(w, "Error updating notifications", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("HX-Trigger", "notificationsChanged")
+	handlers.RenderTemplate(w, r, notificationtemplates.NotificationPopup(notifications))
+}
+
 func (h *Handler) Open(w http.ResponseWriter, r *http.Request) {
+	setNoStore(w)
 	user := middleware.GetUser(r.Context())
 	if user == nil {
 		http.Error(w, "Not authorized", http.StatusUnauthorized)
@@ -95,6 +124,7 @@ func (h *Handler) Open(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) MarkAllRead(w http.ResponseWriter, r *http.Request) {
+	setNoStore(w)
 	user := middleware.GetUser(r.Context())
 	if user == nil {
 		http.Error(w, "Not authorized", http.StatusUnauthorized)

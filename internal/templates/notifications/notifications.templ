@@ -66,3 +66,36 @@ templ NotificationsContent(notifications []store.Notification, unread int64) {
 		}
 	</div>
 }
+
+templ NotificationPopup(notifications []store.Notification) {
+	<div class="flex flex-col">
+		<div class="flex items-center justify-between gap-2 border-b border-stone-200 px-4 py-3">
+			<h2 class="text-base font-semibold text-neutral-900">Meldingen</h2>
+			<button type="button" data-notification-close class="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-neutral-500 hover:bg-stone-100 hover:text-red-700" aria-label="Meldingen sluiten">
+				<span class="size-5 icon-[material-symbols-light--close-rounded]"></span>
+			</button>
+		</div>
+		if len(notifications) == 0 {
+			<p class="px-4 py-6 text-center text-sm text-neutral-500">Je hebt nog geen meldingen.</p>
+		} else {
+			<div class="divide-y divide-stone-100">
+				for _, notification := range notifications {
+					<a href={ fmt.Sprintf("/meldingen/%d/open", notification.ID) } class={ "flex items-start gap-2.5 px-4 py-3 transition-colors hover:bg-stone-50", templ.KV("bg-red-50/50", notification.ReadAt == nil) }>
+						<span class={ "mt-0.5 size-4 shrink-0 ", templ.KV("text-red-600", notification.ReadAt == nil), templ.KV("text-neutral-400", notification.ReadAt != nil), notificationKindIcon(notification.Kind) } aria-hidden="true"></span>
+						<span class="min-w-0 flex-1">
+							<span class={ "block text-sm text-neutral-900", templ.KV("font-semibold", notification.ReadAt == nil) }>{ notification.Title }</span>
+							if notification.Body != "" {
+								<span class="mt-0.5 block break-words text-xs/5 text-neutral-600">{ notification.Body }</span>
+							}
+							<span class="mt-0.5 block text-[11px] text-neutral-400">{ notification.CreatedAt.Format("02-01-2006 15:04") }</span>
+						</span>
+						if notification.ReadAt == nil {
+							<span class="mt-1.5 size-2 shrink-0 rounded-full bg-red-600" aria-label="Ongelezen"></span>
+						}
+					</a>
+				}
+			</div>
+		}
+		<a href="/meldingen" class="flex items-center justify-center border-t border-stone-200 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-stone-50 hover:text-red-700 hover:underline">Alle meldingen bekijken</a>
+	</div>
+}

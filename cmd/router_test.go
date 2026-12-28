@@ -76,6 +76,7 @@ func TestRouterRegistersBeerMemberAndAdminRoutes(t *testing.T) {
 		"GET /vandaag",
 		"GET /meldingen/",
 		"GET /meldingen/teller",
+		"GET /meldingen/popup",
 		"POST /meldingen/gelezen",
 		"GET /meldingen/{notificationId}/open",
 		"GET /agenda/",
