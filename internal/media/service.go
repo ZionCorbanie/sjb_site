@@ -677,8 +677,6 @@ func (s *Service) DeleteMediaFile(directory string, filename string) (string, er
 	return clean, nil
 }
 
-var ErrAlbumDirectoryExists = ErrDirectoryExists
-
 // AlbumDirectorySlug turns an album name into a safe single path segment.
 // Only lowercase ASCII letters, digits and single dashes are kept.
 func AlbumDirectorySlug(name string) string {

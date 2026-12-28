@@ -612,6 +612,7 @@ func TestManageNewShowsNameOnlyForm(t *testing.T) {
 
 func TestManageCreateMakesDirectoryAndLeavesThumbnailEmpty(t *testing.T) {
 	f := newMediaTestFixture(t)
+	f.manage.now = func() time.Time { return time.Date(2026, 12, 28, 10, 0, 0, 0, time.Local) }
 	req := mediaRequest(http.MethodPost, "/media/beheer", url.Values{"name": {"Feestavond 2026"}},
 		nil, &store.User{ID: 1, FirstName: "Beheerder", UserType: "admin"}, nil)
 	rec := httptest.NewRecorder()
@@ -623,7 +624,7 @@ func TestManageCreateMakesDirectoryAndLeavesThumbnailEmpty(t *testing.T) {
 		t.Fatalf("created %d albums, want 1", len(f.albums.created))
 	}
 	album := f.albums.created[0]
-	if album.ID == 0 || album.Name != "Feestavond 2026" || album.Directory != "feestavond-2026" || album.Thumbnail != "" || album.Published {
+	if album.ID == 0 || album.Name != "Feestavond 2026" || album.Directory != "feestavond-2026" || album.Thumbnail != "" || album.Published || album.Date.Format("2006-01-02") != "2026-12-28" {
 		t.Fatalf("unexpected created album: %+v", album)
 	}
 	info, err := os.Stat(filepath.Join(f.root, album.Directory))
@@ -750,6 +751,10 @@ func TestManageListEditUpdateDeleteAndActivity(t *testing.T) {
 		`name="filename" value="clip.mp4"`,
 		"Album opslaan",
 		"Thumbnail",
+		`name="date"`,
+		`value="2025-01-01"`,
+		`action="/media/beheer/1/delete"`,
+		"Album verwijderen",
 	} {
 		if !strings.Contains(editBody, want) {
 			t.Fatalf("edit page does not contain %q", want)
@@ -765,7 +770,7 @@ func TestManageListEditUpdateDeleteAndActivity(t *testing.T) {
 		t.Fatalf("missing edit status = %d, want 404", missingEditRec.Code)
 	}
 
-	updateReq := mediaRequest(http.MethodPost, "/media/beheer/1", url.Values{"name": {"Nieuwe naam"}, "thumbnail": {"b.png"}},
+	updateReq := mediaRequest(http.MethodPost, "/media/beheer/1", url.Values{"name": {"Nieuwe naam"}, "thumbnail": {"b.png"}, "date": {"2024-05-06"}},
 		map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil)
 	updateRec := httptest.NewRecorder()
 	f.manage.Update(updateRec, updateReq)
@@ -773,7 +778,7 @@ func TestManageListEditUpdateDeleteAndActivity(t *testing.T) {
 		t.Fatalf("update status=%d location=%q body=%q", updateRec.Code, updateRec.Header().Get("Location"), updateRec.Body.String())
 	}
 	updated := f.albums.albums[1]
-	if updated.Name != "Nieuwe naam" || updated.Thumbnail != "b.png" || !updated.Date.Equal(time.Date(2025, 3, 1, 12, 0, 0, 0, time.UTC)) {
+	if updated.Name != "Nieuwe naam" || updated.Thumbnail != "b.png" || updated.Date.Format("2006-01-02") != "2024-05-06" {
 		t.Fatalf("unexpected updated album: %+v", updated)
 	}
 
@@ -786,8 +791,18 @@ func TestManageListEditUpdateDeleteAndActivity(t *testing.T) {
 		t.Fatalf("default update status = %d: %s", defaultRec.Code, defaultRec.Body.String())
 	}
 	updated = f.albums.albums[1]
-	if updated.Name != "feest" || updated.Thumbnail != "b.png" {
-		t.Fatalf("default update should use folder name and preserve thumbnail, got %+v", updated)
+	if updated.Name != "feest" || updated.Thumbnail != "b.png" || updated.Date.Format("2006-01-02") != "2024-05-06" {
+		t.Fatalf("default update should use folder name and preserve thumbnail/date, got %+v", updated)
+	}
+
+	invalidDateRec := httptest.NewRecorder()
+	f.manage.Update(invalidDateRec, mediaRequest(http.MethodPost, "/media/beheer/1", url.Values{"name": {"Datum fout"}, "thumbnail": {"b.png"}, "date": {"geen-datum"}},
+		map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil))
+	if invalidDateRec.Code != http.StatusBadRequest || !strings.Contains(invalidDateRec.Body.String(), "geldige datum") {
+		t.Fatalf("invalid date update status=%d body=%q", invalidDateRec.Code, invalidDateRec.Body.String())
+	}
+	if f.albums.albums[1].Name == "Datum fout" {
+		t.Fatalf("invalid date update must not save")
 	}
 
 	invalidUpdateRec := httptest.NewRecorder()
@@ -1023,8 +1038,8 @@ func TestManageUploadFilesAndDeleteFilesInExistingAlbum(t *testing.T) {
 	if !f.enqueuer.has("feest") {
 		t.Fatalf("upload should enqueue background processing for new files")
 	}
-	if got := f.albums.albums[1]; got.Thumbnail != "cover.jpg" || !got.Date.After(oldDate) {
-		t.Fatalf("album metadata not refreshed after upload: %+v", got)
+	if got := f.albums.albums[1]; got.Thumbnail != "cover.jpg" || !got.Date.Equal(oldDate) {
+		t.Fatalf("upload should preserve album thumbnail and date: %+v", got)
 	}
 	if len(f.activity.entries) != 1 || f.activity.entries[0].Action != "files_uploaded" || !strings.Contains(f.activity.entries[0].Summary, "2 bestanden") {
 		t.Fatalf("unexpected upload activity: %+v", f.activity.entries)
@@ -1445,6 +1460,7 @@ func TestManageUploadForm(t *testing.T) {
 
 func TestManageUploadZipCreatesDirectoryAndAlbum(t *testing.T) {
 	f := newMediaTestFixture(t)
+	f.manage.now = func() time.Time { return time.Date(2026, 12, 28, 10, 0, 0, 0, time.Local) }
 	archive := makeHandlerZip(t,
 		mediaZipTestEntry{name: "album/foto.jpg", content: "foto-inhoud"},
 		mediaZipTestEntry{name: "album/sub/clip.mp4", content: "video-inhoud"},
@@ -1461,7 +1477,7 @@ func TestManageUploadZipCreatesDirectoryAndAlbum(t *testing.T) {
 		t.Fatalf("created %d albums, want 1", len(f.albums.created))
 	}
 	album := f.albums.created[0]
-	if album.ID == 0 || album.Name != "Zomerfeest 2026" || album.Directory != "zomerfeest-2026" || album.Thumbnail != "" {
+	if album.ID == 0 || album.Name != "Zomerfeest 2026" || album.Directory != "zomerfeest-2026" || album.Thumbnail != "" || album.Date.Format("2006-01-02") != "2026-12-28" {
 		t.Fatalf("unexpected uploaded album: %+v", album)
 	}
 	if album.Published {

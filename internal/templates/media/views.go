@@ -121,6 +121,13 @@ type AdminAlbumUploadView struct {
 	IsAdmin      bool
 }
 
+func DateInputValue(date time.Time) string {
+	if date.IsZero() {
+		return ""
+	}
+	return date.Format("2006-01-02")
+}
+
 func DateLabel(date time.Time) string {
 	if date.IsZero() {
 		return ""

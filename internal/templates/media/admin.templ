@@ -154,6 +154,13 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 							<p class="mt-1 text-xs text-neutral-500">Laat leeg om de naam van de map te gebruiken.</p>
 						</div>
 					}
+					if !view.IsNew {
+						<div>
+							<label for="album-date" class="block text-sm/6 font-medium text-gray-900">Datum</label>
+							<input id="album-date" name="date" type="date" required value={ DateInputValue(view.Album.Date) } class={ components.AdminFieldInputClass }/>
+							<p class="mt-1 text-xs text-neutral-500">Deze datum wordt gebruikt als publicatiedatum en voor de sortering van albums.</p>
+						</div>
+					}
 					<div>
 						@components.CheckboxField("Gepubliceerd (zichtbaar voor leden)", "published", "album-published", view.Album.Published, templ.Attributes{"value": "1"})
 						<p class="mt-1 text-xs text-neutral-500">Uit = concept. Een concept is alleen zichtbaar voor albumbeheerders.</p>
@@ -244,6 +251,12 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 				</div>
 				<div id="media-viewer"></div>
 			</section>
+		}
+
+		if !view.IsNew {
+			<form method="post" action={ fmt.Sprintf("/media/beheer/%d/delete", view.Album.ID) } onsubmit="return confirm('Weet je zeker dat je dit album inclusief de map, mediabestanden en thumbnails definitief wilt verwijderen?')">
+				<button type="submit" class="cursor-pointer text-sm font-medium text-red-600 hover:text-red-700 hover:underline">Album verwijderen</button>
+			</form>
 		}
 	</div>
 }

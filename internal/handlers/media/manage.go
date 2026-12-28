@@ -20,9 +20,8 @@ import (
 )
 
 const (
-	maxAlbumNameLength      = 255
-	maxMediaDirectoryLength = 512
-	maxAlbumFileUploads     = 100
+	maxAlbumNameLength  = 255
+	maxAlbumFileUploads = 100
 )
 
 type ManageHandler struct {
@@ -31,6 +30,7 @@ type ManageHandler struct {
 	files         *mediafiles.Service
 	activityStore store.ActivityStore
 	processor     mediafiles.AlbumEnqueuer
+	now           func() time.Time
 }
 
 type ManageHandlerParams struct {
@@ -39,15 +39,21 @@ type ManageHandlerParams struct {
 	Files         *mediafiles.Service
 	ActivityStore store.ActivityStore
 	Processor     mediafiles.AlbumEnqueuer
+	Now           func() time.Time
 }
 
 func NewManageHandler(params ManageHandlerParams) *ManageHandler {
+	now := params.Now
+	if now == nil {
+		now = time.Now
+	}
 	return &ManageHandler{
 		albumStore:    params.AlbumStore,
 		reactionStore: params.ReactionStore,
 		files:         params.Files,
 		activityStore: params.ActivityStore,
 		processor:     params.Processor,
+		now:           now,
 	}
 }
 
@@ -214,9 +220,6 @@ func (h *ManageHandler) refreshAlbumFileMetadata(album *store.MediaAlbum, pickTh
 			slog.Warn("Willekeurige thumbnail kiezen na bestandswijziging mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
 		}
 	}
-	if date, err := h.files.DirectoryDate(album.Directory); err == nil {
-		album.Date = date
-	}
 	if err := h.albumStore.UpdateAlbum(album); err != nil {
 		slog.Error("Media-album bijwerken na bestandswijziging mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
 	}
@@ -238,14 +241,6 @@ func fileUploadErrorMessage(err error) (string, bool) {
 		slog.Error("Mediabestand verwerken mislukt", slog.Any("err", err))
 		return "Het mediabestand kon niet worden verwerkt.", false
 	}
-}
-
-func (h *ManageHandler) imageNames(directory string) ([]string, error) {
-	files, err := h.files.ListFiles(directory)
-	if err != nil {
-		return nil, err
-	}
-	return imageNamesFromFiles(files), nil
 }
 
 func withSelectedThumbnail(options []string, selected string) []string {
@@ -351,15 +346,11 @@ func (h *ManageHandler) Create(w http.ResponseWriter, r *http.Request) {
 		h.renderNewError(w, r, name, "Het album kon niet worden aangemaakt. Controleer de mediaopslag.")
 		return
 	}
-	date, err := h.files.DirectoryDate(directory)
-	if err != nil {
-		date = time.Now()
-	}
 	album := &store.MediaAlbum{
 		Name:      name,
 		Directory: directory,
 		Thumbnail: "",
-		Date:      date,
+		Date:      h.now(),
 		Published: formPublished(r.FormValue("published")),
 	}
 	if err := h.albumStore.CreateAlbum(album); err != nil {
@@ -476,8 +467,13 @@ func (h *ManageHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	date := existing.Date
-	if directoryDate, err := h.files.DirectoryDate(directory); err == nil {
-		date = directoryDate
+	if dateInput := strings.TrimSpace(r.FormValue("date")); dateInput != "" {
+		parsed, parseErr := time.ParseInLocation("2006-01-02", dateInput, time.Local)
+		if parseErr != nil {
+			h.renderEditError(w, r, *existing, nameInput, thumbnailInput, "Kies een geldige datum.")
+			return
+		}
+		date = parsed
 	}
 	updated := *existing
 	updated.Name = name
@@ -681,15 +677,11 @@ func (h *ManageHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	}
 	directory = extractedDirectory
 
-	date, err := h.files.DirectoryDate(directory)
-	if err != nil {
-		date = time.Now()
-	}
 	album := &store.MediaAlbum{
 		Name:      nameInput,
 		Directory: directory,
 		Thumbnail: "",
-		Date:      date,
+		Date:      h.now(),
 		Published: formPublished(r.FormValue("published")),
 	}
 	if err := h.albumStore.CreateAlbum(album); err != nil {
