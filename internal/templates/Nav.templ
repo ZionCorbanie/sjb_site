@@ -109,7 +109,7 @@ templ nav() {
 							<span class="pointer-events-none absolute -left-5 -top-5 opacity-0 transition-opacity delay-300 duration-100 ease-in group-hover:opacity-100">Meldingen</span>
 							<a class="relative flex items-center rounded-full text-red-600 hover:bg-stone-200" href="/meldingen" aria-label="Meldingen" aria-expanded="false" data-notification-toggle hx-get="/meldingen/popup" hx-target="#notification-popup" hx-swap="innerHTML">
 								<span class="icon-[material-symbols-light--notifications-outline]"></span>
-								<span class="pointer-events-none absolute -right-1 -top-1 flex" hx-get="/meldingen/teller" hx-trigger="load, every 60s, notificationsChanged from:body" hx-swap="innerHTML"></span>
+								<span class="pointer-events-none absolute -right-1 -top-1 flex" hx-get="/meldingen/teller" hx-target="this" hx-trigger="load, every 60s, notificationsChanged from:body" hx-swap="innerHTML"></span>
 							</a>
 						</li>
 						<li class="group relative">
@@ -137,7 +137,7 @@ templ nav() {
 					if user != nil {
 						<a class="relative flex items-center rounded-full p-1 text-red-600 hover:bg-stone-200" href="/meldingen" aria-label="Meldingen" aria-expanded="false" data-notification-toggle hx-get="/meldingen/popup" hx-target="#notification-popup" hx-swap="innerHTML">
 							<span class="icon-[material-symbols-light--notifications-outline]"></span>
-							<span class="pointer-events-none absolute -right-0.5 -top-0.5 flex" hx-get="/meldingen/teller" hx-trigger="load, every 60s, notificationsChanged from:body" hx-swap="innerHTML"></span>
+							<span class="pointer-events-none absolute -right-0.5 -top-0.5 flex" hx-get="/meldingen/teller" hx-target="this" hx-trigger="load, every 60s, notificationsChanged from:body" hx-swap="innerHTML"></span>
 						</a>
 					}
 					<button type="button" class="cursor-pointer text-red-600" aria-label="Menu openen" data-nav-open aria-expanded="false">
@@ -226,7 +226,7 @@ templ mobile(user *store.User) {
 								<span class="icon-[material-symbols-light--notifications-outline]"></span>
 								<span>Meldingen</span>
 							</span>
-							<span class="flex" hx-get="/meldingen/teller" hx-trigger="load, every 60s, notificationsChanged from:body" hx-swap="innerHTML"></span>
+							<span class="flex" hx-get="/meldingen/teller" hx-target="this" hx-trigger="load, every 60s, notificationsChanged from:body" hx-swap="innerHTML"></span>
 						</a>
 					</li>
 					<li>

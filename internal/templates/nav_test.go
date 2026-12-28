@@ -101,3 +101,16 @@ func TestPrintPortalLinkIsInternalOnlyAndOpensInNewTab(t *testing.T) {
 		t.Fatalf("internal navigation should link directly to the print portal, not to an intermediate page")
 	}
 }
+
+func TestNotificationBadgeTargetsItselfAndPopupTargetsPopup(t *testing.T) {
+	body := html.UnescapeString(renderNav(t, &store.User{ID: 1, UserType: "lid"}))
+	if count := strings.Count(body, `hx-get="/meldingen/teller" hx-target="this"`); count != 3 {
+		t.Fatalf("expected 3 notification badge loaders targeting themselves, got %d: %s", count, body)
+	}
+	if !strings.Contains(body, `id="notification-popup"`) {
+		t.Fatalf("expected notification popup container")
+	}
+	if strings.Count(body, `hx-get="/meldingen/popup" hx-target="#notification-popup"`) != 2 {
+		t.Fatalf("expected desktop and mobile notification toggles to target the popup")
+	}
+}
