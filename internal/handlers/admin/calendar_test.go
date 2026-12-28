@@ -227,6 +227,9 @@ func TestAdminAgendaIndexShowsMonthCalendarAndNavigation(t *testing.T) {
 		`hx-delete="/admin/agenda/1?jaar=2026&maand=12"`,
 		`href="/admin/agenda?jaar=2026&maand=11"`,
 		`href="/admin/agenda?jaar=2027&maand=1"`,
+		`id="agenda-month-select"`,
+		`id="agenda-year"`,
+		"Deze maand",
 		"2 ja · 1 misschien",
 	} {
 		if !strings.Contains(body, want) {

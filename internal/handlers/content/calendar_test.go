@@ -260,21 +260,25 @@ func TestCalendarShowRendersMonthlyCalendarAndNavigation(t *testing.T) {
 		`hx-get="/agenda/5/popup"`,
 		`href="/agenda?jaar=2026&maand=11"`,
 		`href="/agenda?jaar=2027&maand=1"`,
-		`id="agenda-month-select"`,
-		`<option value="12" selected>december</option>`,
-		`id="agenda-year"`,
-		`value="2026"`,
-		"Deze maand",
+		"Download agenda (.ics)",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("agenda page does not contain %q", want)
 		}
 	}
+	for _, forbidden := range []string{"Maandoverzicht", "Klik op een activiteit voor meer informatie", `id="agenda-month-select"`, `id="agenda-year"`, "Deze maand"} {
+		if strings.Contains(body, forbidden) {
+			t.Fatalf("agenda page should not contain %q", forbidden)
+		}
+	}
+	if strings.Index(body, "Download agenda (.ics)") < strings.Index(body, `id="agenda-month"`) {
+		t.Fatalf("ICS download card should appear below the calendar")
+	}
 
 	january := httptest.NewRecorder()
 	handler.Show(january, calendarRequest(http.MethodGet, "/agenda?jaar=2027&maand=1", nil, nil, nil))
 	januaryBody := html.UnescapeString(january.Body.String())
-	if !strings.Contains(januaryBody, "januari 2027") || !strings.Contains(januaryBody, "Nieuwjaarsfeest") || !strings.Contains(januaryBody, `<option value="1" selected>januari</option>`) {
+	if !strings.Contains(januaryBody, "januari 2027") || !strings.Contains(januaryBody, "Nieuwjaarsfeest") {
 		t.Fatalf("january agenda page missing month content: %s", januaryBody)
 	}
 

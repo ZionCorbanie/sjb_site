@@ -37,17 +37,18 @@ type MonthDayView struct {
 }
 
 type MonthView struct {
-	BaseURL      string
-	HTMXTarget   string
-	IsAdmin      bool
-	Year         int
-	Month        time.Month
-	Title        string
-	PrevURL      string
-	NextURL      string
-	TodayURL     string
-	MonthOptions []MonthOptionView
-	Weeks        [][]MonthDayView
+	BaseURL         string
+	HTMXTarget      string
+	IsAdmin         bool
+	ShowMonthPicker bool
+	Year            int
+	Month           time.Month
+	Title           string
+	PrevURL         string
+	NextURL         string
+	TodayURL        string
+	MonthOptions    []MonthOptionView
+	Weeks           [][]MonthDayView
 }
 
 func monthURL(baseURL string, year int, month time.Month) string {
@@ -188,16 +189,17 @@ func NewMonthView(baseURL string, year int, month time.Month, today time.Time, e
 	next := start.AddDate(0, 1, 0)
 	baseURL = strings.TrimRight(baseURL, "/")
 	return MonthView{
-		BaseURL:      baseURL,
-		HTMXTarget:   htmxTarget,
-		IsAdmin:      admin,
-		Year:         year,
-		Month:        month,
-		Title:        format.MonthYearNL(start),
-		PrevURL:      monthURL(baseURL, prev.Year(), prev.Month()),
-		NextURL:      monthURL(baseURL, next.Year(), next.Month()),
-		TodayURL:     baseURL,
-		MonthOptions: monthOptions,
-		Weeks:        weeks,
+		BaseURL:         baseURL,
+		HTMXTarget:      htmxTarget,
+		IsAdmin:         admin,
+		ShowMonthPicker: admin,
+		Year:            year,
+		Month:           month,
+		Title:           format.MonthYearNL(start),
+		PrevURL:         monthURL(baseURL, prev.Year(), prev.Month()),
+		NextURL:         monthURL(baseURL, next.Year(), next.Month()),
+		TodayURL:        baseURL,
+		MonthOptions:    monthOptions,
+		Weeks:           weeks,
 	}
 }

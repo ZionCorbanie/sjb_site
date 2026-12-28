@@ -34,41 +34,43 @@ templ MonthCalendar(view MonthView) {
 					<span class="size-5 icon-[material-symbols-light--chevron-right-rounded]" aria-hidden="true"></span>
 				</a>
 			</div>
-			<form
-				method="get"
-				action={ view.BaseURL }
-				class="flex flex-wrap items-center gap-2"
-				hx-get={ view.BaseURL }
-				hx-target={ view.HTMXTarget }
-				hx-swap="outerHTML"
-				hx-push-url="true"
-			>
-				<label for="agenda-month-select" class="sr-only">Maand</label>
-				<select id="agenda-month-select" name="maand" class="rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm text-neutral-800 focus:border-red-400 focus:outline-none">
-					for _, option := range view.MonthOptions {
-						<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
-					}
-				</select>
-				<label for="agenda-year" class="sr-only">Jaar</label>
-				<input
-					id="agenda-year"
-					name="jaar"
-					type="number"
-					min="1900"
-					max="2200"
-					value={ fmt.Sprintf("%d", view.Year) }
-					class="w-24 rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm text-neutral-800 focus:border-red-400 focus:outline-none"
-				/>
-				<button type="submit" class="cursor-pointer rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 transition-colors hover:border-red-300 hover:text-red-700">Ga</button>
-				<a
-					href={ templ.URL(view.TodayURL) }
-					hx-get={ view.TodayURL }
+			if view.ShowMonthPicker {
+				<form
+					method="get"
+					action={ view.BaseURL }
+					class="flex flex-wrap items-center gap-2"
+					hx-get={ view.BaseURL }
 					hx-target={ view.HTMXTarget }
 					hx-swap="outerHTML"
 					hx-push-url="true"
-					class="link text-sm font-medium"
-				>Deze maand</a>
-			</form>
+				>
+					<label for="agenda-month-select" class="sr-only">Maand</label>
+					<select id="agenda-month-select" name="maand" class="rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm text-neutral-800 focus:border-red-400 focus:outline-none">
+						for _, option := range view.MonthOptions {
+							<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
+						}
+					</select>
+					<label for="agenda-year" class="sr-only">Jaar</label>
+					<input
+						id="agenda-year"
+						name="jaar"
+						type="number"
+						min="1900"
+						max="2200"
+						value={ fmt.Sprintf("%d", view.Year) }
+						class="w-24 rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm text-neutral-800 focus:border-red-400 focus:outline-none"
+					/>
+					<button type="submit" class="cursor-pointer rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 transition-colors hover:border-red-300 hover:text-red-700">Ga</button>
+					<a
+						href={ templ.URL(view.TodayURL) }
+						hx-get={ view.TodayURL }
+						hx-target={ view.HTMXTarget }
+						hx-swap="outerHTML"
+						hx-push-url="true"
+						class="link text-sm font-medium"
+					>Deze maand</a>
+				</form>
+			}
 		</div>
 
 		<div class="overflow-hidden rounded-xl border border-stone-200 bg-stone-200 shadow-sm">
