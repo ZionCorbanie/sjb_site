@@ -206,8 +206,8 @@ func (h *ManageHandler) buildEditView(r *http.Request, album store.MediaAlbum, t
 	return view
 }
 
-func (h *ManageHandler) refreshAlbumFileMetadata(album *store.MediaAlbum) {
-	if album.Thumbnail == "" {
+func (h *ManageHandler) refreshAlbumFileMetadata(album *store.MediaAlbum, pickThumbnail bool) {
+	if pickThumbnail && album.Thumbnail == "" {
 		if thumbnail, err := h.files.PickRandomThumbnail(album.Directory); err == nil {
 			album.Thumbnail = thumbnail
 		} else {
@@ -261,19 +261,6 @@ func withSelectedThumbnail(options []string, selected string) []string {
 	return append(result, selected)
 }
 
-func appendDirectory(directories []string, directory string) []string {
-	if directory == "" {
-		return directories
-	}
-	for _, existing := range directories {
-		if existing == directory {
-			return directories
-		}
-	}
-	result := append([]string{directory}, directories...)
-	return result
-}
-
 func (h *ManageHandler) List(w http.ResponseWriter, r *http.Request) {
 	albums, err := h.albumStore.ListAlbums()
 	if err != nil {
@@ -325,128 +312,45 @@ func (h *ManageHandler) List(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ManageHandler) New(w http.ResponseWriter, r *http.Request) {
-	directories, rootError := h.availableDirectories()
+	_, rootError := h.availableDirectories()
 	view := mediatemplates.AdminAlbumFormView{
-		IsNew:                true,
-		AvailableDirectories: directories,
-		RootError:            rootError,
-		IsAdmin:              middleware.IsAdmin(r.Context()),
+		IsNew:     true,
+		RootError: rootError,
+		IsAdmin:   middleware.IsAdmin(r.Context()),
 	}
-
-	selected := strings.TrimSpace(r.URL.Query().Get("directory"))
-	if selected != "" {
-		clean, err := h.files.NormalizeDirectory(selected)
-		if err != nil {
-			view.ErrorMessage = "Kies een geldige map in de mediacatalogus."
-		} else if images, err := h.imageNames(clean); err != nil {
-			view.ErrorMessage = "De gekozen map kon niet worden gelezen."
-		} else {
-			view.Directory = clean
-			view.Album.Directory = clean
-			view.ThumbnailOptions = images
-			view.AvailableDirectories = appendDirectory(view.AvailableDirectories, clean)
-		}
-	}
-
-	if selected == "" && len(view.AvailableDirectories) > 0 {
-		first := view.AvailableDirectories[0]
-		if images, err := h.imageNames(first); err == nil {
-			view.Directory = first
-			view.Album.Directory = first
-			view.ThumbnailOptions = images
-		}
-	}
-
 	handlers.RenderCardPage(w, r, "Sint Jansbrug - Nieuw media-album", mediatemplates.AdminAlbumForm(view))
 }
 
-func (h *ManageHandler) renderNewError(w http.ResponseWriter, r *http.Request, selectedRaw, name, thumbnail, message string) {
-	directories, rootError := h.availableDirectories()
+func (h *ManageHandler) renderNewError(w http.ResponseWriter, r *http.Request, name, message string) {
+	_, rootError := h.availableDirectories()
 	view := mediatemplates.AdminAlbumFormView{
-		IsNew:                true,
-		AvailableDirectories: directories,
-		ErrorMessage:         message,
-		RootError:            rootError,
-		IsAdmin:              middleware.IsAdmin(r.Context()),
+		IsNew:        true,
+		ErrorMessage: message,
+		RootError:    rootError,
+		IsAdmin:      middleware.IsAdmin(r.Context()),
 	}
 	view.Album.Name = name
-	view.Thumbnail = thumbnail
 	view.Album.Published = formPublished(r.FormValue("published"))
-
-	clean, err := h.files.NormalizeDirectory(selectedRaw)
-	if err == nil {
-		if images, imageErr := h.imageNames(clean); imageErr == nil {
-			view.Directory = clean
-			view.Album.Directory = clean
-			view.ThumbnailOptions = withSelectedThumbnail(images, thumbnail)
-			view.AvailableDirectories = appendDirectory(view.AvailableDirectories, clean)
-		}
-	}
-
 	handlers.RenderStatusCardPage(w, r, http.StatusBadRequest, "Sint Jansbrug - Nieuw media-album", mediatemplates.AdminAlbumForm(view))
 }
 
 func (h *ManageHandler) Create(w http.ResponseWriter, r *http.Request) {
-	rawDirectory := strings.TrimSpace(r.FormValue("directory"))
-	nameInput := strings.TrimSpace(r.FormValue("name"))
-	thumbnailInput := strings.TrimSpace(r.FormValue("thumbnail"))
-
-	directory, err := h.files.NormalizeDirectory(rawDirectory)
-	if err != nil {
-		h.renderNewError(w, r, rawDirectory, nameInput, thumbnailInput, "Kies een geldige map in de mediacatalogus.")
-		return
-	}
-	if len([]rune(directory)) > maxMediaDirectoryLength {
-		h.renderNewError(w, r, rawDirectory, nameInput, thumbnailInput, "Het mappad mag maximaal 512 tekens bevatten.")
-		return
-	}
-	if _, err := h.files.ListFiles(directory); err != nil {
-		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, mediafiles.ErrInvalidPath) {
-			h.renderNewError(w, r, rawDirectory, nameInput, thumbnailInput, "De gekozen map bestaat niet of is niet leesbaar.")
-			return
-		}
-		slog.Warn("Media-map controleren mislukt", slog.Any("err", err))
-		h.renderNewError(w, r, rawDirectory, nameInput, thumbnailInput, "De gekozen map kon niet worden gelezen.")
-		return
-	}
-
-	existing, err := h.albumStore.GetAlbumByDirectory(directory)
-	if err != nil {
-		http.Error(w, "Error checking media album", http.StatusInternalServerError)
-		return
-	}
-	if existing != nil {
-		h.renderNewError(w, r, rawDirectory, nameInput, thumbnailInput, "Voor deze map bestaat al een media-album.")
-		return
-	}
-
-	name := nameInput
+	name := strings.TrimSpace(r.FormValue("name"))
 	if name == "" {
-		name = path.Base(directory)
+		h.renderNewError(w, r, name, "Vul een albumnaam in.")
+		return
 	}
 	if len([]rune(name)) > maxAlbumNameLength {
-		h.renderNewError(w, r, rawDirectory, nameInput, thumbnailInput, "De albumnaam mag maximaal 255 tekens bevatten.")
+		h.renderNewError(w, r, name, "De albumnaam mag maximaal 255 tekens bevatten.")
 		return
 	}
 
-	thumbnail := thumbnailInput
-	if thumbnail == "" {
-		thumbnail, err = h.files.PickRandomThumbnail(directory)
-		if err != nil {
-			slog.Error("Willekeurige thumbnail kiezen mislukt", slog.Any("err", err))
-			h.renderNewError(w, r, rawDirectory, nameInput, thumbnailInput, "De thumbnail kon niet worden gekozen.")
-			return
-		}
-	} else if err := h.files.ValidateThumbnail(directory, thumbnail); err != nil {
-		if errors.Is(err, mediafiles.ErrInvalidThumbnail) {
-			h.renderNewError(w, r, rawDirectory, nameInput, thumbnailInput, "Kies een geldige foto uit de gekozen map als thumbnail.")
-			return
-		}
-		slog.Warn("Thumbnail controleren mislukt", slog.Any("err", err))
-		h.renderNewError(w, r, rawDirectory, nameInput, thumbnailInput, "De thumbnail kon niet worden gecontroleerd.")
+	directory, err := h.files.CreateAlbumDirectory(name)
+	if err != nil {
+		slog.Error("Albummap aanmaken mislukt", slog.Any("err", err))
+		h.renderNewError(w, r, name, "Het album kon niet worden aangemaakt. Controleer de mediaopslag.")
 		return
 	}
-
 	date, err := h.files.DirectoryDate(directory)
 	if err != nil {
 		date = time.Now()
@@ -454,19 +358,21 @@ func (h *ManageHandler) Create(w http.ResponseWriter, r *http.Request) {
 	album := &store.MediaAlbum{
 		Name:      name,
 		Directory: directory,
-		Thumbnail: thumbnail,
+		Thumbnail: "",
 		Date:      date,
 		Published: formPublished(r.FormValue("published")),
 	}
 	if err := h.albumStore.CreateAlbum(album); err != nil {
 		slog.Error("Media-album opslaan mislukt", slog.Any("err", err))
-		h.renderNewError(w, r, rawDirectory, nameInput, thumbnailInput, "Het album kon niet worden opgeslagen. Bestaat dit album al?")
+		if cleanupErr := h.files.DeleteAlbumDirectory(directory); cleanupErr != nil {
+			slog.Warn("Aangemaakte albummap opruimen mislukt", slog.String("directory", directory), slog.Any("err", cleanupErr))
+		}
+		h.renderNewError(w, r, name, "Het album kon niet worden opgeslagen. Probeer het opnieuw.")
 		return
 	}
-	h.enqueue(album.Directory)
 
 	handlers.RecordActivity(h.activityStore, r, "media", "created", album.ID, fmt.Sprintf("Media-album “%s” aangemaakt", album.Name))
-	http.Redirect(w, r, "/media/beheer?saved=1", http.StatusSeeOther)
+	http.Redirect(w, r, fmt.Sprintf("/media/beheer/%d?saved=1", album.ID), http.StatusSeeOther)
 }
 
 func (h *ManageHandler) renderNotFound(w http.ResponseWriter, r *http.Request) {
@@ -558,12 +464,7 @@ func (h *ManageHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	thumbnail := thumbnailInput
 	if thumbnail == "" {
-		thumbnail, err = h.files.PickRandomThumbnail(directory)
-		if err != nil {
-			slog.Error("Willekeurige thumbnail kiezen mislukt", slog.Any("err", err))
-			h.renderEditError(w, r, *existing, nameInput, thumbnailInput, "De thumbnail kon niet worden gekozen.")
-			return
-		}
+		thumbnail = existing.Thumbnail
 	} else if err := h.files.ValidateThumbnail(directory, thumbnail); err != nil {
 		if errors.Is(err, mediafiles.ErrInvalidThumbnail) {
 			h.renderEditError(w, r, *existing, nameInput, thumbnailInput, "Kies een geldige foto uit de gekozen map als thumbnail.")
@@ -641,6 +542,11 @@ func (h *ManageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		h.renderNotFound(w, r)
 		return
 	}
+	if err := h.files.DeleteAlbumDirectory(album.Directory); err != nil {
+		slog.Error("Albummap verwijderen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
+		http.Error(w, "Error deleting media album", http.StatusInternalServerError)
+		return
+	}
 	if err := h.albumStore.DeleteAlbum(album.ID); err != nil {
 		http.Error(w, "Error deleting media album", http.StatusInternalServerError)
 		return
@@ -654,23 +560,9 @@ func (h *ManageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/media/beheer?deleted=1", http.StatusSeeOther)
 }
 
-func zipAlbumDirectoryName(filename string) string {
-	base := path.Base(strings.ReplaceAll(strings.TrimSpace(filename), "\\", "/"))
-	ext := path.Ext(base)
-	if strings.EqualFold(ext, ".zip") {
-		base = strings.TrimSuffix(base, ext)
-	}
-	base = strings.TrimSpace(base)
-	if base == "." || base == "/" {
-		return ""
-	}
-	return base
-}
-
-func (h *ManageHandler) renderUploadForm(w http.ResponseWriter, r *http.Request, status int, directory, name, message string) {
+func (h *ManageHandler) renderUploadForm(w http.ResponseWriter, r *http.Request, status int, name, message string) {
 	_, rootError := h.availableDirectories()
 	view := mediatemplates.AdminAlbumUploadView{
-		Directory:    directory,
 		Name:         name,
 		Published:    formPublished(r.FormValue("published")),
 		ErrorMessage: message,
@@ -687,9 +579,9 @@ func (h *ManageHandler) renderUploadForm(w http.ResponseWriter, r *http.Request,
 func uploadErrorMessage(err error) (string, bool) {
 	switch {
 	case errors.Is(err, mediafiles.ErrInvalidPath):
-		return "Kies een geldige naam voor de nieuwe map.", true
+		return "Kies een geldige albumnaam.", true
 	case errors.Is(err, mediafiles.ErrDirectoryExists):
-		return "De map bestaat al. Kies een nieuwe mapnaam.", true
+		return "Er bestaat al een map met deze albumnaam. Probeer een andere naam.", true
 	case errors.Is(err, mediafiles.ErrInvalidArchive):
 		return "Het gekozen bestand is geen geldig zip-bestand.", true
 	case errors.Is(err, mediafiles.ErrUnsafeArchive):
@@ -709,7 +601,7 @@ func uploadErrorMessage(err error) (string, bool) {
 }
 
 func (h *ManageHandler) UploadForm(w http.ResponseWriter, r *http.Request) {
-	h.renderUploadForm(w, r, http.StatusOK, "", "", "")
+	h.renderUploadForm(w, r, http.StatusOK, "", "")
 }
 
 func (h *ManageHandler) Upload(w http.ResponseWriter, r *http.Request) {
@@ -717,63 +609,54 @@ func (h *ManageHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
 		var maxErr *http.MaxBytesError
 		if errors.As(err, &maxErr) {
-			h.renderUploadForm(w, r, http.StatusBadRequest, "", "", "Het zip-bestand is te groot (maximaal 2 GB).")
+			h.renderUploadForm(w, r, http.StatusBadRequest, "", "Het zip-bestand is te groot (maximaal 2 GB).")
 			return
 		}
-		h.renderUploadForm(w, r, http.StatusBadRequest, "", "", "Het uploadformulier kon niet worden gelezen.")
+		h.renderUploadForm(w, r, http.StatusBadRequest, "", "Het uploadformulier kon niet worden gelezen.")
 		return
 	}
 	if r.MultipartForm != nil {
 		defer r.MultipartForm.RemoveAll()
 	}
 
-	directoryInput := strings.TrimSpace(r.FormValue("directory"))
 	nameInput := strings.TrimSpace(r.FormValue("name"))
-
 	file, header, err := r.FormFile("archive")
 	if err != nil {
 		if errors.Is(err, http.ErrMissingFile) {
-			h.renderUploadForm(w, r, http.StatusBadRequest, directoryInput, nameInput, "Kies een zip-bestand om te uploaden.")
+			h.renderUploadForm(w, r, http.StatusBadRequest, nameInput, "Kies een zip-bestand om te uploaden.")
 			return
 		}
-		h.renderUploadForm(w, r, http.StatusBadRequest, directoryInput, nameInput, "Het zip-bestand kon niet worden gelezen.")
+		h.renderUploadForm(w, r, http.StatusBadRequest, nameInput, "Het zip-bestand kon niet worden gelezen.")
 		return
 	}
 	defer file.Close()
 
 	if header.Size > mediafiles.MaxZipUploadBytes {
-		h.renderUploadForm(w, r, http.StatusBadRequest, directoryInput, nameInput, "Het zip-bestand is te groot (maximaal 2 GB).")
+		h.renderUploadForm(w, r, http.StatusBadRequest, nameInput, "Het zip-bestand is te groot (maximaal 2 GB).")
 		return
 	}
 	uploadName := strings.ReplaceAll(strings.TrimSpace(header.Filename), "\\", "/")
 	if !strings.EqualFold(path.Ext(uploadName), ".zip") {
-		h.renderUploadForm(w, r, http.StatusBadRequest, directoryInput, nameInput, "Upload een zip-bestand (.zip).")
+		h.renderUploadForm(w, r, http.StatusBadRequest, nameInput, "Upload een zip-bestand (.zip).")
 		return
 	}
-	if directoryInput == "" {
-		directoryInput = zipAlbumDirectoryName(uploadName)
+	if nameInput == "" {
+		h.renderUploadForm(w, r, http.StatusBadRequest, nameInput, "Vul een albumnaam in.")
+		return
 	}
-	if directoryInput == "" {
-		h.renderUploadForm(w, r, http.StatusBadRequest, directoryInput, nameInput, "Vul een mapnaam in.")
+	if len([]rune(nameInput)) > maxAlbumNameLength {
+		h.renderUploadForm(w, r, http.StatusBadRequest, nameInput, "De albumnaam mag maximaal 255 tekens bevatten.")
 		return
 	}
 
-	directory, err := h.files.NormalizeDirectory(directoryInput)
+	directory, err := h.files.NextAlbumDirectory(nameInput)
 	if err != nil {
-		h.renderUploadForm(w, r, http.StatusBadRequest, directoryInput, nameInput, "Kies een geldige naam voor de nieuwe map.")
-		return
-	}
-	if len([]rune(directory)) > maxMediaDirectoryLength {
-		h.renderUploadForm(w, r, http.StatusBadRequest, directoryInput, nameInput, "Het mappad mag maximaal 512 tekens bevatten.")
-		return
-	}
-	if _, err := h.files.ValidateNewDirectory(directory); err != nil {
 		message, userError := uploadErrorMessage(err)
 		status := http.StatusInternalServerError
 		if userError {
 			status = http.StatusBadRequest
 		}
-		h.renderUploadForm(w, r, status, directory, nameInput, message)
+		h.renderUploadForm(w, r, status, nameInput, message)
 		return
 	}
 	existing, err := h.albumStore.GetAlbumByDirectory(directory)
@@ -782,16 +665,7 @@ func (h *ManageHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if existing != nil {
-		h.renderUploadForm(w, r, http.StatusBadRequest, directory, nameInput, "Voor deze map bestaat al een media-album.")
-		return
-	}
-
-	name := nameInput
-	if name == "" {
-		name = path.Base(directory)
-	}
-	if len([]rune(name)) > maxAlbumNameLength {
-		h.renderUploadForm(w, r, http.StatusBadRequest, directory, nameInput, "De albumnaam mag maximaal 255 tekens bevatten.")
+		h.renderUploadForm(w, r, http.StatusBadRequest, nameInput, "Voor deze map bestaat al een media-album.")
 		return
 	}
 
@@ -802,30 +676,25 @@ func (h *ManageHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		if userError {
 			status = http.StatusBadRequest
 		}
-		h.renderUploadForm(w, r, status, directory, nameInput, message)
+		h.renderUploadForm(w, r, status, nameInput, message)
 		return
 	}
 	directory = extractedDirectory
 
-	thumbnail, err := h.files.PickRandomThumbnail(directory)
-	if err != nil {
-		slog.Warn("Willekeurige thumbnail kiezen na upload mislukt", slog.Any("err", err))
-		thumbnail = ""
-	}
 	date, err := h.files.DirectoryDate(directory)
 	if err != nil {
 		date = time.Now()
 	}
 	album := &store.MediaAlbum{
-		Name:      name,
+		Name:      nameInput,
 		Directory: directory,
-		Thumbnail: thumbnail,
+		Thumbnail: "",
 		Date:      date,
 		Published: formPublished(r.FormValue("published")),
 	}
 	if err := h.albumStore.CreateAlbum(album); err != nil {
 		slog.Error("Media-album opslaan na upload mislukt", slog.Any("err", err))
-		h.renderUploadForm(w, r, http.StatusInternalServerError, directory, nameInput,
+		h.renderUploadForm(w, r, http.StatusInternalServerError, nameInput,
 			"Het album kon niet worden opgeslagen. De uitgepakte bestanden staan wel in de map.")
 		return
 	}
@@ -970,7 +839,7 @@ func (h *ManageHandler) UploadFiles(w http.ResponseWriter, r *http.Request) {
 		written = append(written, names[index])
 	}
 
-	h.refreshAlbumFileMetadata(album)
+	h.refreshAlbumFileMetadata(album, false)
 	if err := h.files.AddManifestFiles(album.Directory, written); err != nil {
 		slog.Warn("Manifest bijwerken na upload mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
 	}
@@ -1019,10 +888,11 @@ func (h *ManageHandler) DeleteFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if album.Thumbnail == clean || (album.Thumbnail != "" && h.files.ValidateThumbnail(album.Directory, album.Thumbnail) != nil) {
+	thumbnailGone := album.Thumbnail == clean || (album.Thumbnail != "" && h.files.ValidateThumbnail(album.Directory, album.Thumbnail) != nil)
+	if thumbnailGone {
 		album.Thumbnail = ""
 	}
-	h.refreshAlbumFileMetadata(album)
+	h.refreshAlbumFileMetadata(album, thumbnailGone)
 	if err := h.files.RemoveManifestFiles(album.Directory, []string{clean}); err != nil {
 		slog.Warn("Manifest bijwerken na verwijderen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
 		h.enqueue(album.Directory)
@@ -1145,7 +1015,7 @@ func (h *ManageHandler) RenameFile(w http.ResponseWriter, r *http.Request) {
 	if album.Thumbnail == oldClean {
 		album.Thumbnail = newClean
 	}
-	h.refreshAlbumFileMetadata(album)
+	h.refreshAlbumFileMetadata(album, false)
 	needsProcessing, indexErr := h.files.RenameManifestEntry(album.Directory, oldClean, newClean)
 	if indexErr != nil {
 		slog.Warn("Manifest bijwerken na hernoemen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", indexErr))

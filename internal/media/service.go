@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 )
 
 const (
@@ -676,6 +677,128 @@ func (s *Service) DeleteMediaFile(directory string, filename string) (string, er
 	return clean, nil
 }
 
+var ErrAlbumDirectoryExists = ErrDirectoryExists
+
+// AlbumDirectorySlug turns an album name into a safe single path segment.
+// Only lowercase ASCII letters, digits and single dashes are kept.
+func AlbumDirectorySlug(name string) string {
+	name = strings.TrimSpace(strings.ToLower(name))
+	var builder strings.Builder
+	lastDash := false
+	for _, r := range name {
+		switch {
+		case (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9'):
+			builder.WriteRune(r)
+			lastDash = false
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			builder.WriteRune(r)
+			lastDash = false
+		default:
+			if builder.Len() > 0 && !lastDash {
+				builder.WriteByte('-')
+				lastDash = true
+			}
+		}
+	}
+	slug := strings.Trim(builder.String(), "-")
+	if slug == "" {
+		slug = "album"
+	}
+	if isReservedLayoutName(slug) || slug == ThumbnailsDirectory {
+		slug = "album-" + slug
+	}
+	const maxSlugLength = 80
+	if len(slug) > maxSlugLength {
+		slug = strings.Trim(slug[:maxSlugLength], "-")
+		if slug == "" {
+			slug = "album"
+		}
+	}
+	return slug
+}
+
+// NextAlbumDirectory returns the first unused top-level directory name below
+// albums/ for the given album name, adding a numeric suffix when needed.
+func (s *Service) NextAlbumDirectory(name string) (string, error) {
+	albumsDir, err := s.albumsBaseDirectory(true)
+	if err != nil {
+		return "", err
+	}
+	slug := AlbumDirectorySlug(name)
+	for index := 0; index < 10000; index++ {
+		candidate := slug
+		if index > 0 {
+			candidate = fmt.Sprintf("%s-%d", slug, index+1)
+		}
+		_, err := os.Lstat(filepath.Join(albumsDir, candidate))
+		if errors.Is(err, os.ErrNotExist) {
+			return candidate, nil
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+	return "", ErrDirectoryExists
+}
+
+// CreateAlbumDirectory creates a new empty top-level album directory below
+// albums/ and returns its relative name.
+func (s *Service) CreateAlbumDirectory(name string) (string, error) {
+	rel, err := s.NextAlbumDirectory(name)
+	if err != nil {
+		return "", err
+	}
+	albumsDir, err := s.albumsBaseDirectory(true)
+	if err != nil {
+		return "", err
+	}
+	if err := os.Mkdir(filepath.Join(albumsDir, filepath.FromSlash(rel)), 0o755); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return "", ErrDirectoryExists
+		}
+		return "", err
+	}
+	return rel, nil
+}
+
+// DeleteAlbumDirectory permanently removes an album directory (including its
+// files and generated thumbnails). Missing directories are ignored.
+func (s *Service) DeleteAlbumDirectory(directory string) error {
+	rel, err := s.NormalizeDirectory(directory)
+	if err != nil {
+		return err
+	}
+	albumsDir, err := s.albumsBaseDirectory(false)
+	if err != nil {
+		return err
+	}
+	current := albumsDir
+	for _, part := range strings.Split(rel, "/") {
+		if part == "" || part == "." || part == ".." {
+			return ErrInvalidPath
+		}
+		current = filepath.Join(current, part)
+		info, statErr := os.Lstat(current)
+		if errors.Is(statErr, os.ErrNotExist) {
+			return nil
+		}
+		if statErr != nil {
+			return statErr
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return ErrInvalidPath
+		}
+	}
+	info, err := os.Lstat(current)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() || !withinRoot(albumsDir, current) || current == albumsDir {
+		return ErrInvalidPath
+	}
+	return os.RemoveAll(current)
+}
+
 func (s *Service) checkNewDirectoryTarget(realRoot string, rel string) error {
 	parts := strings.Split(rel, "/")
 	current := realRoot
@@ -863,8 +986,12 @@ func (s *Service) ExtractZipAlbum(rawDirectory string, archive io.ReaderAt, arch
 		if !entry.Mode().IsRegular() {
 			return "", 0, ErrUnsafeArchive
 		}
-		if seenFiles[clean] {
-			return "", 0, fmt.Errorf("%w: dubbele bestandsnaam %q", ErrInvalidArchive, clean)
+		flatName := path.Base(clean)
+		if _, ok := FileKind(flatName); !ok {
+			continue
+		}
+		if seenFiles[flatName] {
+			return "", 0, fmt.Errorf("%w: dubbele bestandsnaam %q", ErrUnsafeArchive, flatName)
 		}
 		if entry.UncompressedSize64 > uint64(maxArchiveFileBytes) {
 			return "", 0, ErrArchiveTooLarge
@@ -877,22 +1004,17 @@ func (s *Service) ExtractZipAlbum(rawDirectory string, archive io.ReaderAt, arch
 		if limit <= 0 || int64(entry.UncompressedSize64) > limit {
 			return "", 0, ErrArchiveTooLarge
 		}
-		destination := filepath.Join(tempDir, filepath.FromSlash(clean))
+		destination := filepath.Join(tempDir, flatName)
 		if !withinRoot(tempDir, destination) || destination == tempDir {
 			return "", 0, ErrUnsafeArchive
-		}
-		if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
-			return "", 0, err
 		}
 		written, err := extractZipFile(entry, destination, limit)
 		if err != nil {
 			return "", 0, err
 		}
 		totalBytes += written
-		seenFiles[clean] = true
-		if _, ok := FileKind(clean); ok {
-			mediaCount++
-		}
+		seenFiles[flatName] = true
+		mediaCount++
 	}
 	if mediaCount == 0 {
 		return "", 0, ErrArchiveNoMedia

@@ -388,7 +388,7 @@ func assertNoUploadTempDirs(t *testing.T, root string) {
 	}
 }
 
-func TestExtractZipAlbumCreatesDirectoryAndExtractsNestedMedia(t *testing.T) {
+func TestExtractZipAlbumFlattensMediaIntoSingleAlbumDirectory(t *testing.T) {
 	service, root := newMediaTestService(t)
 	data := makeZipBytes(t, []zipTestEntry{
 		{name: "album/", mode: fs.ModeDir | 0o755},
@@ -409,19 +409,18 @@ func TestExtractZipAlbumCreatesDirectoryAndExtractsNestedMedia(t *testing.T) {
 		t.Fatalf("directory=%q mediaCount=%d, want feest and 4", directory, mediaCount)
 	}
 	for _, relative := range []string{
-		"feest/album/foto.jpg",
-		"feest/album/sub/clip.mp4",
-		"feest/album/sub/extra.png",
-		"feest/album/win/foto2.png",
-		"feest/album/notitie.txt",
+		"feest/foto.jpg",
+		"feest/clip.mp4",
+		"feest/extra.png",
+		"feest/foto2.png",
 	} {
 		if _, err := os.Stat(filepath.Join(root, AlbumsDirectory, filepath.FromSlash(relative))); err != nil {
 			t.Fatalf("expected extracted file %q: %v", relative, err)
 		}
 	}
-	for _, relative := range []string{"feest/album/.DS_Store", "feest/__MACOSX"} {
+	for _, relative := range []string{"feest/notitie.txt", "feest/album", "feest/sub", "feest/win"} {
 		if _, err := os.Stat(filepath.Join(root, AlbumsDirectory, filepath.FromSlash(relative))); !errors.Is(err, fs.ErrNotExist) {
-			t.Fatalf("hidden/metadata path %q should not be extracted", relative)
+			t.Fatalf("unexpected extracted path %q", relative)
 		}
 	}
 	files, err := service.ListFiles("feest")
@@ -433,16 +432,16 @@ func TestExtractZipAlbumCreatesDirectoryAndExtractsNestedMedia(t *testing.T) {
 		t.Fatalf("PickRandomThumbnail: %v", err)
 	}
 	switch thumbnail {
-	case "album/foto.jpg", "album/sub/extra.png", "album/win/foto2.png":
+	case "foto.jpg", "extra.png", "foto2.png":
 	default:
 		t.Fatalf("unexpected random thumbnail %q", thumbnail)
 	}
-	if err := service.ValidateThumbnail("feest", "album/sub/extra.png"); err != nil {
-		t.Fatalf("nested extracted thumbnail validation: %v", err)
+	if err := service.ValidateThumbnail("feest", "extra.png"); err != nil {
+		t.Fatalf("extracted thumbnail validation: %v", err)
 	}
-	file, _, err := service.OpenFile("feest", "album/sub/clip.mp4")
+	file, _, err := service.OpenFile("feest", "clip.mp4")
 	if err != nil {
-		t.Fatalf("open extracted nested file: %v", err)
+		t.Fatalf("open extracted file: %v", err)
 	}
 	content, err := io.ReadAll(file)
 	file.Close()
@@ -450,15 +449,6 @@ func TestExtractZipAlbumCreatesDirectoryAndExtractsNestedMedia(t *testing.T) {
 		t.Fatalf("extracted content=%q err=%v", content, err)
 	}
 	assertNoUploadTempDirs(t, filepath.Join(root, AlbumsDirectory))
-
-	// A nested new directory creates missing parents.
-	nestedData := makeZipBytes(t, []zipTestEntry{{name: "foto.jpg", content: "foto"}})
-	if directory, count, err := service.ExtractZipAlbum("2025/gala", bytes.NewReader(nestedData), int64(len(nestedData))); err != nil || directory != "2025/gala" || count != 1 {
-		t.Fatalf("nested target extraction directory=%q count=%d err=%v", directory, count, err)
-	}
-	if _, err := os.Stat(filepath.Join(root, AlbumsDirectory, "2025", "gala", "foto.jpg")); err != nil {
-		t.Fatalf("nested target file missing: %v", err)
-	}
 
 	// Zip entry timestamps are kept so old uploaded albums keep their date.
 	stamp := time.Date(2023, 7, 4, 12, 0, 0, 0, time.UTC)
@@ -469,6 +459,59 @@ func TestExtractZipAlbumCreatesDirectoryAndExtractsNestedMedia(t *testing.T) {
 	gotDate, err := service.DirectoryDate("oud")
 	if err != nil || !gotDate.Equal(stamp) {
 		t.Fatalf("extracted media date = %v, %v; want %v", gotDate, err, stamp)
+	}
+}
+
+func TestExtractZipAlbumRejectsDuplicateFlatFilenames(t *testing.T) {
+	service, root := newMediaTestService(t)
+	data := makeZipBytes(t, []zipTestEntry{
+		{name: "a/foto.jpg", content: "a"},
+		{name: "b/foto.jpg", content: "b"},
+	})
+	if _, _, err := service.ExtractZipAlbum("feest", bytes.NewReader(data), int64(len(data))); !errors.Is(err, ErrUnsafeArchive) {
+		t.Fatalf("flat duplicate error = %v, want ErrUnsafeArchive", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, AlbumsDirectory, "feest")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("failed flat duplicate extraction should not create directory")
+	}
+}
+
+func TestAlbumDirectorySlugAndLifecycle(t *testing.T) {
+	if got := AlbumDirectorySlug("  Zomerfeest 2026! "); got != "zomerfeest-2026" {
+		t.Fatalf("AlbumDirectorySlug = %q", got)
+	}
+	if got := AlbumDirectorySlug("thumbnails"); got != "album-thumbnails" {
+		t.Fatalf("reserved folder slug = %q", got)
+	}
+	if got := AlbumDirectorySlug("!!!"); got != "album" {
+		t.Fatalf("empty slug = %q", got)
+	}
+
+	service, root := newMediaTestService(t)
+	first, err := service.CreateAlbumDirectory("Feestavond 2026")
+	if err != nil || first != "feestavond-2026" {
+		t.Fatalf("CreateAlbumDirectory = %q, %v", first, err)
+	}
+	if info, err := os.Stat(filepath.Join(root, AlbumsDirectory, first)); err != nil || !info.IsDir() {
+		t.Fatalf("created album directory missing: %v", err)
+	}
+	second, err := service.CreateAlbumDirectory("Feestavond 2026")
+	if err != nil || second != "feestavond-2026-2" {
+		t.Fatalf("duplicate CreateAlbumDirectory = %q, %v", second, err)
+	}
+	writeTestFile(t, filepath.Join(root, AlbumsDirectory, first, "foto.jpg"), "foto")
+	writeTestFile(t, filepath.Join(root, AlbumsDirectory, first, ThumbnailsDirectory, "thumb.jpg"), "thumb")
+	if err := service.DeleteAlbumDirectory(first); err != nil {
+		t.Fatalf("DeleteAlbumDirectory: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, AlbumsDirectory, first)); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("album directory should be removed with its files")
+	}
+	if _, err := os.Stat(filepath.Join(root, AlbumsDirectory, second, "foto.jpg")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("deleting one album should not affect another")
+	}
+	if err := service.DeleteAlbumDirectory("bestaat-niet"); err != nil {
+		t.Fatalf("deleting missing album directory should be a no-op: %v", err)
 	}
 }
 
@@ -509,7 +552,7 @@ func TestExtractZipAlbumRejectsUnsafeAndInvalidArchives(t *testing.T) {
 			name:      "duplicate entry",
 			directory: "feest",
 			entries:   []zipTestEntry{{name: "foto.jpg", content: "a"}, {name: "foto.jpg", content: "b"}},
-			wantErr:   ErrInvalidArchive,
+			wantErr:   ErrUnsafeArchive,
 		},
 		{
 			name:      "invalid zip data",

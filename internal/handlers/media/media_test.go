@@ -588,134 +588,78 @@ func TestMediaIndexPage(t *testing.T) {
 	}
 }
 
-func TestManageNewSelectsDirectoryAndShowsThumbnailOptions(t *testing.T) {
+func TestManageNewShowsNameOnlyForm(t *testing.T) {
 	f := newMediaTestFixture(t)
-	writeMediaFile(t, filepath.Join(f.root, "feest", "a.jpg"), "a", time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC))
-	writeMediaFile(t, filepath.Join(f.root, "feest", "b.png"), "b", time.Date(2025, 2, 1, 0, 0, 0, 0, time.UTC))
-	writeMediaFile(t, filepath.Join(f.root, "feest", "clip.mp4"), "video", time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC))
-	writeMediaFile(t, filepath.Join(f.root, "gala", "g.jpg"), "g", time.Date(2025, 4, 1, 0, 0, 0, 0, time.UTC))
-
+	writeMediaFile(t, filepath.Join(f.root, "bestaand", "a.jpg"), "a", time.Now())
 	req := mediaRequest(http.MethodGet, "/media/beheer/nieuw", nil, nil, &store.User{ID: 1, UserType: "admin"}, nil)
 	rec := httptest.NewRecorder()
 	f.manage.New(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
 	}
-	body := rec.Body.String()
-	for _, want := range []string{
-		"Nieuw media-album",
-		`name="directory"`,
-		`value="feest" selected`,
-		`value="gala"`,
-		`name="name"`,
-		`name="thumbnail"`,
-		`value="a.jpg"`,
-		`value="b.png"`,
-		"Automatisch (willekeurige foto)",
-		"Album aanmaken",
-		"Leeg laten gebruikt de mapnaam",
-	} {
-		if want == "Album aanmaken" {
-			if !strings.Contains(body, want) {
-				t.Fatalf("new album form does not contain %q", want)
-			}
-			continue
-		}
+	body := html.UnescapeString(rec.Body.String())
+	for _, want := range []string{"Nieuw media-album", `name="name"`, "Albumnaam", "Album aanmaken", "automatisch"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("new album form does not contain %q", want)
 		}
 	}
-	if strings.Contains(body, "clip.mp4") {
-		t.Fatalf("video should not be offered as thumbnail")
-	}
-
-	galaReq := mediaRequest(http.MethodGet, "/media/beheer/nieuw?directory=gala", nil, nil, &store.User{ID: 1, UserType: "admin"}, nil)
-	galaRec := httptest.NewRecorder()
-	f.manage.New(galaRec, galaReq)
-	if !strings.Contains(galaRec.Body.String(), `value="gala" selected`) || !strings.Contains(galaRec.Body.String(), `value="g.jpg"`) {
-		t.Fatalf("directory query should select gala and its photos")
+	for _, forbidden := range []string{`name="directory"`, `name="thumbnail"`, `id="album-thumbnail"`, "Map in mediacatalogus"} {
+		if strings.Contains(body, forbidden) {
+			t.Fatalf("new album form should not contain %q", forbidden)
+		}
 	}
 }
 
-func TestManageCreateDefaultsToDirectoryNameAndRandomPhoto(t *testing.T) {
+func TestManageCreateMakesDirectoryAndLeavesThumbnailEmpty(t *testing.T) {
 	f := newMediaTestFixture(t)
-	latest := time.Date(2025, 2, 20, 12, 0, 0, 0, time.UTC)
-	writeMediaFile(t, filepath.Join(f.root, "feest", "a.jpg"), "a", time.Date(2025, 1, 1, 12, 0, 0, 0, time.UTC))
-	writeMediaFile(t, filepath.Join(f.root, "feest", "b.png"), "b", time.Date(2025, 2, 10, 14, 0, 0, 0, time.UTC))
-	writeMediaFile(t, filepath.Join(f.root, "feest", "clip.mp4"), "video", latest)
-	writeMediaFile(t, filepath.Join(f.root, "gala", "g.jpg"), "g", time.Date(2025, 4, 1, 12, 0, 0, 0, time.UTC))
-
-	req := mediaRequest(http.MethodPost, "/media/beheer", url.Values{"directory": {"feest"}, "name": {""}, "thumbnail": {""}},
+	req := mediaRequest(http.MethodPost, "/media/beheer", url.Values{"name": {"Feestavond 2026"}},
 		nil, &store.User{ID: 1, FirstName: "Beheerder", UserType: "admin"}, nil)
 	rec := httptest.NewRecorder()
 	f.manage.Create(rec, req)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/media/beheer?saved=1" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/media/beheer/1?saved=1" {
 		t.Fatalf("create response status=%d location=%q body=%q", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 	}
 	if len(f.albums.created) != 1 {
 		t.Fatalf("created %d albums, want 1", len(f.albums.created))
 	}
 	album := f.albums.created[0]
-	if album.ID == 0 || album.Name != "feest" || album.Directory != "feest" {
-		t.Fatalf("unexpected album: %+v", album)
+	if album.ID == 0 || album.Name != "Feestavond 2026" || album.Directory != "feestavond-2026" || album.Thumbnail != "" || album.Published {
+		t.Fatalf("unexpected created album: %+v", album)
 	}
-	if album.Thumbnail != "a.jpg" && album.Thumbnail != "b.png" {
-		t.Fatalf("expected random image thumbnail, got %q", album.Thumbnail)
+	info, err := os.Stat(filepath.Join(f.root, album.Directory))
+	if err != nil || !info.IsDir() {
+		t.Fatalf("album directory was not created: %v", err)
 	}
-	if !album.Date.Equal(latest) {
-		t.Fatalf("album date = %v, want newest media date %v", album.Date, latest)
+	if len(f.enqueuer.directories) != 0 {
+		t.Fatalf("creating an empty album should not enqueue media processing")
 	}
-	if len(f.activity.entries) != 1 || f.activity.entries[0].EntityType != "media" || f.activity.entries[0].Action != "created" || !strings.Contains(f.activity.entries[0].Summary, "feest") {
+	if len(f.activity.entries) != 1 || f.activity.entries[0].EntityType != "media" || f.activity.entries[0].Action != "created" || !strings.Contains(f.activity.entries[0].Summary, "Feestavond 2026") {
 		t.Fatalf("unexpected activity: %+v", f.activity.entries)
 	}
 
-	providedReq := mediaRequest(http.MethodPost, "/media/beheer", url.Values{"directory": {"gala"}, "name": {"Galafeest"}, "thumbnail": {"g.jpg"}},
+	dupReq := mediaRequest(http.MethodPost, "/media/beheer", url.Values{"name": {"Feestavond 2026"}, "published": {"1"}},
 		nil, &store.User{ID: 1, UserType: "admin"}, nil)
-	providedRec := httptest.NewRecorder()
-	f.manage.Create(providedRec, providedReq)
-	if providedRec.Code != http.StatusSeeOther {
-		t.Fatalf("provided create status = %d: %s", providedRec.Code, providedRec.Body.String())
+	dupRec := httptest.NewRecorder()
+	f.manage.Create(dupRec, dupReq)
+	if dupRec.Code != http.StatusSeeOther || dupRec.Header().Get("Location") != "/media/beheer/2?saved=1" {
+		t.Fatalf("duplicate create status=%d location=%q body=%q", dupRec.Code, dupRec.Header().Get("Location"), dupRec.Body.String())
 	}
-	last := f.albums.created[len(f.albums.created)-1]
-	if last.Name != "Galafeest" || last.Directory != "gala" || last.Thumbnail != "g.jpg" {
-		t.Fatalf("unexpected provided album: %+v", last)
-	}
-
-	// Absolute path inside the media root is accepted and normalized.
-	writeMediaFile(t, filepath.Join(f.root, "dispuut", "d.jpg"), "d", time.Date(2025, 5, 1, 12, 0, 0, 0, time.UTC))
-	absReq := mediaRequest(http.MethodPost, "/media/beheer", url.Values{"directory": {filepath.Join(f.root, "dispuut")}, "name": {"Dispuut"}, "thumbnail": {""}},
-		nil, &store.User{ID: 1, UserType: "admin"}, nil)
-	absRec := httptest.NewRecorder()
-	f.manage.Create(absRec, absReq)
-	if absRec.Code != http.StatusSeeOther {
-		t.Fatalf("absolute directory create status = %d: %s", absRec.Code, absRec.Body.String())
-	}
-	if f.albums.created[len(f.albums.created)-1].Directory != "dispuut" {
-		t.Fatalf("absolute directory should be stored relative to root")
+	second := f.albums.created[1]
+	if second.Directory != "feestavond-2026-2" || !second.Published || second.Thumbnail != "" {
+		t.Fatalf("unexpected second album: %+v", second)
 	}
 }
 
 func TestManageCreateValidation(t *testing.T) {
-	f := newMediaTestFixture(t, store.MediaAlbum{ID: 1, Name: "Bestaand", Directory: "feest"})
-	writeMediaFile(t, filepath.Join(f.root, "feest", "a.jpg"), "a", time.Now())
-	writeMediaFile(t, filepath.Join(f.root, "feest", "clip.mp4"), "video", time.Now())
-	writeMediaFile(t, filepath.Join(f.root, "gala", "g.jpg"), "g", time.Now())
-	writeMediaFile(t, filepath.Join(f.root, "video", "clip.mp4"), "video", time.Now())
+	f := newMediaTestFixture(t)
 	longName := strings.Repeat("x", 256)
-
 	cases := []struct {
 		name    string
 		fields  url.Values
 		wantMsg string
 	}{
-		{name: "empty directory", fields: url.Values{"directory": {""}}, wantMsg: "geldige map"},
-		{name: "traversal directory", fields: url.Values{"directory": {"../buiten"}}, wantMsg: "geldige map"},
-		{name: "missing directory", fields: url.Values{"directory": {"bestaat-niet"}}, wantMsg: "bestaat niet of is niet leesbaar"},
-		{name: "duplicate directory", fields: url.Values{"directory": {"feest"}, "name": {"Dubbel"}}, wantMsg: "bestaat al een media-album"},
-		{name: "invalid thumbnail traversal", fields: url.Values{"directory": {"gala"}, "thumbnail": {"../g.jpg"}}, wantMsg: "geldige foto"},
-		{name: "invalid thumbnail video", fields: url.Values{"directory": {"video"}, "thumbnail": {"clip.mp4"}}, wantMsg: "geldige foto"},
-		{name: "invalid thumbnail other album", fields: url.Values{"directory": {"gala"}, "thumbnail": {"a.jpg"}}, wantMsg: "geldige foto"},
-		{name: "too long name", fields: url.Values{"directory": {"gala"}, "name": {longName}}, wantMsg: "maximaal 255"},
+		{name: "empty name", fields: url.Values{"name": {""}}, wantMsg: "Vul een albumnaam in"},
+		{name: "too long name", fields: url.Values{"name": {longName}}, wantMsg: "maximaal 255"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -731,7 +675,6 @@ func TestManageCreateValidation(t *testing.T) {
 		t.Fatalf("validation failures must not create album or activity")
 	}
 
-	// New page also reports a missing media root and shows no directory form.
 	missingService, err := mediafiles.NewService(filepath.Join(t.TempDir(), "bestaat-niet"))
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
@@ -739,8 +682,13 @@ func TestManageCreateValidation(t *testing.T) {
 	missingManage := NewManageHandler(ManageHandlerParams{AlbumStore: f.albums, Files: missingService, ActivityStore: f.activity})
 	rec := httptest.NewRecorder()
 	missingManage.New(rec, mediaRequest(http.MethodGet, "/media/beheer/nieuw", nil, nil, &store.User{ID: 1, UserType: "admin"}, nil))
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "mediacatalogus is niet gevonden") || !strings.Contains(rec.Body.String(), "geen mappen met foto") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "mediacatalogus is niet gevonden") || strings.Contains(rec.Body.String(), `name="name"`) {
 		t.Fatalf("missing root new page status=%d body=%q", rec.Code, rec.Body.String())
+	}
+	createRec := httptest.NewRecorder()
+	missingManage.Create(createRec, mediaRequest(http.MethodPost, "/media/beheer", url.Values{"name": {"Feest"}}, nil, &store.User{ID: 1, UserType: "admin"}, nil))
+	if createRec.Code != http.StatusBadRequest || !strings.Contains(createRec.Body.String(), "kon niet worden aangemaakt") {
+		t.Fatalf("missing root create status=%d body=%q", createRec.Code, createRec.Body.String())
 	}
 }
 
@@ -829,7 +777,7 @@ func TestManageListEditUpdateDeleteAndActivity(t *testing.T) {
 		t.Fatalf("unexpected updated album: %+v", updated)
 	}
 
-	// Empty name/thumbnail use the folder name and a random photo.
+	// Empty name uses the folder name and an empty thumbnail preserves the current thumbnail.
 	defaultReq := mediaRequest(http.MethodPost, "/media/beheer/1", url.Values{"name": {""}, "thumbnail": {""}},
 		map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil)
 	defaultRec := httptest.NewRecorder()
@@ -838,8 +786,8 @@ func TestManageListEditUpdateDeleteAndActivity(t *testing.T) {
 		t.Fatalf("default update status = %d: %s", defaultRec.Code, defaultRec.Body.String())
 	}
 	updated = f.albums.albums[1]
-	if updated.Name != "feest" || (updated.Thumbnail != "a.jpg" && updated.Thumbnail != "b.png") {
-		t.Fatalf("default update should use folder name and random image, got %+v", updated)
+	if updated.Name != "feest" || updated.Thumbnail != "b.png" {
+		t.Fatalf("default update should use folder name and preserve thumbnail, got %+v", updated)
 	}
 
 	invalidUpdateRec := httptest.NewRecorder()
@@ -859,7 +807,7 @@ func TestManageListEditUpdateDeleteAndActivity(t *testing.T) {
 		t.Fatalf("missing dir update status=%d body=%q", missingDirUpdateRec.Code, missingDirUpdateRec.Body.String())
 	}
 
-	// Deleting only removes the album record, never the NAS files.
+	// Deleting removes the album record and the physical album directory.
 	if _, err := os.Stat(filepath.Join(f.root, "feest", "a.jpg")); err != nil {
 		t.Fatalf("precondition: media file missing: %v", err)
 	}
@@ -871,8 +819,8 @@ func TestManageListEditUpdateDeleteAndActivity(t *testing.T) {
 	if _, exists := f.albums.albums[1]; exists || len(f.albums.deleted) != 1 || f.albums.deleted[0] != 1 {
 		t.Fatalf("album should be deleted from store")
 	}
-	if _, err := os.Stat(filepath.Join(f.root, "feest", "a.jpg")); err != nil {
-		t.Fatalf("deleting album must keep NAS file: %v", err)
+	if _, err := os.Stat(filepath.Join(f.root, "feest")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("deleting album must remove the album directory, err=%v", err)
 	}
 
 	missingDeleteRec := httptest.NewRecorder()
@@ -901,9 +849,12 @@ func TestManageHandlesStoreErrors(t *testing.T) {
 	f.albums.createErr = errors.New("db kapot")
 
 	rec := httptest.NewRecorder()
-	f.manage.Create(rec, mediaRequest(http.MethodPost, "/media/beheer", url.Values{"directory": {"feest"}}, nil, &store.User{ID: 1, UserType: "admin"}, nil))
+	f.manage.Create(rec, mediaRequest(http.MethodPost, "/media/beheer", url.Values{"name": {"Nieuw"}}, nil, &store.User{ID: 1, UserType: "admin"}, nil))
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "kon niet worden opgeslagen") {
 		t.Fatalf("create store error status=%d body=%q", rec.Code, rec.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(f.root, "nieuw")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("failed create should clean up newly created album directory")
 	}
 
 	f.albums.updateErr = errors.New("db kapot")
@@ -982,13 +933,10 @@ func mediaFilesUploadRequest(t *testing.T, albumID string, files []handlerUpload
 	return req.WithContext(ctx)
 }
 
-func mediaUploadRequest(t *testing.T, directory, name, filename string, archive []byte, user *store.User, permissions []string, extra ...url.Values) *http.Request {
+func mediaUploadRequest(t *testing.T, name, filename string, archive []byte, user *store.User, permissions []string, extra ...url.Values) *http.Request {
 	t.Helper()
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
-	if err := writer.WriteField("directory", directory); err != nil {
-		t.Fatalf("write directory: %v", err)
-	}
 	if err := writer.WriteField("name", name); err != nil {
 		t.Fatalf("write name: %v", err)
 	}
@@ -1480,14 +1428,18 @@ func TestManageUploadForm(t *testing.T) {
 		`name="archive"`,
 		`type="file"`,
 		`accept=".zip,application/zip"`,
-		`name="directory"`,
 		`name="name"`,
+		"Albumnaam",
 		"Album uploaden",
 		"Maximaal 2 GB",
+		"automatisch",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("upload form does not contain %q", want)
 		}
+	}
+	if strings.Contains(body, `name="directory"`) {
+		t.Fatalf("upload form should not ask for a directory name")
 	}
 }
 
@@ -1498,7 +1450,7 @@ func TestManageUploadZipCreatesDirectoryAndAlbum(t *testing.T) {
 		mediaZipTestEntry{name: "album/sub/clip.mp4", content: "video-inhoud"},
 		mediaZipTestEntry{name: "album/notitie.txt", content: "tekst"},
 	)
-	req := mediaUploadRequest(t, "", "", "Zomerfeest 2026.zip", archive, &store.User{ID: 1, FirstName: "Beheerder", UserType: "admin"}, nil)
+	req := mediaUploadRequest(t, "Zomerfeest 2026", "Zomerfeest 2026.zip", archive, &store.User{ID: 1, FirstName: "Beheerder", UserType: "admin"}, nil)
 	rec := httptest.NewRecorder()
 	f.manage.Upload(rec, req)
 
@@ -1509,34 +1461,36 @@ func TestManageUploadZipCreatesDirectoryAndAlbum(t *testing.T) {
 		t.Fatalf("created %d albums, want 1", len(f.albums.created))
 	}
 	album := f.albums.created[0]
-	if album.ID == 0 || album.Name != "Zomerfeest 2026" || album.Directory != "Zomerfeest 2026" {
+	if album.ID == 0 || album.Name != "Zomerfeest 2026" || album.Directory != "zomerfeest-2026" || album.Thumbnail != "" {
 		t.Fatalf("unexpected uploaded album: %+v", album)
-	}
-	if album.Thumbnail != "album/foto.jpg" {
-		t.Fatalf("thumbnail = %q, want album/foto.jpg", album.Thumbnail)
 	}
 	if album.Published {
 		t.Fatalf("uploaded album should default to concept")
 	}
-	if !f.enqueuer.has("Zomerfeest 2026") {
+	if !f.enqueuer.has("zomerfeest-2026") {
 		t.Fatalf("uploaded album should enqueue background thumbnail processing")
 	}
 	if wantLocation := "/media/beheer/" + strconv.FormatUint(uint64(album.ID), 10) + "?saved=1"; rec.Header().Get("Location") != wantLocation {
 		t.Fatalf("Location = %q, want %q", rec.Header().Get("Location"), wantLocation)
 	}
 	for relative, want := range map[string]string{
-		"Zomerfeest 2026/album/foto.jpg":     "foto-inhoud",
-		"Zomerfeest 2026/album/sub/clip.mp4": "video-inhoud",
-		"Zomerfeest 2026/album/notitie.txt":  "tekst",
+		"zomerfeest-2026/foto.jpg": "foto-inhoud",
+		"zomerfeest-2026/clip.mp4": "video-inhoud",
 	} {
 		content, err := os.ReadFile(filepath.Join(f.root, filepath.FromSlash(relative)))
 		if err != nil || string(content) != want {
 			t.Fatalf("extracted file %q = %q, %v", relative, content, err)
 		}
 	}
+	if _, err := os.Stat(filepath.Join(f.root, "zomerfeest-2026", "album")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("zip upload should flatten files into the album directory")
+	}
+	if _, err := os.Stat(filepath.Join(f.root, "zomerfeest-2026", "notitie.txt")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("non-media zip entries should not be extracted")
+	}
 	fileRec := httptest.NewRecorder()
 	f.handler.File(fileRec, mediaRequest(http.MethodGet, "/media/bestand/x", nil,
-		map[string]string{"albumId": strconv.FormatUint(uint64(album.ID), 10), "filename": "album/sub/clip.mp4"},
+		map[string]string{"albumId": strconv.FormatUint(uint64(album.ID), 10), "filename": "clip.mp4"},
 		&store.User{ID: 1, UserType: "admin"}, nil))
 	if fileRec.Code != http.StatusOK || fileRec.Body.String() != "video-inhoud" {
 		t.Fatalf("uploaded file route status=%d body=%q", fileRec.Code, fileRec.Body.String())
@@ -1546,19 +1500,20 @@ func TestManageUploadZipCreatesDirectoryAndAlbum(t *testing.T) {
 		t.Fatalf("unexpected upload activity: %+v", f.activity.entries)
 	}
 
-	nestedArchive := makeHandlerZip(t, mediaZipTestEntry{name: "gala.png", content: "gala"})
-	nestedReq := mediaUploadRequest(t, "2025/Gala", "Galafeest", "willekeurig.zip", nestedArchive, &store.User{ID: 1, UserType: "admin"}, nil, url.Values{"published": {"1"}})
-	nestedRec := httptest.NewRecorder()
-	f.manage.Upload(nestedRec, nestedReq)
-	if nestedRec.Code != http.StatusSeeOther {
-		t.Fatalf("nested upload status = %d: %s", nestedRec.Code, nestedRec.Body.String())
+	// Uploading another zip with the same name picks a unique directory.
+	otherArchive := makeHandlerZip(t, mediaZipTestEntry{name: "gala.png", content: "gala"})
+	otherReq := mediaUploadRequest(t, "Zomerfeest 2026", "willekeurig.zip", otherArchive, &store.User{ID: 1, UserType: "admin"}, nil, url.Values{"published": {"1"}})
+	otherRec := httptest.NewRecorder()
+	f.manage.Upload(otherRec, otherReq)
+	if otherRec.Code != http.StatusSeeOther {
+		t.Fatalf("second upload status = %d: %s", otherRec.Code, otherRec.Body.String())
 	}
-	nestedAlbum := f.albums.created[len(f.albums.created)-1]
-	if nestedAlbum.Name != "Galafeest" || nestedAlbum.Directory != "2025/Gala" || nestedAlbum.Thumbnail != "gala.png" || !nestedAlbum.Published {
-		t.Fatalf("unexpected nested album: %+v", nestedAlbum)
+	secondAlbum := f.albums.created[len(f.albums.created)-1]
+	if secondAlbum.Name != "Zomerfeest 2026" || secondAlbum.Directory != "zomerfeest-2026-2" || secondAlbum.Thumbnail != "" || !secondAlbum.Published {
+		t.Fatalf("unexpected second uploaded album: %+v", secondAlbum)
 	}
-	if content, err := os.ReadFile(filepath.Join(f.root, "2025", "Gala", "gala.png")); err != nil || string(content) != "gala" {
-		t.Fatalf("nested extracted file = %q, %v", content, err)
+	if content, err := os.ReadFile(filepath.Join(f.root, "zomerfeest-2026-2", "gala.png")); err != nil || string(content) != "gala" {
+		t.Fatalf("second extracted file = %q, %v", content, err)
 	}
 }
 
@@ -1567,7 +1522,6 @@ func TestManageUploadValidation(t *testing.T) {
 	cases := []struct {
 		name        string
 		setup       func(t *testing.T, f *mediaTestFixture)
-		directory   string
 		albumName   string
 		filename    string
 		archive     []byte
@@ -1575,77 +1529,66 @@ func TestManageUploadValidation(t *testing.T) {
 	}{
 		{
 			name:        "missing file",
-			directory:   "feest",
+			albumName:   "Feest",
 			filename:    "",
 			archive:     nil,
 			wantMessage: "Kies een zip-bestand",
 		},
 		{
 			name:        "non zip extension",
-			directory:   "feest",
+			albumName:   "Feest",
 			filename:    "foto.jpg",
 			archive:     validArchive,
 			wantMessage: "Upload een zip-bestand",
 		},
 		{
-			name:        "zip name without valid folder",
-			directory:   "",
-			filename:    ".zip",
-			archive:     validArchive,
-			wantMessage: "Vul een mapnaam in",
-		},
-		{
-			name:        "invalid target directory",
-			directory:   "../buiten",
+			name:        "missing album name",
+			albumName:   "",
 			filename:    "album.zip",
 			archive:     validArchive,
-			wantMessage: "geldige naam voor de nieuwe map",
+			wantMessage: "Vul een albumnaam in",
 		},
 		{
 			name:        "invalid zip",
-			directory:   "feest",
+			albumName:   "Feest",
 			filename:    "album.zip",
 			archive:     []byte("geen zip"),
 			wantMessage: "geen geldig zip-bestand",
 		},
 		{
 			name:        "zip slip",
-			directory:   "feest",
+			albumName:   "Feest",
 			filename:    "album.zip",
 			archive:     makeHandlerZip(t, mediaZipTestEntry{name: "../evil.jpg", content: "evil"}),
 			wantMessage: "onveilige bestandsnamen",
 		},
 		{
+			name:        "duplicate flat basenames",
+			albumName:   "Feest",
+			filename:    "album.zip",
+			archive:     makeHandlerZip(t, mediaZipTestEntry{name: "a/foto.jpg", content: "1"}, mediaZipTestEntry{name: "b/foto.jpg", content: "2"}),
+			wantMessage: "onveilige bestandsnamen, dubbele bestanden",
+		},
+		{
 			name:        "zip without media",
-			directory:   "feest",
+			albumName:   "Feest",
 			filename:    "album.zip",
 			archive:     makeHandlerZip(t, mediaZipTestEntry{name: "notitie.txt", content: "tekst"}),
 			wantMessage: "geen ondersteunde foto's of video's",
 		},
 		{
 			name:        "too long album name",
-			directory:   "feest",
 			albumName:   strings.Repeat("x", 256),
 			filename:    "album.zip",
 			archive:     validArchive,
 			wantMessage: "maximaal 255",
 		},
 		{
-			name: "existing directory",
-			setup: func(t *testing.T, f *mediaTestFixture) {
-				writeMediaFile(t, filepath.Join(f.root, "feest", "bestaand.jpg"), "bestaand", time.Now())
-			},
-			directory:   "feest",
-			filename:    "album.zip",
-			archive:     validArchive,
-			wantMessage: "De map bestaat al",
-		},
-		{
 			name: "existing album record",
 			setup: func(t *testing.T, f *mediaTestFixture) {
-				f.albums.albums[9] = store.MediaAlbum{ID: 9, Name: "Bestaand", Directory: "feest"}
+				f.albums.albums[9] = store.MediaAlbum{ID: 9, Name: "Feest", Directory: "feest"}
 			},
-			directory:   "feest",
+			albumName:   "Feest",
 			filename:    "album.zip",
 			archive:     validArchive,
 			wantMessage: "bestaat al een media-album",
@@ -1657,7 +1600,7 @@ func TestManageUploadValidation(t *testing.T) {
 			if tc.setup != nil {
 				tc.setup(t, f)
 			}
-			req := mediaUploadRequest(t, tc.directory, tc.albumName, tc.filename, tc.archive, &store.User{ID: 1, UserType: "admin"}, nil)
+			req := mediaUploadRequest(t, tc.albumName, tc.filename, tc.archive, &store.User{ID: 1, UserType: "admin"}, nil)
 			rec := httptest.NewRecorder()
 			f.manage.Upload(rec, req)
 			body := html.UnescapeString(rec.Body.String())
@@ -1672,16 +1615,12 @@ func TestManageUploadValidation(t *testing.T) {
 					t.Fatalf("zip slip wrote outside media root")
 				}
 			}
-			if tc.name != "existing directory" {
-				if _, err := os.Stat(filepath.Join(f.root, "feest")); !errors.Is(err, os.ErrNotExist) {
-					t.Fatalf("failed upload left target directory behind")
-				}
+			entries, readErr := os.ReadDir(f.root)
+			if readErr != nil {
+				t.Fatalf("read albums root: %v", readErr)
 			}
-			if tc.name == "existing directory" {
-				content, err := os.ReadFile(filepath.Join(f.root, "feest", "bestaand.jpg"))
-				if err != nil || string(content) != "bestaand" {
-					t.Fatalf("existing directory was modified: %q %v", content, err)
-				}
+			if len(entries) != 0 {
+				t.Fatalf("failed upload left entries in albums root: %+v", entries)
 			}
 		})
 	}
@@ -1988,24 +1927,22 @@ func TestPublicationStatusControlsVisibilityAndToggle(t *testing.T) {
 
 func TestManageCreateUpdatePersistPublicationAndEnqueueProcessing(t *testing.T) {
 	f := newMediaTestFixture(t)
-	writeMediaFile(t, filepath.Join(f.root, "feest", "a.jpg"), "a", time.Now())
-
 	createRec := httptest.NewRecorder()
 	f.manage.Create(createRec, mediaRequest(http.MethodPost, "/media/beheer", url.Values{
-		"directory": {"feest"}, "name": {"Feest"}, "thumbnail": {"a.jpg"}, "published": {"1"},
+		"name": {"Feest"}, "published": {"1"},
 	}, nil, &store.User{ID: 1, UserType: "admin"}, nil))
 	if createRec.Code != http.StatusSeeOther {
 		t.Fatalf("create status=%d body=%q", createRec.Code, createRec.Body.String())
 	}
 	album := f.albums.created[0]
-	if !album.Published {
-		t.Fatalf("create should store published status")
+	if !album.Published || album.Thumbnail != "" || album.Directory != "feest" {
+		t.Fatalf("create should store published status and leave thumbnail empty: %+v", album)
 	}
-	if !f.enqueuer.has("feest") {
-		t.Fatalf("create should enqueue background processing")
+	if len(f.enqueuer.directories) != 0 {
+		t.Fatalf("create of empty album should not enqueue processing")
 	}
-	f.enqueuer.directories = nil
 
+	writeMediaFile(t, filepath.Join(f.root, "feest", "a.jpg"), "a", time.Now())
 	updateRec := httptest.NewRecorder()
 	f.manage.Update(updateRec, mediaRequest(http.MethodPost, "/media/beheer/1", url.Values{
 		"name": {"Aangepast"}, "thumbnail": {"a.jpg"},
@@ -2023,7 +1960,7 @@ func TestManageCreateUpdatePersistPublicationAndEnqueueProcessing(t *testing.T) 
 	editRec := httptest.NewRecorder()
 	f.manage.Edit(editRec, mediaRequest(http.MethodGet, "/media/beheer/1", nil, map[string]string{"albumId": "1"}, &store.User{ID: 1, UserType: "admin"}, nil))
 	editBody := html.UnescapeString(editRec.Body.String())
-	for _, want := range []string{`name="published"`, "Gepubliceerd (zichtbaar voor leden)", `action="/media/beheer/1/publication"`, "Publiceren"} {
+	for _, want := range []string{`name="name"`, "Gepubliceerd (zichtbaar voor leden)", `action="/media/beheer/1/publication"`, "Publiceren"} {
 		if !strings.Contains(editBody, want) {
 			t.Fatalf("edit page does not contain %q", want)
 		}
