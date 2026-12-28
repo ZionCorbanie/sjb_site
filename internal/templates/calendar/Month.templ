@@ -1,0 +1,136 @@
+package calendar
+
+import (
+	"fmt"
+
+	"sjb_site/internal/templates/components"
+)
+
+templ MonthCalendar(view MonthView) {
+	<div id="agenda-month" class="space-y-4">
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<div class="flex items-center gap-2">
+				<a
+					href={ templ.URL(view.PrevURL) }
+					hx-get={ view.PrevURL }
+					hx-target={ view.HTMXTarget }
+					hx-swap="outerHTML"
+					hx-push-url="true"
+					class="inline-flex size-9 items-center justify-center rounded-md border border-stone-300 bg-white text-neutral-600 transition-colors hover:border-red-300 hover:text-red-700"
+					aria-label="Vorige maand"
+				>
+					<span class="size-5 icon-[material-symbols-light--chevron-left-rounded]" aria-hidden="true"></span>
+				</a>
+				<h2 class="min-w-36 text-center text-xl font-semibold text-neutral-900 sm:min-w-44">{ view.Title }</h2>
+				<a
+					href={ templ.URL(view.NextURL) }
+					hx-get={ view.NextURL }
+					hx-target={ view.HTMXTarget }
+					hx-swap="outerHTML"
+					hx-push-url="true"
+					class="inline-flex size-9 items-center justify-center rounded-md border border-stone-300 bg-white text-neutral-600 transition-colors hover:border-red-300 hover:text-red-700"
+					aria-label="Volgende maand"
+				>
+					<span class="size-5 icon-[material-symbols-light--chevron-right-rounded]" aria-hidden="true"></span>
+				</a>
+			</div>
+			<form
+				method="get"
+				action={ view.BaseURL }
+				class="flex flex-wrap items-center gap-2"
+				hx-get={ view.BaseURL }
+				hx-target={ view.HTMXTarget }
+				hx-swap="outerHTML"
+				hx-push-url="true"
+			>
+				<label for="agenda-month-select" class="sr-only">Maand</label>
+				<select id="agenda-month-select" name="maand" class="rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm text-neutral-800 focus:border-red-400 focus:outline-none">
+					for _, option := range view.MonthOptions {
+						<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
+					}
+				</select>
+				<label for="agenda-year" class="sr-only">Jaar</label>
+				<input
+					id="agenda-year"
+					name="jaar"
+					type="number"
+					min="1900"
+					max="2200"
+					value={ fmt.Sprintf("%d", view.Year) }
+					class="w-24 rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm text-neutral-800 focus:border-red-400 focus:outline-none"
+				/>
+				<button type="submit" class="cursor-pointer rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 transition-colors hover:border-red-300 hover:text-red-700">Ga</button>
+				<a
+					href={ templ.URL(view.TodayURL) }
+					hx-get={ view.TodayURL }
+					hx-target={ view.HTMXTarget }
+					hx-swap="outerHTML"
+					hx-push-url="true"
+					class="link text-sm font-medium"
+				>Deze maand</a>
+			</form>
+		</div>
+
+		<div class="overflow-hidden rounded-xl border border-stone-200 bg-stone-200 shadow-sm">
+			<div class="grid grid-cols-7 gap-px bg-stone-200">
+				for _, label := range []string{"ma", "di", "wo", "do", "vr", "za", "zo"} {
+					<div class="bg-stone-50 px-1 py-2 text-center text-[11px] font-semibold uppercase tracking-wide text-neutral-500 sm:text-xs">{ label }</div>
+				}
+				for _, week := range view.Weeks {
+					for _, day := range week {
+						@monthDayCell(day, view.IsAdmin)
+					}
+				}
+			</div>
+		</div>
+	</div>
+}
+
+templ monthDayCell(day MonthDayView, admin bool) {
+	<div
+		class={ "min-h-24 min-w-0 p-1 sm:min-h-32 sm:p-2", templ.KV("bg-stone-50", !day.InMonth), templ.KV("bg-white", day.InMonth), templ.KV("ring-1 ring-inset ring-red-100", day.IsToday) }
+		title={ day.DateLabel }
+	>
+		<div class="flex items-start justify-between gap-1">
+			<span class={ "inline-flex size-6 items-center justify-center rounded-full text-xs font-semibold sm:size-7 sm:text-sm", templ.KV("bg-red-600 text-white", day.IsToday), templ.KV("text-neutral-700", !day.IsToday && day.InMonth), templ.KV("text-neutral-400", !day.IsToday && !day.InMonth) }>{ fmt.Sprintf("%d", day.Day) }</span>
+		</div>
+		if len(day.Events) > 0 {
+			<div class="mt-1 space-y-1">
+				for _, event := range day.Events {
+					if admin {
+						<button
+							type="button"
+							class="block w-full min-w-0 rounded-md border border-red-200 bg-red-50 px-1 py-0.5 text-left text-[10px] leading-tight text-red-950 transition-colors hover:border-red-300 hover:bg-red-100 sm:px-1.5 sm:py-1 sm:text-xs"
+							hx-get={ event.AdminEditURL }
+							hx-target="#agenda-editor"
+							hx-swap="innerHTML"
+							hx-on::after-request={ components.EditorScrollJS("agenda-editor") }
+							title={ event.Tooltip }
+							aria-label={ event.Tooltip }
+						>
+							<span class="block truncate font-semibold">{ event.Title }</span>
+							if event.TimeLabel != "" {
+								<span class="hidden truncate text-[10px] font-medium text-red-700 sm:block">{ event.TimeLabel }</span>
+							}
+						</button>
+					} else {
+						<button
+							type="button"
+							class="block w-full min-w-0 rounded-md border border-red-200 bg-red-50 px-1 py-0.5 text-left text-[10px] leading-tight text-red-950 transition-colors hover:border-red-300 hover:bg-red-100 sm:px-1.5 sm:py-1 sm:text-xs"
+							hx-get={ event.PopupURL }
+							hx-target="body"
+							hx-swap="beforeend"
+							title={ event.Tooltip }
+							aria-label={ event.Tooltip }
+						>
+							<span class="block truncate font-semibold">{ event.Title }</span>
+							if event.TimeLabel != "" {
+								<span class="hidden truncate text-[10px] font-medium text-red-700 sm:block">{ event.TimeLabel }</span>
+							}
+						</button>
+					}
+				}
+			</div>
+		}
+	</div>
+}

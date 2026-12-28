@@ -3,12 +3,14 @@ package admin
 import (
 	"context"
 	"errors"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"sjb_site/internal/store"
 
@@ -56,6 +58,19 @@ func (s *agendaAdminCalendarStore) ListCalendarItems(int) ([]store.CalendarItem,
 	items := []store.CalendarItem{}
 	for _, item := range s.items {
 		items = append(items, item)
+	}
+	return items, nil
+}
+func (s *agendaAdminCalendarStore) GetCalendarItemsOverlapping(from, to time.Time) ([]store.CalendarItem, error) {
+	items := []store.CalendarItem{}
+	for _, item := range s.items {
+		end := item.EndDate
+		if end.IsZero() || !end.After(item.StartDate) {
+			end = item.StartDate.Add(time.Hour)
+		}
+		if item.StartDate.Before(to) && end.After(from) {
+			items = append(items, item)
+		}
 	}
 	return items, nil
 }
@@ -173,6 +188,58 @@ func TestAdminAgendaCreatesUpdatesAndDeletesEventWithGroup(t *testing.T) {
 	}
 	if len(calendarStore.deletedIDs) != 1 || calendarStore.deletedIDs[0] != 1 {
 		t.Fatalf("deleted IDs = %v, want [1]", calendarStore.deletedIDs)
+	}
+}
+
+func TestAdminAgendaIndexShowsMonthCalendarAndNavigation(t *testing.T) {
+	calendarStore := newAgendaAdminCalendarStore()
+	calendarStore.items[1] = store.CalendarItem{
+		ID: 1, Title: "Borrel", Location: "Sociëteit",
+		StartDate: time.Date(2026, 12, 28, 20, 0, 0, 0, time.Local),
+		EndDate:   time.Date(2026, 12, 28, 23, 0, 0, 0, time.Local),
+	}
+	calendarStore.counts[1] = store.CalendarAttendanceCounts{Going: 2, Maybe: 1}
+	calendarStore.items[2] = store.CalendarItem{
+		ID: 2, Title: "Nieuwjaarsfeest",
+		StartDate: time.Date(2027, 1, 1, 20, 0, 0, 0, time.Local),
+		EndDate:   time.Date(2027, 1, 2, 1, 0, 0, 0, time.Local),
+	}
+	groupStore := &agendaAdminGroupStore{groups: []store.Group{{ID: 42, Name: "Feestcommissie", GroupType: "commissie"}}}
+	handler := NewAgendaHandler(AgendaHandlerParams{
+		CalendarStore: calendarStore,
+		GroupStore:    groupStore,
+		ActivityStore: &stubAdminActivityStore{},
+		Now:           func() time.Time { return time.Date(2026, 12, 28, 12, 0, 0, 0, time.Local) },
+	})
+
+	rec := httptest.NewRecorder()
+	handler.Index(rec, agendaAdminRequest(http.MethodGet, "/admin/agenda?jaar=2026&maand=12", nil, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	body := html.UnescapeString(rec.Body.String())
+	for _, want := range []string{
+		`id="agenda-admin"`,
+		"Maandoverzicht",
+		"Activiteiten in december 2026",
+		"Borrel",
+		`hx-get="/admin/agenda/1?jaar=2026&maand=12"`,
+		`hx-delete="/admin/agenda/1?jaar=2026&maand=12"`,
+		`href="/admin/agenda?jaar=2026&maand=11"`,
+		`href="/admin/agenda?jaar=2027&maand=1"`,
+		"2 ja · 1 misschien",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("admin agenda does not contain %q", want)
+		}
+	}
+	january := httptest.NewRecorder()
+	handler.Index(january, agendaAdminRequest(http.MethodGet, "/admin/agenda?jaar=2027&maand=1", nil, nil))
+	januaryBody := html.UnescapeString(january.Body.String())
+	for _, want := range []string{"januari 2027", "Activiteiten in januari 2027", "Nieuwjaarsfeest"} {
+		if !strings.Contains(januaryBody, want) {
+			t.Fatalf("january admin agenda does not contain %q", want)
+		}
 	}
 }
 

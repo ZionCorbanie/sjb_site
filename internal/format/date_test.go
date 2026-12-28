@@ -32,3 +32,16 @@ func TestDutchDateLabels(t *testing.T) {
 		})
 	}
 }
+
+func TestDutchMonthLabels(t *testing.T) {
+	december := time.Date(2026, time.December, 25, 12, 0, 0, 0, time.UTC)
+	if got := MonthNameNL(december.Month()); got != "december" {
+		t.Fatalf("MonthNameNL() = %q, want december", got)
+	}
+	if got := MonthYearNL(december); got != "december 2026" {
+		t.Fatalf("MonthYearNL() = %q, want december 2026", got)
+	}
+	if got := MonthNameNL(time.Month(13)); got != "" {
+		t.Fatalf("MonthNameNL(invalid) = %q, want empty", got)
+	}
+}

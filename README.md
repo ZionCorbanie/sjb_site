@@ -199,12 +199,12 @@ In development seedt `SeedDev` voorbeeldobjecten (Achterzaal, Benedenzaal, Verga
 
 ## Agenda
 
-De agenda op `/agenda` toont aankomende activiteiten uit de tabel `calendar_items`. Die tabel kan ongewijzigd gevuld blijven worden vanuit de bestaande Google Calendar-mirror. De website voegt daar eigen interactie aan toe in aparte tabellen, zodat de mirror blijft werken:
+De agenda op `/agenda` toont de activiteiten uit de tabel `calendar_items` in een maandkalender van maandag tot en met zondag. Je kunt met de pijlknoppen naar de vorige of volgende maand, via het formulier een maand en jaar kiezen of teruggaan naar de huidige maand. Klikken op een activiteit opent de bestaande popup met details, aanwezigheid en reacties. Die tabel kan ongewijzigd gevuld blijven worden vanuit de bestaande Google Calendar-mirror. De website voegt daar eigen interactie aan toe in aparte tabellen, zodat de mirror blijft werken:
 
 * leden geven per activiteit aan of ze komen (**Ik ga**, **Misschien** of **Ik kan niet**); de popup toont alleen de aantallen (hoeveel gaan en hoeveel misschien), niet de namen van individuele leden, en de teller staat ook op de agendakaart;
 * leden kunnen bij een activiteit reacties plaatsen en hun eigen reacties (of beheerders alle reacties) verwijderen;
 * een activiteit kan optioneel aan een groep, huis of commissie gekoppeld worden; deze groep wordt in de agenda en popup getoond;
-* beheerders beheren activiteiten op `/admin/agenda` (aanmaken, aanpassen, verwijderen en aan een groep koppelen).
+* beheerders beheren activiteiten op `/admin/agenda` met hetzelfde maandoverzicht, een activiteitenlijst voor de gekozen maand en het bewerkformulier ernaast; ze kunnen activiteiten aanmaken, aanpassen, verwijderen en aan een groep koppelen.
 
 Aanmeldingen, reacties en herinneringen staan in `calendar_attendances`, `calendar_comments` en `calendar_reminders`; daardoor blijven ze behouden als de agenda-mirror alleen `calendar_items` bijwerkt. Automatisch terugschrijven naar Google Calendar is niet ingebouwd; daarvoor is een Google Calendar API-koppeling met inloggegevens nodig. De website is wel de plek voor aanmeldingen en herinneringen.
 

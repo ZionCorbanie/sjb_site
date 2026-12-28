@@ -3,6 +3,7 @@ package content
 import (
 	"context"
 	"errors"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -82,6 +83,19 @@ func (s *calendarTestStore) GetUpcomingCalendarItems(from time.Time, limit int) 
 	items := []store.CalendarItem{}
 	for _, event := range s.events {
 		if !event.StartDate.Before(from) {
+			items = append(items, event)
+		}
+	}
+	return items, nil
+}
+func (s *calendarTestStore) GetCalendarItemsOverlapping(from, to time.Time) ([]store.CalendarItem, error) {
+	items := []store.CalendarItem{}
+	for _, event := range s.events {
+		end := event.EndDate
+		if end.IsZero() || !end.After(event.StartDate) {
+			end = event.StartDate.Add(time.Hour)
+		}
+		if event.StartDate.Before(to) && end.After(from) {
 			items = append(items, event)
 		}
 	}
@@ -210,6 +224,68 @@ func calendarRequest(method, target string, form url.Values, params map[string]s
 	}
 	ctx = context.WithValue(ctx, chi.RouteCtxKey, rctx)
 	return req.WithContext(ctx)
+}
+
+func TestCalendarShowRendersMonthlyCalendarAndNavigation(t *testing.T) {
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.Local)
+	eventStore := newCalendarTestStore(
+		store.CalendarItem{
+			ID:        5,
+			Title:     "Borrel",
+			StartDate: time.Date(2026, 12, 28, 20, 0, 0, 0, time.Local),
+			EndDate:   time.Date(2026, 12, 28, 23, 0, 0, 0, time.Local),
+		},
+		store.CalendarItem{
+			ID:        6,
+			Title:     "Nieuwjaarsfeest",
+			StartDate: time.Date(2027, 1, 1, 20, 0, 0, 0, time.Local),
+			EndDate:   time.Date(2027, 1, 2, 1, 0, 0, 0, time.Local),
+		},
+	)
+	handler := NewCalendarHandler(CalendarHandlerParams{CalendarStore: eventStore, Now: func() time.Time { return now }})
+
+	rec := httptest.NewRecorder()
+	handler.Show(rec, calendarRequest(http.MethodGet, "/agenda?jaar=2026&maand=12", nil, nil, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	body := html.UnescapeString(rec.Body.String())
+	for _, want := range []string{
+		`id="agenda-month"`,
+		"december 2026",
+		">ma<",
+		">zo<",
+		"Borrel",
+		"Nieuwjaarsfeest",
+		`hx-get="/agenda/5/popup"`,
+		`href="/agenda?jaar=2026&maand=11"`,
+		`href="/agenda?jaar=2027&maand=1"`,
+		`id="agenda-month-select"`,
+		`<option value="12" selected>december</option>`,
+		`id="agenda-year"`,
+		`value="2026"`,
+		"Deze maand",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("agenda page does not contain %q", want)
+		}
+	}
+
+	january := httptest.NewRecorder()
+	handler.Show(january, calendarRequest(http.MethodGet, "/agenda?jaar=2027&maand=1", nil, nil, nil))
+	januaryBody := html.UnescapeString(january.Body.String())
+	if !strings.Contains(januaryBody, "januari 2027") || !strings.Contains(januaryBody, "Nieuwjaarsfeest") || !strings.Contains(januaryBody, `<option value="1" selected>januari</option>`) {
+		t.Fatalf("january agenda page missing month content: %s", januaryBody)
+	}
+
+	partialReq := calendarRequest(http.MethodGet, "/agenda?jaar=2026&maand=12", nil, nil, nil)
+	partialReq.Header.Set("HX-Request", "true")
+	partial := httptest.NewRecorder()
+	handler.Show(partial, partialReq)
+	partialBody := partial.Body.String()
+	if !strings.Contains(partialBody, `id="agenda-month"`) || !strings.Contains(partialBody, "Borrel") || strings.Contains(partialBody, "<!doctype html>") {
+		t.Fatalf("HTMX agenda response should be the month calendar fragment: %s", partialBody)
+	}
 }
 
 func TestCalendarPopupShowsGroupAttendanceAndComments(t *testing.T) {

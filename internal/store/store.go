@@ -501,6 +501,7 @@ type CalendarStore interface {
 	GetCalendarItem(id string) (*CalendarItem, error)
 	GetUpcomingCalendarItems(from time.Time, limit int) ([]CalendarItem, error)
 	GetCalendarItemsStartingBetween(from, to time.Time) ([]CalendarItem, error)
+	GetCalendarItemsOverlapping(from, to time.Time) ([]CalendarItem, error)
 
 	SetCalendarAttendance(eventID, userID uint, status string) error
 	GetCalendarAttendances(eventID uint) (*[]CalendarAttendance, error)

@@ -122,6 +122,15 @@ func (s *CalendarStore) GetCalendarItem(id string) (*store.CalendarItem, error) 
 	return &item, err
 }
 
+func (s *CalendarStore) GetCalendarItemsOverlapping(from, to time.Time) ([]store.CalendarItem, error) {
+	var items []store.CalendarItem
+	err := s.db.Preload("Group").
+		Where("start_date < ? AND (end_date > ? OR start_date >= ?)", to, from, from).
+		Order("start_date ASC, id ASC").
+		Find(&items).Error
+	return items, err
+}
+
 func (s *CalendarStore) GetCalendarItemsStartingBetween(from, to time.Time) ([]store.CalendarItem, error) {
 	var items []store.CalendarItem
 	err := s.db.Preload("Group").

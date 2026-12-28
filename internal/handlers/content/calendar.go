@@ -43,8 +43,28 @@ func NewCalendarHandler(params CalendarHandlerParams) *CalendarHandler {
 	}
 }
 
+func (h *CalendarHandler) loadMonthView(r *http.Request) (calendartemplates.MonthView, error) {
+	now := h.now()
+	year, month := agendadomain.ParseMonthSelection(r.URL.Query().Get("jaar"), r.URL.Query().Get("maand"), now)
+	gridStart, gridEnd := agendadomain.MonthGridRange(year, month, now.Location())
+	events, err := h.calendarStore.GetCalendarItemsOverlapping(gridStart, gridEnd)
+	if err != nil {
+		return calendartemplates.MonthView{}, err
+	}
+	return calendartemplates.NewMonthView("/agenda", year, month, now, events, false, "#agenda-month"), nil
+}
+
 func (h *CalendarHandler) Show(w http.ResponseWriter, r *http.Request) {
-	handlers.RenderTemplate(w, r, pagestemplates.AgendaPage())
+	view, err := h.loadMonthView(r)
+	if err != nil {
+		http.Error(w, "Error getting agenda", http.StatusInternalServerError)
+		return
+	}
+	if handlers.IsHTMX(r) {
+		handlers.RenderTemplate(w, r, calendartemplates.MonthCalendar(view))
+		return
+	}
+	handlers.RenderTemplate(w, r, pagestemplates.AgendaPage(view))
 }
 
 func (h *CalendarHandler) Day(w http.ResponseWriter, r *http.Request) {

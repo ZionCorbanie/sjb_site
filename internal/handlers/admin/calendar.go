@@ -8,9 +8,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	agendadomain "sjb_site/internal/agenda"
 	"sjb_site/internal/handlers"
 	"sjb_site/internal/store"
 	admintemplates "sjb_site/internal/templates/admin"
+	calendartemplates "sjb_site/internal/templates/calendar"
 )
 
 type AgendaHandler struct {
@@ -40,24 +42,28 @@ func NewAgendaHandler(params AgendaHandlerParams) *AgendaHandler {
 	}
 }
 
-func (h *AgendaHandler) loadAgendaView(editing *store.CalendarItem) (admintemplates.AgendaAdminView, error) {
-	events, err := h.calendarStore.ListCalendarItems(100)
+func (h *AgendaHandler) loadAgendaView(editing *store.CalendarItem, year int, month time.Month) (admintemplates.AgendaAdminView, error) {
+	now := h.now()
+	loc := now.Location()
+	gridStart, gridEnd := agendadomain.MonthGridRange(year, month, loc)
+	events, err := h.calendarStore.GetCalendarItemsOverlapping(gridStart, gridEnd)
 	if err != nil {
 		return admintemplates.AgendaAdminView{}, err
 	}
-	ids := make([]uint, len(events))
-	for i, event := range events {
+	monthEvents := calendartemplates.EventsInMonth(events, year, month, loc)
+	ids := make([]uint, len(monthEvents))
+	for i, event := range monthEvents {
 		ids[i] = event.ID
 	}
 	counts, err := h.calendarStore.GetCalendarAttendanceCounts(ids)
 	if err != nil {
 		return admintemplates.AgendaAdminView{}, err
 	}
-	for i := range events {
-		count := counts[events[i].ID]
-		events[i].GoingCount = count.Going
-		events[i].MaybeCount = count.Maybe
-		events[i].NotGoingCount = count.NotGoing
+	for i := range monthEvents {
+		count := counts[monthEvents[i].ID]
+		monthEvents[i].GoingCount = count.Going
+		monthEvents[i].MaybeCount = count.Maybe
+		monthEvents[i].NotGoingCount = count.NotGoing
 	}
 
 	groups := []store.Group{}
@@ -70,20 +76,37 @@ func (h *AgendaHandler) loadAgendaView(editing *store.CalendarItem) (admintempla
 			groups = *loaded
 		}
 	}
-	return admintemplates.AgendaAdminView{Events: events, Groups: groups, Editing: editing}, nil
+	return admintemplates.AgendaAdminView{
+		Events:   monthEvents,
+		Groups:   groups,
+		Editing:  editing,
+		Calendar: calendartemplates.NewMonthView("/admin/agenda", year, month, now, events, true, "#agenda-admin"),
+		Year:     year,
+		Month:    int(month),
+	}, nil
+}
+
+func (h *AgendaHandler) selectedMonth(r *http.Request, fallback time.Time) (int, time.Month) {
+	return agendadomain.ParseMonthSelection(r.URL.Query().Get("jaar"), r.URL.Query().Get("maand"), fallback)
 }
 
 func (h *AgendaHandler) Index(w http.ResponseWriter, r *http.Request) {
-	view, err := h.loadAgendaView(nil)
+	year, month := h.selectedMonth(r, h.now())
+	view, err := h.loadAgendaView(nil, year, month)
 	if err != nil {
 		http.Error(w, "Error getting agenda", http.StatusInternalServerError)
+		return
+	}
+	if handlers.IsHTMX(r) {
+		handlers.RenderTemplate(w, r, admintemplates.AdminAgenda(view))
 		return
 	}
 	handlers.RenderCardPage(w, r, "Sint Jansbrug - Agenda beheren", admintemplates.AdminAgenda(view))
 }
 
 func (h *AgendaHandler) New(w http.ResponseWriter, r *http.Request) {
-	view, err := h.loadAgendaView(nil)
+	year, month := h.selectedMonth(r, h.now())
+	view, err := h.loadAgendaView(nil, year, month)
 	if err != nil {
 		http.Error(w, "Error getting agenda", http.StatusInternalServerError)
 		return
@@ -106,7 +129,12 @@ func (h *AgendaHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Activiteit niet gevonden", http.StatusNotFound)
 		return
 	}
-	view, err := h.loadAgendaView(event)
+	fallback := h.now()
+	if !event.StartDate.IsZero() {
+		fallback = event.StartDate
+	}
+	year, month := h.selectedMonth(r, fallback)
+	view, err := h.loadAgendaView(event, year, month)
 	if err != nil {
 		http.Error(w, "Error getting agenda", http.StatusInternalServerError)
 		return
@@ -184,13 +212,26 @@ func parseAgendaDateTime(raw string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-func (h *AgendaHandler) renderAdminAgenda(w http.ResponseWriter, r *http.Request) {
-	view, err := h.loadAgendaView(nil)
+func (h *AgendaHandler) renderAdminAgenda(w http.ResponseWriter, r *http.Request, year int, month time.Month) {
+	view, err := h.loadAgendaView(nil, year, month)
 	if err != nil {
 		http.Error(w, "Error getting agenda", http.StatusInternalServerError)
 		return
 	}
-	handlers.RenderTemplate(w, r, admintemplates.AdminAgenda(view))
+	if handlers.IsHTMX(r) {
+		handlers.RenderTemplate(w, r, admintemplates.AdminAgenda(view))
+		return
+	}
+	handlers.RenderCardPage(w, r, "Sint Jansbrug - Agenda beheren", admintemplates.AdminAgenda(view))
+}
+
+func (h *AgendaHandler) monthForEvent(event store.CalendarItem) (int, time.Month) {
+	now := h.now()
+	if event.StartDate.IsZero() {
+		return now.Year(), now.Month()
+	}
+	start := event.StartDate.In(now.Location())
+	return start.Year(), start.Month()
 }
 
 func (h *AgendaHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -205,7 +246,8 @@ func (h *AgendaHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 	handlers.RecordActivity(h.activityStore, r, "agenda", "created", item.ID, fmt.Sprintf("Activiteit “%s” aangemaakt", item.Title))
 	handlers.SendPopup(w, "Activiteit aangemaakt")
-	h.renderAdminAgenda(w, r)
+	year, month := h.monthForEvent(item)
+	h.renderAdminAgenda(w, r, year, month)
 }
 
 func (h *AgendaHandler) Update(w http.ResponseWriter, r *http.Request) {
@@ -230,7 +272,8 @@ func (h *AgendaHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	handlers.RecordActivity(h.activityStore, r, "agenda", "updated", item.ID, fmt.Sprintf("Activiteit “%s” aangepast", item.Title))
 	handlers.SendPopup(w, "Activiteit aangepast")
-	h.renderAdminAgenda(w, r)
+	year, month := h.monthForEvent(item)
+	h.renderAdminAgenda(w, r, year, month)
 }
 
 func (h *AgendaHandler) Delete(w http.ResponseWriter, r *http.Request) {
@@ -244,11 +287,16 @@ func (h *AgendaHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Activiteit niet gevonden", http.StatusNotFound)
 		return
 	}
+	fallback := h.now()
+	if !item.StartDate.IsZero() {
+		fallback = item.StartDate
+	}
+	year, month := h.selectedMonth(r, fallback)
 	if err := h.calendarStore.DeleteCalendarItem(eventID); err != nil {
 		http.Error(w, "Error deleting agenda item", http.StatusInternalServerError)
 		return
 	}
 	handlers.RecordActivity(h.activityStore, r, "agenda", "deleted", item.ID, fmt.Sprintf("Activiteit “%s” verwijderd", item.Title))
 	handlers.SendPopup(w, "Activiteit verwijderd")
-	h.renderAdminAgenda(w, r)
+	h.renderAdminAgenda(w, r, year, month)
 }

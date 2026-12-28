@@ -22,6 +22,19 @@ func DateLongNL(t time.Time) string {
 	return fmt.Sprintf("%s %d %s %d", dutchWeekdaysLong[t.Weekday()], t.Day(), dutchMonthsLong[t.Month()], t.Year())
 }
 
+// MonthNameNL returns the Dutch name of a month, for example "december".
+func MonthNameNL(month time.Month) string {
+	if month < time.January || month > time.December {
+		return ""
+	}
+	return dutchMonthsLong[month]
+}
+
+// MonthYearNL formats a date as "december 2026".
+func MonthYearNL(t time.Time) string {
+	return fmt.Sprintf("%s %d", MonthNameNL(t.Month()), t.Year())
+}
+
 // DateCompactNL formats a date as "vr 25".
 func DateCompactNL(t time.Time) string {
 	return fmt.Sprintf("%s %d", dutchWeekdaysShort[t.Weekday()], t.Day())

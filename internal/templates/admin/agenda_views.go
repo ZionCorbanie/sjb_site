@@ -6,12 +6,16 @@ import (
 
 	"sjb_site/internal/format"
 	"sjb_site/internal/store"
+	calendartemplates "sjb_site/internal/templates/calendar"
 )
 
 type AgendaAdminView struct {
-	Events  []store.CalendarItem
-	Groups  []store.Group
-	Editing *store.CalendarItem
+	Events   []store.CalendarItem
+	Groups   []store.Group
+	Editing  *store.CalendarItem
+	Calendar calendartemplates.MonthView
+	Year     int
+	Month    int
 }
 
 func agendaFormDate(value time.Time) string {
