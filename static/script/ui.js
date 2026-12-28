@@ -434,7 +434,11 @@
     }
   });
 
-  window.addEventListener("pageshow", function () {
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted && window.location.pathname === "/") {
+      window.location.reload();
+      return;
+    }
     if (window.htmx && typeof window.htmx.trigger === "function") {
       window.htmx.trigger(document.body, "notificationsChanged");
     }

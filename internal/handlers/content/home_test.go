@@ -151,6 +151,9 @@ func TestHomeShowsUpdatesSinceLastVisitAndRecordsVisit(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
 	}
+	if !strings.Contains(rec.Header().Get("Cache-Control"), "no-store") {
+		t.Fatalf("expected no-store cache header on home page, got %q", rec.Header().Get("Cache-Control"))
+	}
 	body := rec.Body.String()
 	for _, want := range []string{"Sinds je laatste bezoek", "Nieuw bericht", `href="/post/7"`, "Nieuw bericht"} {
 		if !strings.Contains(body, want) {
@@ -193,5 +196,35 @@ func TestHomeFirstVisitRecordsVisitWithoutUpdatesWidget(t *testing.T) {
 	}
 	if lastSeenStore.calls != 1 || !lastSeenStore.at.Equal(now) {
 		t.Fatalf("expected first visit to be recorded: %+v", lastSeenStore)
+	}
+}
+
+func TestHomeHidesUpdatesWidgetWhenNothingIsNew(t *testing.T) {
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	updatesStore := &stubHomeUpdatesStore{updates: nil}
+	lastSeenStore := &stubHomeLastSeenStore{}
+	handler := NewHomeHandler(&HomeHandlerParams{
+		PostStore:     &stubHomePostStore{},
+		MenuStore:     &stubHomeMenuStore{},
+		UpdatesStore:  updatesStore,
+		LastSeenStore: lastSeenStore,
+		Now:           func() time.Time { return now },
+	})
+	user := &store.User{ID: 99, FirstName: "Ingelogd", LastName: "Lid", Username: "ingelogd", LastSeenAt: now.Add(-24 * time.Hour)}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req = req.WithContext(context.WithValue(req.Context(), middleware.UserKey, user))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	if strings.Contains(rec.Body.String(), "Sinds je laatste bezoek") {
+		t.Fatalf("updates widget should be hidden when there are no new items")
+	}
+	if updatesStore.calls != 1 {
+		t.Fatalf("expected updates lookup once, got %d", updatesStore.calls)
+	}
+	if lastSeenStore.calls != 1 || !lastSeenStore.at.Equal(now) {
+		t.Fatalf("expected last seen to be updated: %+v", lastSeenStore)
 	}
 }

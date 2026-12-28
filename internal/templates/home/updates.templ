@@ -6,16 +6,12 @@ import (
 )
 
 templ UpdatesWidget(updates []store.SiteUpdate) {
-	<section id="sinds-laatste-bezoek" class="mb-5 w-full overflow-hidden rounded-xl bg-primary shadow-xl">
-		<div class="border-b border-stone-200 px-5 py-3">
-			<h2 class="text-xl font-medium text-red-700">Sinds je laatste bezoek</h2>
-			if len(updates) > 0 {
+	if len(updates) > 0 {
+		<section id="sinds-laatste-bezoek" class="mb-5 w-full overflow-hidden rounded-xl bg-primary shadow-xl">
+			<div class="border-b border-stone-200 px-5 py-3">
+				<h2 class="text-xl font-medium text-red-700">Sinds je laatste bezoek</h2>
 				<p class="text-sm text-neutral-600">Dit is er nieuw op de site sinds je vorige bezoek.</p>
-			} else {
-				<p class="text-sm text-neutral-600">Je bent helemaal bij: er is niets nieuws sinds je vorige bezoek.</p>
-			}
-		</div>
-		if len(updates) > 0 {
+			</div>
 			<ul class="divide-y divide-stone-200">
 				for _, update := range updates {
 					<li>
@@ -32,6 +28,6 @@ templ UpdatesWidget(updates []store.SiteUpdate) {
 					</li>
 				}
 			</ul>
-		}
-	</section>
+		</section>
+	}
 }

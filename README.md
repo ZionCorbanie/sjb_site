@@ -248,7 +248,7 @@ De homepagina onthoudt per lid wanneer die voor het laatst de homepagina opende 
 * nieuwe uitgaven van De Bromtol;
 * nieuwe muzieknummers.
 
-De kaart toont maximaal zes items, gesorteerd van nieuw naar oud, met een directe link. Zijn er geen wijzigingen, dan staat er **Je bent helemaal bij**. Bij het allereerste bezoek wordt alleen het tijdstip vastgelegd en verschijnt de kaart nog niet. De laatste-bezoek-tijd wordt uitsluitend bijgewerkt bij het laden van de volledige homepagina voor ingelogde leden, niet bij HTMX-fragmenten.
+De kaart toont maximaal zes items, gesorteerd van nieuw naar oud, met een directe link. Zijn er geen wijzigingen, dan wordt de kaart helemaal niet getoond. Bij het allereerste bezoek wordt alleen het tijdstip vastgelegd en verschijnt de kaart nog niet. De laatste-bezoek-tijd wordt uitsluitend bijgewerkt bij het laden van de volledige homepagina voor ingelogde leden, niet bij HTMX-fragmenten. De homepagina wordt met `Cache-Control: no-store` geserveerd en bij terugnavigeren via de browsergeschiedenis wordt de homepagina opnieuw geladen, zodat een oude kaart niet uit de cache terugkomt.
 
 ## Woonkaart
 

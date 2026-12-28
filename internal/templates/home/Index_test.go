@@ -118,8 +118,8 @@ func TestIndexWithUpdatesRendersUpdatesAndEmptyState(t *testing.T) {
 	}
 
 	empty := templatetest.Render(t, IndexWithUpdates(nil, menuDay, nil, true))
-	if !strings.Contains(empty, "Je bent helemaal bij") {
-		t.Fatalf("expected empty updates state")
+	if strings.Contains(empty, "sinds-laatste-bezoek") || strings.Contains(empty, "Je bent helemaal bij") {
+		t.Fatalf("did not expect updates widget without updates")
 	}
 
 	hidden := templatetest.Render(t, Index(nil, menuDay))

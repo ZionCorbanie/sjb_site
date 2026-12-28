@@ -46,6 +46,9 @@ func NewHomeHandler(params *HomeHandlerParams) *HomeHandler {
 }
 
 func (h *HomeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+	w.Header().Set("Pragma", "no-cache")
+	w.Header().Set("Expires", "0")
 	now := h.now()
 	user := middleware.GetUser(r.Context())
 	admin := middleware.IsAdmin(r.Context())
@@ -69,7 +72,7 @@ func (h *HomeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		updates = loaded
-		showUpdates = true
+		showUpdates = len(updates) > 0
 	}
 	if user != nil && h.lastSeenStore != nil {
 		if err := h.lastSeenStore.UpdateLastSeen(user.ID, now); err != nil {
