@@ -159,13 +159,20 @@
   );
 
   document.addEventListener("htmx:afterSwap", function (event) {
-    var target = event.detail && event.detail.target ? event.detail.target : event.target;
-    if (target && target.id === "notification-popup") {
+    var elt = event.target;
+    var detailTarget = event.detail && event.detail.target;
+    if ((elt && elt.id === "notification-popup") || (detailTarget && detailTarget.id === "notification-popup")) {
       setNotificationPopupOpen(true);
     }
   });
 
   document.addEventListener("click", function (event) {
+    var notificationToggle = closest(event.target, "[data-notification-toggle]");
+    if (notificationToggle) {
+      setNotificationPopupOpen(true);
+      return;
+    }
+
     var mediaClose = closest(event.target, "[data-media-close]");
     if (mediaClose) {
       closeMediaViewer();
