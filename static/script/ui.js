@@ -50,14 +50,60 @@
       element.setAttribute("aria-expanded", expanded ? "true" : "false");
     }
   }
-  function setNotificationPopupOpen(open) {
+  var activeNotificationToggle = null;
+
+  function positionNotificationPopup(toggle) {
     var popup = document.getElementById("notification-popup");
     if (!popup) {
       return;
     }
-    popup.classList.toggle("hidden", !open);
-    document.querySelectorAll("[data-notification-toggle]").forEach(function (toggle) {
-      setExpanded(toggle, open);
+    var anchor = toggle || activeNotificationToggle || document.querySelector("[data-notification-toggle]");
+    var margin = 8;
+    if (!anchor) {
+      popup.style.left = "auto";
+      popup.style.right = "1rem";
+      popup.style.top = "5rem";
+      return;
+    }
+    var rect = anchor.getBoundingClientRect();
+    var width = popup.offsetWidth || 320;
+    var left = rect.right - width;
+    if (left < margin) {
+      left = margin;
+    }
+    var maxLeft = window.innerWidth - width - margin;
+    if (left > maxLeft) {
+      left = maxLeft;
+    }
+    popup.style.left = Math.round(left) + "px";
+    popup.style.right = "auto";
+    popup.style.top = Math.round(rect.bottom + margin) + "px";
+  }
+
+  function setNotificationPopupOpen(open, toggle) {
+    var popup = document.getElementById("notification-popup");
+    if (!popup) {
+      return;
+    }
+    var overlay = document.getElementById("notification-overlay");
+    if (open) {
+      if (toggle) {
+        activeNotificationToggle = toggle;
+      }
+      popup.classList.remove("hidden");
+      if (overlay) {
+        overlay.classList.remove("hidden");
+      }
+      positionNotificationPopup(activeNotificationToggle);
+    } else {
+      popup.classList.add("hidden");
+      if (overlay) {
+        overlay.classList.add("hidden");
+      }
+      activeNotificationToggle = null;
+    }
+    document.querySelectorAll("[data-notification-toggle]").forEach(function (item) {
+      setExpanded(item, open);
     });
   }
 
@@ -162,14 +208,14 @@
     var elt = event.target;
     var detailTarget = event.detail && event.detail.target;
     if ((elt && elt.id === "notification-popup") || (detailTarget && detailTarget.id === "notification-popup")) {
-      setNotificationPopupOpen(true);
+      setNotificationPopupOpen(true, activeNotificationToggle);
     }
   });
 
   document.addEventListener("click", function (event) {
     var notificationToggle = closest(event.target, "[data-notification-toggle]");
     if (notificationToggle) {
-      setNotificationPopupOpen(true);
+      setNotificationPopupOpen(true, notificationToggle);
       return;
     }
 
@@ -379,6 +425,13 @@
       setMobileNav(root, false);
     });
     closeNotificationPopup();
+  });
+
+  window.addEventListener("resize", function () {
+    var popup = document.getElementById("notification-popup");
+    if (popup && !popup.classList.contains("hidden")) {
+      positionNotificationPopup(activeNotificationToggle);
+    }
   });
 
   window.addEventListener("pageshow", function () {

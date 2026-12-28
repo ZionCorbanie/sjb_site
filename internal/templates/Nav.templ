@@ -147,7 +147,8 @@ templ nav() {
 			</div>
 		</nav>
 		@mobile(user)
-		<div id="notification-popup" class="absolute right-4 top-full z-50 mt-2 hidden w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-stone-200 bg-white shadow-2xl"></div>
+		<div id="notification-overlay" data-notification-close class="fixed inset-0 z-40 hidden bg-black/30" aria-hidden="true"></div>
+		<div id="notification-popup" class="fixed z-50 hidden w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-stone-200 bg-white shadow-2xl"></div>
 	</div>
 }
 

@@ -218,7 +218,7 @@ Dit is een statische momentopname: de metadata (titel, tijd, locatie, omschrijvi
 
 Alle in-app meldingen komen samen op `/meldingen`. Ingelogde leden zien in de navigatie een belletje met een ongelezen-teller; de teller wordt via HTMX geladen, periodiek bijgewerkt en bij terugnavigeren in de browser altijd opnieuw opgehaald. De teller- en meldingenresponses hebben `no-store`-cacheheaders en de navigatie luistert naar `pageshow` zodat een oude teller niet uit de browsercache terugkomt.
 
-Klikken op het belletje opent een kleine popup met de laatste vijf meldingen (ongelezen meldingen zijn daarin gemarkeerd). Het openen van de popup markeert alle meldingen als gelezen en werkt de teller direct bij. Onderaan de popup staat **Alle meldingen bekijken** naar `/meldingen`. Op de meldingenpagina staan meldingen nieuwste eerst, kunnen ze één voor één geopend worden (waarbij ze als gelezen worden gemarkeerd) en kan alles in één keer als gelezen worden gemarkeerd.
+Klikken op het belletje opent een kleine popup direct onder het belletje met de laatste vijf meldingen (ongelezen meldingen zijn daarin gemarkeerd); de rest van het scherm wordt daarbij verduisterd en klikken op de achtergrond sluit de popup. Het openen van de popup markeert alle meldingen als gelezen en werkt de teller direct bij. Onderaan de popup staat **Alle meldingen bekijken** naar `/meldingen`. Op de meldingenpagina staan meldingen nieuwste eerst, kunnen ze één voor één geopend worden (waarbij ze als gelezen worden gemarkeerd) en kan alles in één keer als gelezen worden gemarkeerd.
 
 Meldingen worden opgeslagen in de tabel `notifications`. De eerste koppelingen zijn:
 
