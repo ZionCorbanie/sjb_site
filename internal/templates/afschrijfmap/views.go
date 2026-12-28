@@ -8,9 +8,6 @@ import (
 	"sjb_site/internal/store"
 )
 
-const hourWidthRem = 2.25
-const slotWidthRem = hourWidthRem / 2
-const timelineWidthRem = hourWidthRem * 24
 const slotsPerHour = 2
 
 type TimeOptionView struct {
@@ -286,20 +283,13 @@ func blockClass(status string) string {
 }
 
 func BlockStyle(startSlot, endSlot int, blocked bool) string {
-	left := float64(startSlot)*slotWidthRem + 0.125
-	width := float64(endSlot-startSlot)*slotWidthRem - 0.25
-	if width < 0.25 {
-		width = 0.25
-	}
-	style := fmt.Sprintf("left: %.3frem; width: %.3frem;", left, width)
+	leftPercent := float64(startSlot) / float64(afschrijfdomain.SlotsPerDay) * 100
+	widthPercent := float64(endSlot-startSlot) / float64(afschrijfdomain.SlotsPerDay) * 100
+	style := fmt.Sprintf("left: calc(%.4f%% + 0.125rem); width: calc(%.4f%% - 0.25rem);", leftPercent, widthPercent)
 	if blocked {
 		style += " background-image: repeating-linear-gradient(135deg, rgba(68,64,60,0.14) 0, rgba(68,64,60,0.14) 6px, transparent 6px, transparent 12px);"
 	}
 	return style
-}
-
-func ScheduleTimelineWidthStyle() string {
-	return fmt.Sprintf("width: %.0frem; flex: 0 0 %.0frem;", timelineWidthRem, timelineWidthRem)
 }
 
 func SlotIsFree(blocks []ScheduleBlockView, slot int) bool {
@@ -331,7 +321,7 @@ func HourFreeRange(blocks []ScheduleBlockView, hour int) (int, int, bool) {
 }
 
 func HourCellStyle(hour int) string {
-	return fmt.Sprintf("left: %.3frem; width: %.3frem;", float64(hour)*hourWidthRem, hourWidthRem)
+	return fmt.Sprintf("left: %.4f%%; width: %.4f%%;", float64(hour)/24*100, 100.0/24)
 }
 
 func NewReservationURL(date string, startSlot, endSlot int, resourceID uint) string {

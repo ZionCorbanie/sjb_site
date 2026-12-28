@@ -586,7 +586,7 @@ func TestDayPageResourcePageAndPopupsShowCalendarDetails(t *testing.T) {
 			t.Fatalf("day page does not contain %q", want)
 		}
 	}
-	if !strings.Contains(body, "left: 27.125rem") || !strings.Contains(body, "width: 8.750rem") {
+	if !strings.Contains(body, "left: calc(50.0000% + 0.125rem)") || !strings.Contains(body, "width: calc(16.6667% - 0.25rem)") {
 		t.Fatalf("day page does not contain positioned block style")
 	}
 	if strings.Contains(body, "Afschrijfmap beheren") {
@@ -866,7 +866,7 @@ func TestReservationPreviewShowsExistingScheduleAndBluePreview(t *testing.T) {
 		"Borrel",
 		"Jan Jansen",
 		"z-[5] cursor-default border-2 border-dashed border-blue-600",
-		"left: 31.625rem; width: 4.250rem;",
+		"left: calc(58.3333% + 0.125rem); width: calc(8.3333% - 0.25rem);",
 		"Jouw afschrijving",
 	} {
 		if !strings.Contains(body, want) {
