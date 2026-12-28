@@ -30,7 +30,7 @@ func TestIndexRendersSjaarschSkeleton(t *testing.T) {
 	}
 }
 
-func TestIndexRendersRecentPostsVerticallyWithPreview(t *testing.T) {
+func TestIndexRendersRecentPostsWithListCards(t *testing.T) {
 	menuDay := menu.MenuDay(&store.Menu{})
 	posts := []store.Post{
 		{
@@ -55,7 +55,11 @@ func TestIndexRendersRecentPostsVerticallyWithPreview(t *testing.T) {
 
 	body := templatetest.Render(t, Index(&posts, menuDay))
 	for _, want := range []string{
-		`class="flex flex-col gap-4"`,
+		`class="flex flex-col gap-5"`,
+		`px-5 lg:px-10`,
+		`class="flex flex-col md:flex-row"`,
+		`md:w-64`,
+		"Lees verder",
 		"Eerste bericht",
 		"Dit is de eerste preview.",
 		"Tweede bericht",
@@ -67,8 +71,8 @@ func TestIndexRendersRecentPostsVerticallyWithPreview(t *testing.T) {
 			t.Fatalf("expected %q in recent posts", want)
 		}
 	}
-	if strings.Contains(body, "PostThumbnailCard") || strings.Contains(body, "flex flex-wrap justify-around") {
-		t.Fatalf("recent posts should not use the old horizontal card grid")
+	if strings.Contains(body, `class="flex flex-col gap-4 p-4 sm:flex-row sm:items-start"`) {
+		t.Fatalf("recent posts should not use the old preview card")
 	}
 }
 

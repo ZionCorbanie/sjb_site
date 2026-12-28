@@ -8,30 +8,6 @@ import (
 	"sjb_site/internal/templates"
 )
 
-templ PostPreviewCard(post store.Post) {
-	{{ excerpt := PostPreview(post.Content, 170) }}
-	<article class="group overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm transition duration-150 hover:border-red-200 hover:shadow-md">
-		<a class="flex flex-col gap-4 p-4 sm:flex-row sm:items-start" href={ templ.URL(format.PostLink(post.ID)) }>
-			<div class="h-36 w-full shrink-0 overflow-hidden rounded-lg bg-stone-100 sm:h-28 sm:w-44">
-				<img class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" src={ post.Image } alt={ fmt.Sprintf("Foto van %s", post.Title) }/>
-			</div>
-			<div class="min-w-0 flex-1">
-				<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500">
-					<span>{ post.Date.Format("02-01-2006") }</span>
-					if post.Author.ID != 0 {
-						<span>·</span>
-						<span>{ format.PersonNameOr(post.Author.FirstName, post.Author.LastName, post.Author.Username) }</span>
-					}
-				</div>
-				<h2 class="mt-1 text-xl font-semibold leading-snug text-neutral-900 group-hover:text-red-700 group-hover:underline">{ post.Title }</h2>
-				if excerpt != "" {
-					<p class="mt-2 text-sm/6 text-neutral-600">{ excerpt }</p>
-				}
-			</div>
-		</a>
-	</article>
-}
-
 templ PostListCard(post store.Post) {
 	{{ excerpt := PostPreview(post.Content, 260) }}
 	<article class="group overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm transition duration-150 hover:border-red-200 hover:shadow-md">
