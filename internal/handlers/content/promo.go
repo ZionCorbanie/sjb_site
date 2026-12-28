@@ -2,6 +2,7 @@ package content
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"strconv"
 	"strings"
@@ -42,6 +43,13 @@ func (h *PromoHandler) Show(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.Error(w, "Error getting promos", http.StatusInternalServerError)
 		return
+	}
+	if promos != nil && len(*promos) > 1 {
+		shuffled := append([]store.Promo(nil), (*promos)...)
+		rand.Shuffle(len(shuffled), func(i, j int) {
+			shuffled[i], shuffled[j] = shuffled[j], shuffled[i]
+		})
+		promos = &shuffled
 	}
 
 	handlers.RenderTemplate(w, r, promotemplates.Prikbord(promos))

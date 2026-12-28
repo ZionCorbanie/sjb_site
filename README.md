@@ -285,7 +285,7 @@ In het ledenmenu en het ledenportaal staat een link **Printportaal** naar `https
 
 ## Prikbord en promoties
 
-Op de homepagina staat de widget **Promoties** met alle actieve promo's. De promo's staan in een horizontaal scrollbare carousel: op mobiel veeg je tussen de promo's, op desktop kun je de pijlknoppen of toetsenbordpijlen gebruiken. Elke promo toont zijn afbeelding met daarin de titel.
+Op de homepagina staat de widget **Promoties** met alle actieve promo's. De promo's worden bij elke weergave in willekeurige volgorde gezet, zodat telkens een andere promo als eerste verschijnt. De promo's staan in een horizontaal scrollbare carousel die automatisch doorschuift; op mobiel veeg je tussen de promo's, op desktop kun je de pijlknoppen of toetsenbordpijlen gebruiken. Automatisch scrollen pauzeert bij hover, focus of handmatige interactie en staat uit bij `prefers-reduced-motion`. Elke promo toont zijn afbeelding met daarin de titel.
 
 Klik op een promo om de popup te openen met de beschrijving, afbeelding en een reactiesectie. Ingelogde leden kunnen reageren en hun eigen reacties verwijderen; beheerders kunnen alle reacties verwijderen. Promo's zelf beheer je via `/admin/promo`.
 

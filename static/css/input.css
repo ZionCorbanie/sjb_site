@@ -139,6 +139,34 @@
   );
 }
 
+/* Home: widgetvolgorde op mobiel. */
+@media (max-width: 1023px) {
+  #widgets > #agenda {
+    order: 1;
+  }
+
+  #widgets > #prikbord,
+  #widgets > [data-promo-carousel] {
+    order: 2;
+  }
+
+  #widgets > #sjaarsch {
+    order: 3;
+  }
+
+  #widgets > #poll {
+    order: 4;
+  }
+
+  #widgets > #menu {
+    order: 5;
+  }
+
+  #widgets > #quote {
+    order: 6;
+  }
+}
+
 /* Mobiel menu: snappy drawer die van rechts inschuift en naar rechts wegschuift. */
 .mobile-nav-overlay {
   visibility: hidden;

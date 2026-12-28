@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -176,6 +177,34 @@ func TestPromoShowRendersAllActivePromos(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in promo widget, got %s", want, body)
 		}
+	}
+}
+
+var promoSlideLinkPattern = regexp.MustCompile(`data-promo-slide[^>]*hx-get="/promo/(\d+)"`)
+
+func TestPromoShowShufflesPromosSoFirstPromoVaries(t *testing.T) {
+	promoStore := &promoTestStore{active: []store.Promo{
+		{ID: 1, Title: "Borreltijd!", Image: "/static/img/borrel.jpg"},
+		{ID: 2, Title: "Lustrumfeest", Image: "/static/img/lustrum.jpg"},
+		{ID: 3, Title: "Open dag", Image: "/static/img/opendag.jpg"},
+	}}
+	handler := NewPromoHandler(PromoHandlerParams{PromoStore: promoStore})
+
+	firstPromos := map[string]bool{}
+	for attempt := 0; attempt < 30; attempt++ {
+		rec := httptest.NewRecorder()
+		handler.Show(rec, promoRequest(http.MethodGet, "/promo", nil, nil, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+		}
+		matches := promoSlideLinkPattern.FindAllStringSubmatch(rec.Body.String(), -1)
+		if len(matches) != 3 {
+			t.Fatalf("expected 3 promo slides, got %d", len(matches))
+		}
+		firstPromos[matches[0][1]] = true
+	}
+	if len(firstPromos) < 2 {
+		t.Fatalf("expected randomized first promo, always got %v", firstPromos)
 	}
 }
 

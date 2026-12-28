@@ -16,6 +16,13 @@
     var nextBtn = carousel.querySelector("[data-promo-next]");
     var counter = carousel.querySelector("[data-promo-counter]");
     var currentIndex = 0;
+    var autoAdvanceDelay = 5000;
+    var pauseUntil = 0;
+    var pointerInside = false;
+    var focusInside = false;
+    var reducedMotion = Boolean(
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
 
     function setCounter(index) {
       currentIndex = index;
@@ -41,13 +48,29 @@
       });
     }
 
+    function pauseBriefly() {
+      pauseUntil = Date.now() + autoAdvanceDelay;
+    }
+
+    function canAutoAdvance() {
+      if (slides.length <= 1 || reducedMotion) {
+        return false;
+      }
+      if (document.hidden || pointerInside || focusInside) {
+        return false;
+      }
+      return Date.now() >= pauseUntil;
+    }
+
     if (prevBtn) {
       prevBtn.addEventListener("click", function () {
+        pauseBriefly();
         goTo(currentIndex - 1);
       });
     }
     if (nextBtn) {
       nextBtn.addEventListener("click", function () {
+        pauseBriefly();
         goTo(currentIndex + 1);
       });
     }
@@ -67,10 +90,31 @@
     track.addEventListener("keydown", function (event) {
       if (event.key === "ArrowLeft") {
         event.preventDefault();
+        pauseBriefly();
         goTo(currentIndex - 1);
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
+        pauseBriefly();
         goTo(currentIndex + 1);
+      }
+    });
+
+    track.addEventListener("pointerdown", pauseBriefly);
+    track.addEventListener("touchstart", pauseBriefly, { passive: true });
+    track.addEventListener("wheel", pauseBriefly, { passive: true });
+
+    carousel.addEventListener("mouseenter", function () {
+      pointerInside = true;
+    });
+    carousel.addEventListener("mouseleave", function () {
+      pointerInside = false;
+    });
+    carousel.addEventListener("focusin", function () {
+      focusInside = true;
+    });
+    carousel.addEventListener("focusout", function (event) {
+      if (!carousel.contains(event.relatedTarget)) {
+        focusInside = false;
       }
     });
 
@@ -79,6 +123,19 @@
     });
 
     setCounter(0);
+
+    if (slides.length > 1 && !reducedMotion) {
+      var autoTimer = window.setInterval(function () {
+        if (!carousel.isConnected) {
+          window.clearInterval(autoTimer);
+          return;
+        }
+        if (!canAutoAdvance()) {
+          return;
+        }
+        goTo(currentIndex + 1);
+      }, autoAdvanceDelay);
+    }
   }
 
   function initPromoCarousels() {
