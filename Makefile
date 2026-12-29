@@ -48,6 +48,10 @@ docker-build:
 docker-up:
 	docker compose -f ./dev/docker-compose.yml up -d --build --remove-orphans
 
+.PHONY: docker-reload
+docker-reload:
+	docker compose -f ./dev/docker-compose.yml down && docker compose -f ./dev/docker-compose.yml up -d --build --remove-orphans
+
 .PHONY: docker-dev
 docker-dev:
 	docker compose -f ./dev/docker-compose.dev.yml up --build --renew-anon-volumes
