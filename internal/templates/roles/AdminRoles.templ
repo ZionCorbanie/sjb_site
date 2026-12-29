@@ -189,7 +189,7 @@ templ AdminRoleEditor(view AdminRoleEditorView) {
 			<form id="role-delete-form" method="post" action={ fmt.Sprintf("/admin/rollen/%d/delete", view.Role.ID) } class="hidden" onsubmit="return confirm('Weet je zeker dat je deze rol wilt verwijderen?')"></form>
 		}
 	</div>
-	<script src="/static/script/role-filters.js"></script>
+	<script src="/static/script/role-filters.js" defer></script>
 }
 
 func roleEditorTitle(isNew bool) string {

@@ -8,7 +8,7 @@ import (
 )
 
 templ Externe(posts *[]store.Post, menu templ.Component) {
-	<script src="/static/script/scroll-indicator.js"></script>
+	<script src="/static/script/scroll-indicator.js" defer></script>
 	<script>
 		document.body.addEventListener('htmx:afterSwap', function (event) {
 			const el = event.detail.target
@@ -140,7 +140,7 @@ var items = &[]displayItem{
 
 templ displayItemCard(item displayItem, reversed bool) {
 	<div class={ "flex min-w-80 snap-center flex-col md:justify-between md:space-x-20", templ.KV("md:flex-row-reverse md:space-x-reverse", reversed), templ.KV("md:flex-row", !reversed) }>
-		<img class="h-55 w-80 min-w-80 rounded-xl object-cover lg:h-65 lg:min-w-100" src={ item.img } alt={ item.name }/>
+		<img class="h-55 w-80 min-w-80 rounded-xl object-cover lg:h-65 lg:min-w-100" src={ item.img } alt={ item.name } decoding="async" loading="lazy" />
 		<div class="w-full">
 			<h2 class="text-2xl font-semibold tracking-tight text-red-700">{ item.name }</h2>
 			<p class="text-justify">{ item.text }</p>
@@ -222,8 +222,8 @@ templ carrousel() {
 				<source src="/static/videos/owee.mp4" type="video/mp4"/>
 			</video>
 			//<iframe class="h-full w-full flex-shrink-0 object-cover" src="https://www.youtube-nocookie.com/embed/LUnvspyhMgY?&autoplay=1&mute=1&rel=0" title="YouTube video player" frameborder="0" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen allow="autoplay"></iframe>
-			<img src="/static/img/bestuur.jpg" class="h-full w-full flex-shrink-0 object-cover" alt="Carousel Image"/>
-			<img src="/static/img/placeholder-group.png" class="h-full w-full flex-shrink-0 object-cover" alt="Carousel Image"/>
+			<img src="/static/img/bestuur.jpg" class="h-full w-full flex-shrink-0 object-cover" alt="Carousel Image" decoding="async" />
+			<img src="/static/img/placeholder-group.png" class="h-full w-full flex-shrink-0 object-cover" alt="Carousel Image" decoding="async" />
 		</div>
 
 		<button id="prevBtn" class="absolute left-2 top-1/2 -translate-y-1/2 transform cursor-pointer rounded-full bg-black/40 p-2 text-white hover:bg-black/50" aria-label="Vorige afbeelding">
@@ -233,5 +233,5 @@ templ carrousel() {
 			<span class="inline-block align-middle icon-[material-symbols-light--chevron-right-rounded]"></span>
 		</button>
 	</div>
-	<script src="/static/script/carrousel.js"></script>
+	<script src="/static/script/carrousel.js" defer></script>
 }

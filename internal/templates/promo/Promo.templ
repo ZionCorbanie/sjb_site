@@ -44,7 +44,7 @@ templ Prikbord(promos *[]store.Promo) {
 						hx-swap="beforeend"
 						aria-label={ fmt.Sprintf("Open promo: %s", promo.Title) }
 					>
-						<img src={ promo.Image } class="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" alt={ promo.Title }/>
+						<img src={ promo.Image } class="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" alt={ promo.Title } decoding="async" loading="lazy" />
 						<span class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent px-3 pb-2.5 pt-10">
 							<span class="block text-base font-semibold leading-snug text-white drop-shadow-sm">{ promo.Title }</span>
 						</span>
@@ -61,7 +61,7 @@ templ Prikbord(promos *[]store.Promo) {
 }
 
 templ PromoContent(promo *store.Promo) {
-	<img src={ promo.Image } alt={ promo.Title } class="mb-4 max-h-72 w-full rounded-lg object-cover"/>
+	<img src={ promo.Image } alt={ promo.Title } class="mb-4 max-h-72 w-full rounded-lg object-cover" decoding="async" loading="lazy" />
 	<p class="text-neutral-700">{ promo.Description }</p>
 
 	<section class="mt-6 border-t border-stone-200 pt-4">
@@ -191,7 +191,7 @@ templ AdminPromoList(promos *[]store.Promo) {
 				{{ status := promoStatusLabel(promo, now) }}
 				<div class="py-4">
 					<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
-						<img src={ promo.Image } alt={ promo.Title } class="h-16 w-24 shrink-0 rounded-md object-cover"/>
+						<img src={ promo.Image } alt={ promo.Title } class="h-16 w-24 shrink-0 rounded-md object-cover" decoding="async" loading="lazy" />
 						<div class="min-w-0 flex-1">
 							<div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
 								<div class="min-w-0">
@@ -295,8 +295,7 @@ templ AdminPromoEditor(promo *store.Promo) {
 					id="promoImagePreview"
 					src={ preview }
 					class="h-full w-full object-cover object-center transition-opacity group-hover:opacity-85"
-					alt="Promo afbeelding"
-				/>
+					alt="Promo afbeelding" decoding="async" />
 			</div>
 			<p class="mt-1 text-xs text-neutral-500">Klik om een afbeelding te kiezen.</p>
 		</label>

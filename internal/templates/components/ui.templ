@@ -7,7 +7,7 @@ templ Icon(classes string) {
 }
 
 templ Avatar(src string, alt string, class string) {
-	<img class={ "rounded-full object-cover object-center", class } src={ src } alt={ alt }/>
+	<img class={ "rounded-full object-cover object-center", class } src={ src } alt={ alt } decoding="async" loading="lazy" />
 }
 
 templ Button(label string, attrs templ.Attributes) {

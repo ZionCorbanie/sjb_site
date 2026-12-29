@@ -23,8 +23,7 @@ templ UserEdit(user *store.User) {
 						id="profile-image-preview"
 						class="size-full rounded-full object-cover object-center"
 						src={ user.Image }
-						alt={ fmt.Sprintf("Foto van %s", user.Username) }
-					/>
+						alt={ fmt.Sprintf("Foto van %s", user.Username) } decoding="async" />
 				</div>
 			</label>
 			<input

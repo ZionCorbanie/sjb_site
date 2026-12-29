@@ -14,7 +14,7 @@ templ PostListCard(post store.Post) {
 	<article class="group overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm transition duration-150 hover:border-red-200 hover:shadow-md">
 		<a class="flex flex-col md:flex-row" href={ templ.URL(format.PostLink(post.ID)) }>
 			<div class="h-48 w-full shrink-0 overflow-hidden bg-stone-100 md:h-auto md:w-64">
-				<img class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" src={ post.Image } alt={ fmt.Sprintf("Foto van %s", post.Title) }/>
+				<img class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" src={ post.Image } alt={ fmt.Sprintf("Foto van %s", post.Title) } decoding="async" loading="lazy" />
 			</div>
 			<div class="flex min-w-0 flex-1 flex-col justify-center p-5 md:p-6">
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500">

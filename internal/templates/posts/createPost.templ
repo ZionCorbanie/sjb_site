@@ -51,7 +51,7 @@ templ PostForm(post *store.Post) {
 
 			<label for="post-image" class="cursor-pointer">
 				<div class="h-72 overflow-hidden">
-					<img id="post-image-preview" class="h-full w-full object-cover object-center" src={ preview } alt="Foto van dit bericht"/>
+					<img id="post-image-preview" class="h-full w-full object-cover object-center" src={ preview } alt="Foto van dit bericht" decoding="async" />
 				</div>
 			</label>
 			<input id="post-image" type="file" name="image" class="hidden" data-image-preview-input="post-image-preview"/>

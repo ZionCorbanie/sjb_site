@@ -99,7 +99,7 @@ templ AdminFormEditor(view AdminFormEditorView) {
 						<label for="form-fill-url" class="block text-sm/6 font-medium text-neutral-900">Link</label>
 						<input id="form-fill-url" type="text" readonly value={ view.FillURL } class={ components.AdminFieldInputClass }/>
 					</div>
-					<img src={ fmt.Sprintf("/formulieren/beheer/%d/qr.png", view.Form.ID) } alt="QR-code van de invul-link" class="size-32 shrink-0 rounded-md border border-stone-200 bg-white p-1"/>
+					<img src={ fmt.Sprintf("/formulieren/beheer/%d/qr.png", view.Form.ID) } alt="QR-code van de invul-link" class="size-32 shrink-0 rounded-md border border-stone-200 bg-white p-1" decoding="async" loading="lazy" />
 				</div>
 			</section>
 		}
@@ -162,7 +162,7 @@ templ AdminFormEditor(view AdminFormEditorView) {
 			<form id="form-delete-form" method="post" action={ fmt.Sprintf("/formulieren/beheer/%d/delete", view.Form.ID) } class="hidden" onsubmit="return confirm('Weet je zeker dat je dit formulier en alle reacties wilt verwijderen?')"></form>
 		}
 	</div>
-	<script src="/static/script/form-builder.js"></script>
+	<script src="/static/script/form-builder.js" defer></script>
 }
 
 templ AdminFormResponses(view AdminFormResponsesView) {

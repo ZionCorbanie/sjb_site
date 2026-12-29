@@ -94,6 +94,11 @@ func main() {
 	if err := sitehandlers.MigrateLegacyUploads("static/uploads"); err != nil {
 		logger.Warn("Bestaande uploads migreren naar de mediaopslag mislukt", slog.Any("err", err))
 	}
+	if optimized, err := sitehandlers.OptimizeUploadedImages(); err != nil {
+		logger.Warn("Bestaande uploadafbeeldingen optimaliseren mislukt", slog.Any("err", err))
+	} else if optimized > 0 {
+		logger.Info("Bestaande uploadafbeeldingen geoptimaliseerd", slog.Int("count", optimized))
+	}
 
 	if development {
 		if err := database.SeedDev(db, passwordHash); err != nil {

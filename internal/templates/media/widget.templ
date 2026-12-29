@@ -36,7 +36,7 @@ templ PhotoWidget(view PhotoWidgetView) {
 				hx-swap="innerHTML"
 				aria-label={ "Open foto uit " + view.AlbumName }
 			>
-				<img src={ view.ThumbnailURL } alt={ "Foto uit " + view.AlbumName } class="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"/>
+				<img src={ view.ThumbnailURL } alt={ "Foto uit " + view.AlbumName } class="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" decoding="async" />
 				<span class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20">
 					<span class="flex size-10 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100">
 						<span class="size-6 icon-[material-symbols-light--zoom-in-rounded]" aria-hidden="true"></span>

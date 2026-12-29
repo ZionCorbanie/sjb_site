@@ -55,8 +55,7 @@ templ GroupEdit(group *store.Group, members []store.GroupUser) {
 								id="group-edit-image-preview"
 								src={ image }
 								class="h-full w-full object-cover object-center transition-opacity group-hover:opacity-85"
-								alt={ fmt.Sprintf("Afbeelding van %s", group.Name) }
-							/>
+								alt={ fmt.Sprintf("Afbeelding van %s", group.Name) } decoding="async" />
 						</div>
 						<p class="mt-1 text-xs text-neutral-500">Klik om een afbeelding te kiezen.</p>
 					</label>

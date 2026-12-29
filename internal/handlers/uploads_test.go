@@ -453,6 +453,56 @@ func TestMigrateProfileImagesRollsBackWhenDatabaseUpdateFails(t *testing.T) {
 	}
 }
 
+func TestOptimizeUploadedImagesConvertsLargeLegacyPNGAndServesCorrectType(t *testing.T) {
+	uploadsDir, _ := configureTestUploadRoots(t)
+	legacyPath := filepath.Join(uploadsDir, "promo", "legacy.png")
+	if err := os.MkdirAll(filepath.Dir(legacyPath), 0o755); err != nil {
+		t.Fatalf("mkdir promo: %v", err)
+	}
+	if err := os.WriteFile(legacyPath, testPNGBytes(t, 2400, 1200, color.RGBA{R: 30, G: 100, B: 180, A: 255}), 0o644); err != nil {
+		t.Fatalf("write legacy png: %v", err)
+	}
+	profilePath := filepath.Join(uploadsDir, "user", "legacy.png")
+	if err := os.MkdirAll(filepath.Dir(profilePath), 0o755); err != nil {
+		t.Fatalf("mkdir user: %v", err)
+	}
+	profileData := testPNGBytes(t, 2400, 1200, color.RGBA{R: 200, G: 30, B: 40, A: 255})
+	if err := os.WriteFile(profilePath, profileData, 0o644); err != nil {
+		t.Fatalf("write profile png: %v", err)
+	}
+
+	optimized, err := OptimizeUploadedImages()
+	if err != nil {
+		t.Fatalf("OptimizeUploadedImages: %v", err)
+	}
+	if optimized != 1 {
+		t.Fatalf("optimized = %d, want 1", optimized)
+	}
+	data, err := os.ReadFile(legacyPath)
+	if err != nil {
+		t.Fatalf("read optimized image: %v", err)
+	}
+	config, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || format != "jpeg" || config.Width != 1600 || config.Height != 800 {
+		t.Fatalf("optimized config = %+v format=%q err=%v, want 1600x800 jpeg", config, format, err)
+	}
+	if profileAfter, err := os.ReadFile(profilePath); err != nil || !bytes.Equal(profileAfter, profileData) {
+		t.Fatalf("profile upload should be handled by profile migration, not optimized here: %v", err)
+	}
+	if again, err := OptimizeUploadedImages(); err != nil || again != 0 {
+		t.Fatalf("second optimization = %d, %v; want 0, nil", again, err)
+	}
+
+	rec := httptest.NewRecorder()
+	UploadedFileHandler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/static/uploads/promo/legacy.png", nil))
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/jpeg" {
+		t.Fatalf("optimized upload response status=%d Content-Type=%q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "public, max-age=86400" {
+		t.Fatalf("Cache-Control = %q, want public, max-age=86400", got)
+	}
+}
+
 func TestMigrateLegacyUploadsAndServeFallback(t *testing.T) {
 	uploadsDir, legacyDir := configureTestUploadRoots(t)
 	writeFile := func(path, content string) {

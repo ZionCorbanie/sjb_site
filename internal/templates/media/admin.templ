@@ -45,7 +45,7 @@ templ AdminAlbums(view AdminAlbumsView) {
 				for _, item := range view.Albums {
 					<div class="flex flex-col gap-4 rounded-md border border-stone-200 p-4 sm:flex-row">
 						<div class="h-28 w-full shrink-0 overflow-hidden rounded-md bg-stone-100 sm:w-44">
-							<img src={ ThumbnailOrDefault(item.ThumbnailURL) } alt={ fmt.Sprintf("Thumbnail van %s", item.Album.Name) } class="h-full w-full object-cover"/>
+							<img src={ ThumbnailOrDefault(item.ThumbnailURL) } alt={ fmt.Sprintf("Thumbnail van %s", item.Album.Name) } class="h-full w-full object-cover" decoding="async" loading="lazy" />
 						</div>
 						<div class="min-w-0 flex-1">
 							<div class="flex flex-wrap items-center gap-2">
@@ -204,7 +204,7 @@ templ AdminAlbumForm(view AdminAlbumFormView) {
 						<div class={ "group relative overflow-hidden rounded-xl border bg-white shadow-sm transition-shadow w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)]", templ.KV("border-red-500 shadow-md ring-2 ring-red-200", file.IsThumbnail), templ.KV("border-stone-200", !file.IsThumbnail) }>
 							<div class="relative aspect-video w-full overflow-hidden bg-stone-100">
 								<button type="button" class="block h-full w-full cursor-pointer" hx-get={ file.ViewerURL } hx-target="#media-viewer" hx-swap="innerHTML" aria-label={ fmt.Sprintf("Open %s", file.Name) }>
-									<img src={ ThumbnailOrDefault(file.ThumbnailURL) } alt={ file.Name } class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy"/>
+									<img src={ ThumbnailOrDefault(file.ThumbnailURL) } alt={ file.Name } class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" decoding="async" />
 								</button>
 								if file.IsVideo {
 									<span class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20">

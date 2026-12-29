@@ -1,7 +1,6 @@
 package main
 
 import (
-	"net/http"
 	"time"
 
 	beerdomain "sjb_site/internal/beer"
@@ -29,6 +28,7 @@ import (
 	"sjb_site/internal/turnstile"
 
 	"github.com/go-chi/chi/v5"
+	chimiddleware "github.com/go-chi/chi/v5/middleware"
 )
 
 // routerDeps carries everything the route registrations need.
@@ -54,8 +54,9 @@ type routerDeps struct {
 // public (extern), authentication, member (lid) and admin.
 func newRouter(d routerDeps) chi.Router {
 	r := chi.NewRouter()
+	r.Use(chimiddleware.Compress(5))
 	r.Handle("/static/uploads/*", handlers.UploadedFileHandler())
-	r.Handle("/static/*", http.StripPrefix("/static/", http.FileServer(http.Dir("./static"))))
+	r.Handle("/static/*", handlers.StaticFileHandler("./static"))
 
 	r.Group(func(r chi.Router) {
 		r.Use(

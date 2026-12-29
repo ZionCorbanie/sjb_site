@@ -28,7 +28,7 @@ templ GroupCard(group store.Group, dimmed bool) {
 			if dimmed {
 				<div class="absolute z-10 size-full bg-stone-400/50"></div>
 			}
-			<img class="h-full w-full transform object-cover transition-transform duration-400 group-hover:scale-125" src={ group.Image } alt={ fmt.Sprintf("Foto van %s", group.Name) }/>
+			<img class="h-full w-full transform object-cover transition-transform duration-400 group-hover:scale-125" src={ group.Image } alt={ fmt.Sprintf("Foto van %s", group.Name) } decoding="async" loading="lazy" />
 		</div>
 		<div class="text-center text-wrap">{ group.Name }</div>
 	</a>

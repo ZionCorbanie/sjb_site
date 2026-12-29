@@ -35,7 +35,7 @@ templ Sjaarsch(daily *store.DailySjaarsch) {
 			<div class="text-xl font-semibold tracking-tight text-red-700">Sjaarsch van de dag</div>
 			<div class="mt-2 flex flex-col items-center justify-center">
 				<div class="size-40 overflow-hidden rounded-full">
-					<img class="h-full w-full transform object-cover transition-transform duration-300 group-hover:scale-120" src={ image } alt={ "Foto van " + name }/>
+					<img class="h-full w-full transform object-cover transition-transform duration-300 group-hover:scale-120" src={ image } alt={ "Foto van " + name } decoding="async" />
 				</div>
 				<div class="text-center text-red-600  group-hover:underline">{ name }</div>
 				if jaarclub != nil && jaarclub.Name != "" {

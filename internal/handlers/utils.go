@@ -19,12 +19,16 @@ func IsHTMX(r *http.Request) bool {
 }
 
 func RenderTemplate(w http.ResponseWriter, r *http.Request, c templ.Component) {
+	if w.Header().Get("Content-Type") == "" {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	}
 	if err := c.Render(r.Context(), w); err != nil {
 		http.Error(w, "Error rendering template", http.StatusInternalServerError)
 	}
 }
 
 func RenderStatusTemplate(w http.ResponseWriter, r *http.Request, status int, c templ.Component) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	RenderTemplate(w, r, c)
 }

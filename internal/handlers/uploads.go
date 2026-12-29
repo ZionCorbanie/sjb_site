@@ -12,6 +12,7 @@ import (
 	"io"
 	"io/fs"
 	"math"
+	"mime"
 	"mime/multipart"
 	"net/http"
 	"os"
@@ -569,6 +570,115 @@ func MigrateLegacyUploads(legacyDir string) error {
 	})
 }
 
+// OptimizeUploadedImages converts legacy uploaded images outside user profiles
+// in place to web-friendly JPEG files. New uploads are already processed when
+// saved; this catches older files that predate that processing. User profile
+// pictures are handled separately by MigrateProfileImages.
+func OptimizeUploadedImages() (int, error) {
+	root := configuredUploadsRoot()
+	optimized := 0
+	var errs []error
+	err := filepath.WalkDir(root, func(current string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if current == root {
+			return nil
+		}
+		rel, err := filepath.Rel(root, current)
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if rel == "user" || strings.HasPrefix(entry.Name(), ".") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if entry.Type()&os.ModeSymlink != 0 || !entry.Type().IsRegular() {
+			return nil
+		}
+		switch strings.ToLower(filepath.Ext(entry.Name())) {
+		case ".jpg", ".jpeg", ".png", ".webp":
+		default:
+			return nil
+		}
+		changed, err := optimizeUploadedImageFile(current)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", rel, err))
+			return nil
+		}
+		if changed {
+			optimized++
+		}
+		return nil
+	})
+	if err != nil {
+		errs = append(errs, err)
+	}
+	return optimized, errors.Join(errs...)
+}
+
+func optimizeUploadedImageFile(filename string) (bool, error) {
+	info, err := os.Stat(filename)
+	if err != nil {
+		return false, err
+	}
+	data, err := os.ReadFile(filename)
+	if err != nil {
+		return false, err
+	}
+	config, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || config.Width <= 0 || config.Height <= 0 {
+		return false, nil
+	}
+	maxDimension := max(config.Width, config.Height)
+	if format == "jpeg" && maxDimension <= uploadImageMaxDimension {
+		return false, nil
+	}
+	if maxDimension <= uploadImageMaxDimension && len(data) <= 300<<10 {
+		return false, nil
+	}
+	encoded, err := encodeUploadJPEG(data, uploadImageMaxDimension)
+	if err != nil {
+		return false, err
+	}
+	if len(encoded) >= len(data) && maxDimension <= uploadImageMaxDimension {
+		return false, nil
+	}
+	return true, replaceUploadFile(filename, encoded, info.Mode().Perm())
+}
+
+func replaceUploadFile(filename string, data []byte, mode fs.FileMode) error {
+	temp, err := os.CreateTemp(filepath.Dir(filename), ".optimize-*.tmp")
+	if err != nil {
+		return err
+	}
+	tempPath := temp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tempPath)
+		}
+	}()
+	if _, err := temp.Write(data); err != nil {
+		_ = temp.Close()
+		return err
+	}
+	if err := temp.Chmod(mode); err != nil {
+		_ = temp.Close()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tempPath, filename); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
+}
+
 func copyUploadFile(source string, destination string, entry fs.DirEntry) error {
 	src, err := os.Open(source)
 	if err != nil {
@@ -642,9 +752,25 @@ func UploadedFileHandler() http.Handler {
 			if err != nil {
 				continue
 			}
-			w.Header().Del("Content-Type")
+			head := make([]byte, 512)
+			read, readErr := file.Read(head)
+			if readErr != nil && !errors.Is(readErr, io.EOF) {
+				file.Close()
+				continue
+			}
+			contentType := http.DetectContentType(head[:read])
+			if !strings.HasPrefix(contentType, "image/") && !strings.HasPrefix(contentType, "video/") {
+				if byExtension := mime.TypeByExtension(strings.ToLower(filepath.Ext(info.Name()))); byExtension != "" {
+					contentType = byExtension
+				}
+			}
+			if _, err := file.Seek(0, io.SeekStart); err != nil {
+				file.Close()
+				continue
+			}
+			w.Header().Set("Content-Type", contentType)
 			w.Header().Set("X-Content-Type-Options", "nosniff")
-			w.Header().Set("Cache-Control", "public, max-age=3600")
+			w.Header().Set("Cache-Control", "public, max-age=86400")
 			http.ServeContent(w, r, info.Name(), info.ModTime(), file)
 			file.Close()
 			return

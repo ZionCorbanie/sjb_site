@@ -8,18 +8,14 @@ templ documentHead(title string) {
 		<title>{ title }</title>
 		<meta charset="UTF-8"/>
 		<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-		<script src="/static/script/htmx.min.js"></script>
-		<script src="/static/script/response-targets.min.js"></script>
+		<script src="/static/script/htmx.min.js" defer></script>
+		<script src="/static/script/response-targets.min.js" defer></script>
 		<link rel="icon" type="image/x-icon" href="/static/img/favicon.ico"/>
-		<script src="/static/script/ui.js"></script>
-		<script src="/static/script/popup.js"></script>
-		<script src="/static/script/sweetalert2.min.js"></script>
-		<script src="/static/script/alert.js"></script>
-		<script src="/static/script/afschrijfmap.js"></script>
-		<script src="/static/script/prikbord.js"></script>
-		<script src="/static/script/music.js"></script>
-		<script src="/static/script/leaflet.js"></script>
-		<script src="/static/script/woonkaart.js"></script>
+		<script src="/static/script/ui.js" defer></script>
+		<script src="/static/script/popup.js" defer></script>
+		<script src="/static/script/sweetalert2.min.js" defer></script>
+		<script src="/static/script/alert.js" defer></script>
+		<script src="/static/script/afschrijfmap.js" defer></script>
 		<link rel="stylesheet" href="/static/css/sweetalert2.min.css"/>
 		<link rel="stylesheet" href="/static/css/leaflet.css"/>
 
@@ -64,7 +60,7 @@ templ ContentLayout(title string, subtitle string, banner string) {
 			<div class="flex w-full max-w-6xl flex-grow flex-col lg:mt-4">
 				<div class="bg-primary shadow-xl lg:rounded-b-lg">
 					<div class="relative h-56 w-full overflow-hidden md:h-72">
-						<img class="h-full w-full object-cover" src={ banner } alt={ title }/>
+						<img class="h-full w-full object-cover" src={ banner } alt={ title } decoding="async" fetchpriority="high" />
 						<div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
 						<div class="absolute bottom-0 left-0 p-5 md:p-7">
 							<h1 class="text-3xl font-semibold tracking-tight text-white drop-shadow md:text-4xl">{ title }</h1>
@@ -99,7 +95,7 @@ templ BannerLayout(contents templ.Component, banner string, title string) {
 			<div class="no-scrollbar flex w-full max-w-6xl flex-grow flex-col justify-between overflow-y-auto">
 				<div class="bg-primary shadow-xl lg:rounded-b-lg">
 					<div class="h-80 w-full">
-						<img class="h-full w-full object-cover" src={ banner } alt="banner"/>
+						<img class="h-full w-full object-cover" src={ banner } alt="banner" decoding="async" fetchpriority="high" />
 					</div>
 					<h1 class="p-3 pl-5 text-2xl font-semibold tracking-tight text-red-700">{ title }</h1>
 				</div>
