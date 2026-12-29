@@ -167,6 +167,30 @@ func groupMemberSectionCountLabel(status string, count int) string {
 	}
 }
 
+func groupFunctionBadge(function string) (string, string) {
+	switch function {
+	case "voorzitter":
+		return "icon-[material-symbols-light--gavel]", "Voorzitter"
+	case "secretaris":
+		return "icon-[material-symbols-light--edit-rounded]", "Secretaris"
+	case "penningmeester":
+		return "icon-[material-symbols-light--euro-rounded]", "Penningmeester"
+	default:
+		return "", ""
+	}
+}
+
+func groupMemberRoleLabel(member store.GroupUser) string {
+	parts := make([]string, 0, 2)
+	if function := strings.TrimSpace(member.Function); function != "" {
+		parts = append(parts, function)
+	}
+	if title := strings.TrimSpace(member.Title); title != "" {
+		parts = append(parts, title)
+	}
+	return strings.Join(parts, ", ")
+}
+
 func groupMemberAvatarClass(status string, baseClass string) string {
 	switch status {
 	case "meeloper":

@@ -424,7 +424,6 @@ func (h *GroupHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 		GroupID: group.ID,
 		UserID:  uint(userID),
 		Status:  "lid",
-		Title:   "Lid",
 	}
 	if err := h.groupUserStore.CreateGroupUser(member); err != nil {
 		http.Error(w, "Error adding group member", http.StatusInternalServerError)

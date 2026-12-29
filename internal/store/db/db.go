@@ -80,8 +80,20 @@ func MustOpen(dbName string) *gorm.DB {
 	if err := migrateBeerAccountDebtorIndex(db); err != nil {
 		panic(err)
 	}
+	if err := migrateDefaultGroupMemberTitles(db); err != nil {
+		panic(err)
+	}
 
 	return db
+}
+
+// migrateDefaultGroupMemberTitles clears legacy titles that merely repeated a
+// member's status ("Lid", "Oud-lid", "Meeloper"). Personal titles are optional
+// and should start empty for regular memberships.
+func migrateDefaultGroupMemberTitles(db *gorm.DB) error {
+	return db.Model(&store.GroupUser{}).
+		Where("LOWER(TRIM(title)) IN ?", []string{"lid", "oud-lid", "oudlid", "oud lid", "meeloper"}).
+		Update("title", "").Error
 }
 
 // migrateLegacyDownloads converts the former downloads schema (sections ->

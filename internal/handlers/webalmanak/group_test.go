@@ -508,7 +508,6 @@ func TestGroupShowUsesChairRoleForEditLink(t *testing.T) {
 			GroupID: 5,
 			UserID:  8,
 			Status:  "lid",
-			Title:   "Lid",
 			User:    store.User{ID: 8, FirstName: "Daan", LastName: "Visser", Username: "daan.visser", Image: "/static/img/placeholder-150x150.png"},
 		},
 	}}
@@ -618,7 +617,7 @@ func TestGroupMemberManagementByChairAndActivityLogging(t *testing.T) {
 		t.Fatalf("expected 1 created member, got %d", len(groupUserStore.created))
 	}
 	created := groupUserStore.created[0]
-	if created.GroupID != 5 || created.UserID != 8 || created.Status != "lid" || created.Title != "Lid" {
+	if created.GroupID != 5 || created.UserID != 8 || created.Status != "lid" || created.Title != "" {
 		t.Fatalf("unexpected created member: %+v", created)
 	}
 	if !strings.Contains(addRec.Header().Get("HX-Trigger"), "Lid toegevoegd") {

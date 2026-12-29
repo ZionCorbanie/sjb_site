@@ -306,6 +306,58 @@ func TestAdminGroupUserResultsAndChairGroupEditRenderForms(t *testing.T) {
 	}
 }
 
+func TestGroupMemberRoleLabel(t *testing.T) {
+	cases := []struct {
+		member store.GroupUser
+		want   string
+	}{
+		{store.GroupUser{Function: "voorzitter"}, "voorzitter"},
+		{store.GroupUser{Function: "voorzitter", Title: "Voorzitter"}, "voorzitter, Voorzitter"},
+		{store.GroupUser{Title: "Commissaris"}, "Commissaris"},
+		{store.GroupUser{}, ""},
+	}
+	for _, tc := range cases {
+		if got := groupMemberRoleLabel(tc.member); got != tc.want {
+			t.Fatalf("groupMemberRoleLabel(%+v) = %q, want %q", tc.member, got, tc.want)
+		}
+	}
+}
+
+func TestPublicGroupPageShowsFunctionBadges(t *testing.T) {
+	group := &store.Group{ID: 5, Name: "Activiteitencommissie", GroupType: "commissie", StartDate: time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)}
+	members := []store.GroupUser{
+		{GroupID: 5, UserID: 7, Status: "lid", Function: "voorzitter", User: store.User{ID: 7, FirstName: "Emma", LastName: "Smit", Image: "/static/uploads/user/emma.jpg"}},
+		{GroupID: 5, UserID: 8, Status: "lid", Function: "secretaris", User: store.User{ID: 8, FirstName: "Daan", LastName: "Visser", Image: "/static/uploads/user/daan.jpg"}},
+		{GroupID: 5, UserID: 9, Status: "lid", Function: "penningmeester", User: store.User{ID: 9, FirstName: "Lotte", LastName: "de Vries", Image: "/static/uploads/user/lotte.jpg"}},
+		{GroupID: 5, UserID: 10, Status: "lid", Title: "", User: store.User{ID: 10, FirstName: "Sanne", LastName: "Bakker", Image: "/static/uploads/user/sanne.jpg"}},
+	}
+
+	body := templatetest.Render(t, Group(group, &members, false))
+	for _, want := range []string{
+		"icon-[material-symbols-light--gavel]",
+		`title="Voorzitter"`,
+		"icon-[material-symbols-light--edit-rounded]",
+		`title="Secretaris"`,
+		"icon-[material-symbols-light--euro-rounded]",
+		`title="Penningmeester"`,
+		"absolute bottom-0.5 right-0.5",
+		"rounded-full border-2 border-white bg-red-600",
+		"Emma Smit",
+		"Daan Visser",
+		"Lotte de Vries",
+		"Sanne Bakker",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in public group page, got %s", want, body)
+		}
+	}
+	for _, unwanted := range []string{"<div>Lid</div>", "<div>Oud-lid</div>", "<div>Meeloper</div>"} {
+		if strings.Contains(body, unwanted) {
+			t.Fatalf("did not expect default status label %q as personal title", unwanted)
+		}
+	}
+}
+
 func TestGroupMemberSectionsRenderTintsAndBulkSave(t *testing.T) {
 	group := &store.Group{ID: 5, Name: "Activiteitencommissie", GroupType: "commissie", StartDate: time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)}
 	members := []store.GroupUser{
