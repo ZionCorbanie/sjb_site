@@ -27,6 +27,10 @@ import (
 * used to determine what assets to load
  */
 
+// mediaRoot is relative to the process working directory. In the containers
+// the working directory is /app, so media is always stored in /app/media.
+const mediaRoot = "./media"
+
 func init() {
 	os.Setenv("env", os.Getenv("ENVIRONMENT"))
 }
@@ -73,7 +77,7 @@ func main() {
 
 	db := database.MustOpen(cfg.DatabaseName)
 	passwordHash := passwordhash.NewHPasswordHash()
-	mediaService, err := mediafiles.NewService(cfg.MediaRoot)
+	mediaService, err := mediafiles.NewService(mediaRoot)
 	if err != nil {
 		logger.Error("Mediacatalogus-configuratie is ongeldig", slog.Any("err", err))
 		os.Exit(1)
@@ -82,7 +86,7 @@ func main() {
 		logger.Error("Mediacatalogus-indeling voorbereiden mislukt", slog.Any("err", err))
 		os.Exit(1)
 	}
-	uploadsRoot := filepath.Join(cfg.MediaRoot, mediafiles.UploadsDirectory)
+	uploadsRoot := filepath.Join(mediaRoot, mediafiles.UploadsDirectory)
 	if err := sitehandlers.ConfigureUploadsRoot(uploadsRoot); err != nil {
 		logger.Error("Uploadmap in de mediaopslag voorbereiden mislukt", slog.Any("err", err))
 		os.Exit(1)

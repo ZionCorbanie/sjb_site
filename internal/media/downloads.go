@@ -44,7 +44,7 @@ func validateDownloadFilename(filename string) (string, error) {
 	return validateUploadFilename(filename, downloadExtensions, ErrInvalidDownload)
 }
 
-// SaveDownloadFile stores an uploaded document below MEDIA_ROOT/downloads/
+// SaveDownloadFile stores an uploaded document below the media root in downloads/
 // without overwriting an existing file. Only supported document extensions
 // are accepted.
 func (s *Service) SaveDownloadFile(originalName string, src io.Reader, maxBytes int64) (string, int64, error) {
@@ -59,7 +59,7 @@ func (s *Service) SaveDownloadFile(originalName string, src io.Reader, maxBytes 
 }
 
 // OpenDownloadFile opens a stored downloadable document safely below
-// MEDIA_ROOT/downloads/.
+// the media root in downloads/.
 func (s *Service) OpenDownloadFile(filename string) (*os.File, os.FileInfo, error) {
 	if _, err := validateDownloadFilename(filename); err != nil {
 		return nil, nil, err

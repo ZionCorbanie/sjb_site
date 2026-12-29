@@ -86,7 +86,7 @@ type Service struct {
 func NewService(root string) (*Service, error) {
 	root = strings.TrimSpace(root)
 	if root == "" {
-		return nil, errors.New("MEDIA_ROOT ontbreekt")
+		return nil, errors.New("mediamap ontbreekt")
 	}
 	abs, err := filepath.Abs(root)
 	if err != nil {
@@ -128,7 +128,7 @@ func FileKind(filename string) (string, bool) {
 
 // NormalizeDirectory converts a relative (or legacy absolute) path to a clean
 // slash-separated directory path relative to the albums directory below
-// MEDIA_ROOT.
+// the configured media root.
 func (s *Service) NormalizeDirectory(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {

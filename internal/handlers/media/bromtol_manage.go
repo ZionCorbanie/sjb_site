@@ -182,9 +182,9 @@ func bromtolSaveError(err error) (int, string) {
 	case errors.Is(err, mediafiles.ErrPDFTooLarge):
 		return http.StatusBadRequest, "De PDF is te groot (maximaal 512 MB)."
 	case errors.Is(err, fs.ErrPermission):
-		return http.StatusInternalServerError, "De mediaopslag is niet schrijfbaar. Controleer de rechten van MEDIA_ROOT."
+		return http.StatusInternalServerError, "De mediaopslag is niet schrijfbaar. Controleer de rechten van de mediaopslag."
 	case errors.Is(err, fs.ErrNotExist):
-		return http.StatusInternalServerError, "De mediacatalogus is niet gevonden of niet leesbaar. Controleer MEDIA_ROOT en de mediaopslag."
+		return http.StatusInternalServerError, "De mediacatalogus is niet gevonden of niet leesbaar. Controleer de mediaopslag."
 	default:
 		slog.Error("Bromtol-PDF verwerken mislukt", slog.Any("err", err))
 		return http.StatusInternalServerError, "De Bromtol kon niet worden verwerkt."

@@ -15,8 +15,6 @@ services:
     restart: unless-stopped
     env_file:
       - .env
-    environment:
-      MEDIA_ROOT: /app/media
     volumes:
       - ../static/uploads:/app/static/uploads
       - ${MEDIA_HOST_PATH:-../media}:/app/media

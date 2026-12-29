@@ -14,7 +14,7 @@ type MusicSection struct {
 
 // MusicTrack is an audio file directly below a music section. Name is optional;
 // when empty, OriginalName is shown to members. Filename is the stored filename
-// below MEDIA_ROOT/muziek/.
+// below the media root in muziek/.
 type MusicTrack struct {
 	ID           uint      `gorm:"primaryKey" json:"id"`
 	SectionID    uint      `gorm:"not null;index" json:"section_id"`

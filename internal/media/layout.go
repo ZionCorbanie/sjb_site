@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	// AlbumsDirectory is the directory below MEDIA_ROOT containing all photo
+	// AlbumsDirectory is the directory below the media root containing all photo
 	// and video album directories.
 	AlbumsDirectory = "albums"
 
@@ -24,7 +24,7 @@ const (
 	MusicDirectory = "muziek"
 
 	// UploadsDirectory contains user-uploaded images (profiles, groups, posts,
-	// promotions) below MEDIA_ROOT.
+	// promotions) below the media root.
 	UploadsDirectory = "uploads"
 )
 

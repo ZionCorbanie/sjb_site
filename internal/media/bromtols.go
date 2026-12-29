@@ -64,7 +64,7 @@ func validateBromtolThumbnailName(filename string) error {
 	return nil
 }
 
-// SaveBromtolPDF validates and stores a PDF below MEDIA_ROOT/bromtols/. Only
+// SaveBromtolPDF validates and stores a PDF below the media root in bromtols/. Only
 // files starting with the %PDF- signature are accepted. Existing files are
 // never overwritten.
 func (s *Service) SaveBromtolPDF(originalName string, src io.Reader, maxBytes int64) (string, error) {

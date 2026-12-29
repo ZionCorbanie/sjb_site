@@ -3,7 +3,7 @@ package store
 import "time"
 
 // Bromtol is one published issue of the association magazine "De Bromtol".
-// Filename is stored relative to the bromtols directory below MEDIA_ROOT and
+// Filename is stored relative to the bromtols directory below the media root and
 // Thumbnail is the generated first-page JPEG in its thumbnails subdirectory.
 type Bromtol struct {
 	ID        uint      `gorm:"primaryKey" json:"id"`

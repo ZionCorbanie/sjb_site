@@ -43,8 +43,6 @@ type Config struct {
 	TurnstileSiteKey   string `env:"TURNSTILE_SITE_KEY"`
 	TurnstileSecretKey string `env:"TURNSTILE_SECRET_KEY"`
 
-	// MediaRoot is the mounted storage directory containing album directories.
-	MediaRoot         string        `env:"MEDIA_ROOT" default:"./media"`
 	MediaScanInterval time.Duration `env:"MEDIA_SCAN_INTERVAL" default:"5m"`
 
 	// OpenStreetMap Nominatim is used to geocode member and house addresses for
@@ -75,7 +73,6 @@ func loadConfig() (*Config, error) {
 		AppBaseURL:         envString("APP_BASE_URL", ""),
 		TurnstileSiteKey:   envString("TURNSTILE_SITE_KEY", ""),
 		TurnstileSecretKey: envString("TURNSTILE_SECRET_KEY", ""),
-		MediaRoot:          envString("MEDIA_ROOT", "./media"),
 		NominatimURL:       envString("NOMINATIM_URL", "https://nominatim.openstreetmap.org"),
 		NominatimUserAgent: envString("NOMINATIM_USER_AGENT", "SintJansbrugWoonkaart/1.0 (https://www.sintjansbrug.nl)"),
 		NominatimCity:      envString("NOMINATIM_CITY", "Delft"),

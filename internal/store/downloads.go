@@ -13,7 +13,7 @@ type DownloadSection struct {
 }
 
 // DownloadItem is a downloadable document directly below a download section.
-// Filename is the stored filename below MEDIA_ROOT/downloads/; OriginalName
+// Filename is the stored filename below the media root in downloads/; OriginalName
 // is the document name shown to members and used when downloading the file.
 type DownloadItem struct {
 	ID           uint      `gorm:"primaryKey" json:"id"`

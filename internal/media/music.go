@@ -64,7 +64,7 @@ func validateMusicFilename(filename string) (string, error) {
 	return validateUploadFilename(filename, musicExtensions, ErrInvalidMusic)
 }
 
-// SaveMusicFile stores an uploaded audio file below MEDIA_ROOT/muziek/
+// SaveMusicFile stores an uploaded audio file below the media root in muziek/
 // without overwriting an existing file. Only supported audio extensions are
 // accepted.
 func (s *Service) SaveMusicFile(originalName string, src io.Reader, maxBytes int64) (string, int64, error) {
@@ -78,7 +78,7 @@ func (s *Service) SaveMusicFile(originalName string, src io.Reader, maxBytes int
 	return saveStoredFile(dir, originalName, musicExtensions, maxBytes, ErrInvalidMusic, ErrMusicTooLarge, "muziek", "audiobestand", src)
 }
 
-// OpenMusicFile opens a stored audio file safely below MEDIA_ROOT/muziek/.
+// OpenMusicFile opens a stored audio file safely below the media root in muziek/.
 func (s *Service) OpenMusicFile(filename string) (*os.File, os.FileInfo, error) {
 	if _, err := validateMusicFilename(filename); err != nil {
 		return nil, nil, err

@@ -12,8 +12,6 @@ services:
       # /app/media valt onder deze projectbind-mount en is op de host zichtbaar als ./media.
       - ..:/app
       - /app/node_modules
-    environment:
-      MEDIA_ROOT: /app/media
     env_file:
       - ./.env
     depends_on:

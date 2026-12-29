@@ -59,7 +59,7 @@ var (
 )
 
 // ConfigureUploadsRoot sets the persistent directory for user-uploaded images.
-// It is normally MEDIA_ROOT/uploads; the public URL remains /static/uploads/.
+// It is normally the uploads directory in the media root; the public URL remains /static/uploads/.
 func ConfigureUploadsRoot(root string) error {
 	root = strings.TrimSpace(root)
 	if root == "" {
@@ -501,7 +501,7 @@ func RemoveUploadedImage(imagePath string, uploadDir string) {
 }
 
 // MigrateLegacyUploads copies files from the old static/uploads directory into
-// the configured uploads root (normally MEDIA_ROOT/uploads). Existing files in
+// the configured uploads root (normally the uploads directory in the media root). Existing files in
 // the destination are never overwritten. The legacy directory stays available
 // as a read-only fallback for files that have not been migrated yet.
 func MigrateLegacyUploads(legacyDir string) error {

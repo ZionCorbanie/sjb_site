@@ -48,7 +48,7 @@ func TestLoadConfigReadsOverridesAndRejectsInvalidValues(t *testing.T) {
 	if cfg.TurnstileSiteKey != "site-key" || cfg.TurnstileSecretKey != "secret-key" {
 		t.Fatalf("unexpected turnstile config: site=%q secret=%q", cfg.TurnstileSiteKey, cfg.TurnstileSecretKey)
 	}
-	if !cfg.BeerSyncEnabled || cfg.POSAppName != "SintJansbrug" || cfg.MediaRoot != "./media" {
+	if !cfg.BeerSyncEnabled || cfg.POSAppName != "SintJansbrug" {
 		t.Fatalf("unexpected config defaults: %+v", cfg)
 	}
 

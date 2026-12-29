@@ -76,7 +76,7 @@ func (h *ManageHandler) availableDirectories() ([]string, string) {
 	directories, err := h.files.ListDirectories()
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrInvalid) {
-			return []string{}, "De mediacatalogus is niet gevonden of niet leesbaar. Controleer MEDIA_ROOT en de mediaopslag."
+			return []string{}, "De mediacatalogus is niet gevonden of niet leesbaar. Controleer de mediaopslag."
 		}
 		slog.Error("Mediacatalogus lezen mislukt", slog.Any("err", err))
 		return []string{}, "De mediacatalogus kon niet worden gelezen."
@@ -234,7 +234,7 @@ func fileUploadErrorMessage(err error) (string, bool) {
 	case errors.Is(err, mediafiles.ErrFileTooLarge):
 		return "Het bestand is te groot (maximaal 2 GB per upload).", true
 	case errors.Is(err, fs.ErrPermission):
-		return "De mediaopslag is niet schrijfbaar. Controleer de rechten van MEDIA_ROOT.", false
+		return "De mediaopslag is niet schrijfbaar. Controleer de rechten van de mediaopslag.", false
 	case errors.Is(err, fs.ErrNotExist), errors.Is(err, mediafiles.ErrInvalidPath):
 		return "De map van dit album is niet beschikbaar.", true
 	default:
@@ -587,9 +587,9 @@ func uploadErrorMessage(err error) (string, bool) {
 	case errors.Is(err, mediafiles.ErrArchiveNoMedia):
 		return "De zip bevat geen ondersteunde foto's of video's.", true
 	case errors.Is(err, fs.ErrPermission):
-		return "De mediaopslag is niet schrijfbaar. Controleer de rechten van MEDIA_ROOT.", false
+		return "De mediaopslag is niet schrijfbaar. Controleer de rechten van de mediaopslag.", false
 	case errors.Is(err, fs.ErrNotExist):
-		return "De mediacatalogus is niet gevonden of niet leesbaar. Controleer MEDIA_ROOT en de mediaopslag.", false
+		return "De mediacatalogus is niet gevonden of niet leesbaar. Controleer de mediaopslag.", false
 	default:
 		slog.Error("Media-album uploaden mislukt", slog.Any("err", err))
 		return "Het album kon niet worden geüpload.", false
@@ -872,7 +872,7 @@ func (h *ManageHandler) DeleteFile(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, fs.ErrNotExist):
 			h.renderEditMessage(w, r, *album, http.StatusBadRequest, "Het gekozen bestand bestaat niet (meer) in dit album.")
 		case errors.Is(err, fs.ErrPermission), errors.Is(err, mediafiles.ErrInvalidPath):
-			h.renderEditMessage(w, r, *album, http.StatusInternalServerError, "De mediaopslag is niet schrijfbaar. Controleer de rechten van MEDIA_ROOT.")
+			h.renderEditMessage(w, r, *album, http.StatusInternalServerError, "De mediaopslag is niet schrijfbaar. Controleer de rechten van de mediaopslag.")
 		default:
 			slog.Error("Mediabestand verwijderen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
 			h.renderEditMessage(w, r, *album, http.StatusInternalServerError, "Het mediabestand kon niet worden verwijderd.")
@@ -997,7 +997,7 @@ func (h *ManageHandler) RenameFile(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, fs.ErrNotExist):
 			h.renderEditMessage(w, r, *album, http.StatusBadRequest, "Het gekozen bestand bestaat niet (meer) in dit album.")
 		case errors.Is(err, fs.ErrPermission), errors.Is(err, mediafiles.ErrInvalidPath):
-			h.renderEditMessage(w, r, *album, http.StatusInternalServerError, "De mediaopslag is niet schrijfbaar. Controleer de rechten van MEDIA_ROOT.")
+			h.renderEditMessage(w, r, *album, http.StatusInternalServerError, "De mediaopslag is niet schrijfbaar. Controleer de rechten van de mediaopslag.")
 		default:
 			slog.Error("Mediabestand hernoemen mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
 			h.renderEditMessage(w, r, *album, http.StatusInternalServerError, "Het mediabestand kon niet worden hernoemd.")
