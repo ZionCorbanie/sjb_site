@@ -6,6 +6,7 @@ import (
 	"sjb_site/internal/templates/components"
 	mediatemplates "sjb_site/internal/templates/media"
 	posttemplates "sjb_site/internal/templates/posts"
+	promotemplates "sjb_site/internal/templates/promo"
 	"sjb_site/internal/templates/sjaarsch"
 )
 
@@ -27,12 +28,10 @@ templ IndexWithUpdates(posts *[]store.Post, menu templ.Component, updates []stor
 					@sjaarsch.SjaarschSkeleton()
 
 					<div id="poll" class="mb-4 flex min-h-full min-w-80 flex-col items-center bg-primary p-4 shadow-xl max-sm:w-screen lg:rounded-xl"
-						hx-get="/poll" hx-swap="innerHTML" hx-trigger="load">
+						hx-get="/poll" hx-swap="innerHTML" hx-trigger="load" hx-ext="response-targets" hx-target-error="#poll">
 					</div>
 
-					<div id="prikbord" class="mb-5 h-80 w-100 bg-primary shadow-xl max-sm:w-screen lg:rounded-xl"
-						hx-get="/promo" hx-swap="outerHTML" hx-trigger="load">
-					</div>
+					@promotemplates.PrikbordSkeleton()
 
 					@mediatemplates.PhotoWidgetSkeleton()
 
@@ -75,7 +74,7 @@ templ DefaultSidebar() {
 	<div class="space-y-6">
 		@TodaySkeleton()
 		<div id="poll" class="flex w-full flex-col items-center bg-primary px-2"
-			hx-get="/poll" hx-swap="innerHTML" hx-trigger="load">
+			hx-get="/poll" hx-swap="innerHTML" hx-trigger="load" hx-ext="response-targets" hx-target-error="#poll">
 			<span class="size-10 icon-[line-md--loading-loop]"></span>
 		</div>
 	</div>

@@ -463,6 +463,22 @@ func TestCalendarDayShowsGroupAndAttendanceCounts(t *testing.T) {
 	}
 }
 
+func TestCalendarDayReturnsStyledErrorsAndEmptyState(t *testing.T) {
+	handler := NewCalendarHandler(CalendarHandlerParams{CalendarStore: newCalendarTestStore()})
+
+	invalid := httptest.NewRecorder()
+	handler.Day(invalid, calendarRequest(http.MethodGet, "/agenda/abc", nil, map[string]string{"day": "abc"}, nil))
+	if invalid.Code != http.StatusBadRequest || !strings.Contains(invalid.Body.String(), "Ongeldige agendadag.") {
+		t.Fatalf("invalid day status=%d body=%s", invalid.Code, invalid.Body.String())
+	}
+
+	empty := httptest.NewRecorder()
+	handler.Day(empty, calendarRequest(http.MethodGet, "/agenda/0", nil, map[string]string{"day": "0"}, nil))
+	if empty.Code != http.StatusOK || !strings.Contains(empty.Body.String(), "Geen geplande activiteiten.") || !strings.Contains(empty.Body.String(), "event-busy-outline") {
+		t.Fatalf("empty agenda status=%d body=%s", empty.Code, empty.Body.String())
+	}
+}
+
 func TestCalendarEventICSAndAgendaExport(t *testing.T) {
 	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
 	start := time.Date(2026, 12, 29, 20, 0, 0, 0, time.Local)

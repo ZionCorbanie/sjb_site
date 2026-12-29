@@ -10,6 +10,30 @@ import (
 	"sjb_site/internal/templates/components"
 )
 
+templ PrikbordSkeleton() {
+	<div id="prikbord" class="mb-5 flex h-80 w-full flex-col overflow-hidden rounded-xl bg-white shadow-xl md:w-80"
+		hx-get="/promo" hx-swap="outerHTML" hx-trigger="load" hx-ext="response-targets" hx-target-error="#prikbord" aria-busy="true" aria-label="Promoties laden">
+		<div class="flex flex-none items-center justify-between gap-2 px-3 py-2">
+			<h2 class="text-xl font-semibold tracking-tight text-red-700">Promoties</h2>
+		</div>
+		<div class="min-h-0 flex-1 animate-pulse bg-stone-200"></div>
+	</div>
+}
+
+templ PrikbordError() {
+	<div id="prikbord" class="mb-5 flex h-80 w-full flex-col overflow-hidden rounded-xl bg-white shadow-xl md:w-80" hx-ext="response-targets" hx-target-error="#prikbord">
+		<div class="flex flex-none items-center justify-between gap-2 px-3 py-2">
+			<h2 class="text-xl font-semibold tracking-tight text-red-700">Promoties</h2>
+		</div>
+		<div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+			<span class="size-8 text-neutral-400 icon-[material-symbols-light--error-outline]" aria-hidden="true"></span>
+			<p class="text-sm text-neutral-600">Promoties konden niet worden geladen.</p>
+			<button type="button" class="cursor-pointer text-sm font-medium text-red-600 hover:text-red-700 hover:underline"
+				hx-get="/promo" hx-target="#prikbord" hx-swap="outerHTML">Opnieuw proberen</button>
+		</div>
+	</div>
+}
+
 templ Prikbord(promos *[]store.Promo) {
 	<div class="relative mb-5 flex h-80 w-full flex-col overflow-hidden rounded-xl bg-white shadow-xl md:w-80" data-promo-carousel>
 		<div class="flex flex-none items-center justify-between gap-2 px-3 py-2">

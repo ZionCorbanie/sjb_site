@@ -26,7 +26,7 @@ func NewSjaarschHandler(params SjaarschHandlerParams) *SjaarschHandler {
 func (h *SjaarschHandler) Show(w http.ResponseWriter, r *http.Request) {
 	daily, err := h.sjaarschStore.GetDailySjaarsch(time.Now())
 	if err != nil {
-		http.Error(w, "Error getting sjaarsch van de dag", http.StatusInternalServerError)
+		handlers.RenderStatusTemplate(w, r, http.StatusInternalServerError, sjaarschtemplates.SjaarschError())
 		return
 	}
 

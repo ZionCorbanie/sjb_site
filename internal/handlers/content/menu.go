@@ -27,8 +27,12 @@ func NewMenuHandler(params MenuHandlerParams) *MenuHandler {
 }
 
 func (h *MenuHandler) Day(w http.ResponseWriter, r *http.Request) {
-	menuID := chi.URLParam(r, "menuId")
-	menu := h.menuStore.GetMenu(menuID)
+	menuID, err := strconv.ParseUint(chi.URLParam(r, "menuId"), 10, 64)
+	if err != nil || menuID == 0 {
+		handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, menutemplates.MenuError("Ongeldig menu."))
+		return
+	}
+	menu := h.menuStore.GetMenu(strconv.FormatUint(menuID, 10))
 	handlers.RenderTemplate(w, r, menutemplates.MenuDay(menu))
 }
 

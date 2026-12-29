@@ -2,6 +2,7 @@ package media
 
 import (
 	"context"
+	"errors"
 	"html"
 	"net/http"
 	"net/http/httptest"
@@ -144,6 +145,23 @@ func TestPhotoWidgetShowsEmptyStateWithoutRecentPublishedPhotos(t *testing.T) {
 	}
 	if strings.Contains(body, "Verras me") || strings.Contains(body, "oud.jpg") {
 		t.Fatalf("empty widget should not show a photo or refresh button: %s", body)
+	}
+}
+
+func TestPhotoWidgetReturnsStyledErrorOnStoreError(t *testing.T) {
+	f := newMediaTestFixture(t)
+	f.albums.listErr = errors.New("database down")
+
+	rec := httptest.NewRecorder()
+	f.handler.PhotoWidget(rec, mediaRequest(http.MethodGet, "/fotowidget", nil, nil, &store.User{ID: 9}, nil))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+	body := html.UnescapeString(rec.Body.String())
+	for _, want := range []string{`id="fotowidget"`, "Foto kon niet worden geladen.", `hx-get="/fotowidget"`, "Opnieuw proberen"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in photo widget error state, got %s", want, body)
+		}
 	}
 }
 

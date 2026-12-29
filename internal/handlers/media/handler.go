@@ -471,7 +471,7 @@ func (h *Handler) PhotoWidget(w http.ResponseWriter, r *http.Request) {
 	candidates, err := h.photoWidgetCandidates(cutoff)
 	if err != nil {
 		slog.Error("Media-albums laden voor fotowidget mislukt", slog.Any("err", err))
-		http.Error(w, "Foto's konden niet worden geladen", http.StatusInternalServerError)
+		handlers.RenderStatusTemplate(w, r, http.StatusInternalServerError, mediatemplates.PhotoWidgetError())
 		return
 	}
 

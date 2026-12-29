@@ -54,7 +54,16 @@ templ Poll(poll *store.Poll, voted bool, totalVotes int) {
 }
 
 templ PollEmpty() {
-	<div class="flex h-full items-center justify-center p-4 text-center text-sm text-neutral-500">Geen actieve poll</div>
+	<div class="flex h-full items-center justify-center p-4 text-center text-sm text-neutral-500" role="status">Geen actieve poll</div>
+}
+
+templ PollError() {
+	<div class="flex h-full w-full flex-1 flex-col items-center justify-center gap-2 p-2 text-center" role="alert">
+		<span class="size-7 text-neutral-400 icon-[material-symbols-light--error-outline]" aria-hidden="true"></span>
+		<p class="text-sm text-neutral-600">Poll kon niet worden geladen.</p>
+		<button type="button" class="cursor-pointer text-sm font-medium text-red-600 hover:text-red-700 hover:underline"
+			hx-get="/poll" hx-target="#poll" hx-swap="innerHTML">Opnieuw proberen</button>
+	</div>
 }
 
 templ AdminPolls(polls *[]store.Poll) {

@@ -56,6 +56,30 @@ func renderPromoComponent(t *testing.T, component templ.Component, user *store.U
 	return html.UnescapeString(output.String())
 }
 
+func TestPrikbordSkeletonMatchesLoadedWidgetWidthAndErrorState(t *testing.T) {
+	body := templatetest.Render(t, PrikbordSkeleton())
+	for _, want := range []string{
+		`id="prikbord"`,
+		`class="mb-5 flex h-80 w-full flex-col overflow-hidden rounded-xl bg-white shadow-xl md:w-80"`,
+		`hx-target-error="#prikbord"`,
+		"Promoties",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in promo skeleton, got %s", want, body)
+		}
+	}
+	if strings.Contains(body, "w-100") {
+		t.Fatalf("promo skeleton should not use the wide w-100 placeholder: %s", body)
+	}
+
+	errBody := templatetest.Render(t, PrikbordError())
+	for _, want := range []string{"Promoties konden niet worden geladen.", `hx-get="/promo"`, `hx-target="#prikbord"`} {
+		if !strings.Contains(errBody, want) {
+			t.Fatalf("expected %q in promo error state, got %s", want, errBody)
+		}
+	}
+}
+
 func TestPrikbordRendersAllPromosWithTitleAndScrollableTrack(t *testing.T) {
 	promos := []store.Promo{
 		{ID: 1, Title: "Borreltijd!", Description: "Kom gezellig langs.", Image: "/static/img/borrel.jpg"},

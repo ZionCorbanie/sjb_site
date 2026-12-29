@@ -15,7 +15,10 @@ templ Calendar() {
 			<a href="/agenda" class="cursor-pointer text-xl font-semibold tracking-tight text-red-700 hover:text-red-600 hover:underline">Agenda</a>
 		</div>
 		<div id="evenementen" class="min-h-0 w-full flex-1 overflow-y-auto md:overscroll-contain"
-			hx-get="/agenda/0" hx-swap="innerHTML" hx-trigger="load">
+			hx-get="/agenda/0" hx-swap="innerHTML" hx-trigger="load" hx-ext="response-targets" hx-target-error="this">
+			<div class="flex h-full items-center justify-center p-6" role="status" aria-label="Agenda laden">
+				<span class="size-5 animate-spin rounded-full border-2 border-red-200 border-t-red-600" aria-hidden="true"></span>
+			</div>
 		</div>
 	</div>
 }
@@ -159,6 +162,20 @@ templ CalendarCommentError(message string) {
 	<p class="text-sm text-red-700" role="alert">{ message }</p>
 }
 
+templ CalendarDayError(message string) {
+	<div class="flex flex-col items-center justify-center gap-1.5 px-4 py-6 text-center" role="alert">
+		<span class="size-5 text-neutral-400 icon-[material-symbols-light--error-outline]" aria-hidden="true"></span>
+		<p class="text-sm text-neutral-500">{ message }</p>
+	</div>
+}
+
+templ CalendarDayEmpty() {
+	<div class="flex flex-col items-center justify-center gap-1.5 px-4 py-8 text-center">
+		<span class="size-6 text-neutral-400 icon-[material-symbols-light--event-busy-outline]" aria-hidden="true"></span>
+		<p class="text-sm text-neutral-500">Geen geplande activiteiten.</p>
+	</div>
+}
+
 templ CalendarDay(index int, events *[]store.CalendarItem) {
 	if events != nil && len(*events) > 0 {
 		<h3 class="sticky top-0 border-b-2 bg-white px-2 py-1 text-xl font-semibold tracking-tight text-red-700">
@@ -192,8 +209,8 @@ templ CalendarDay(index int, events *[]store.CalendarItem) {
 				</div>
 			}
 		</div>
-		<div hx-get={ fmt.Sprintf("/agenda/%d", index+1) } hx-swap="outerHTML" hx-trigger="intersect once">
-			<span class="size-20 icon-[line-md--loading-loop]"></span>
+		<div hx-get={ fmt.Sprintf("/agenda/%d", index+1) } hx-swap="outerHTML" hx-trigger="intersect once" hx-ext="response-targets" hx-target-error="this" class="flex items-center justify-center py-5" role="status" aria-label="Meer activiteiten laden">
+			<span class="size-5 animate-spin rounded-full border-2 border-red-200 border-t-red-600" aria-hidden="true"></span>
 		</div>
 	}
 }

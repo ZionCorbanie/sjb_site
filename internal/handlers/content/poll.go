@@ -63,7 +63,7 @@ func (h *PollHandler) Show(w http.ResponseWriter, r *http.Request) {
 			handlers.RenderTemplate(w, r, polltemplates.PollEmpty())
 			return
 		}
-		http.Error(w, "Error getting active poll", http.StatusInternalServerError)
+		handlers.RenderStatusTemplate(w, r, http.StatusInternalServerError, polltemplates.PollError())
 		return
 	}
 	if active == nil || active.ID == 0 {

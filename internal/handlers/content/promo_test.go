@@ -180,6 +180,21 @@ func TestPromoShowRendersAllActivePromos(t *testing.T) {
 	}
 }
 
+func TestPromoShowRendersErrorStateOnStoreError(t *testing.T) {
+	handler := NewPromoHandler(PromoHandlerParams{PromoStore: &promoTestStore{activeErr: errors.New("database down")}})
+	rec := httptest.NewRecorder()
+	handler.Show(rec, promoRequest(http.MethodGet, "/promo", nil, nil, nil))
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+	for _, want := range []string{"Promoties konden niet worden geladen.", `hx-get="/promo"`, `hx-target="#prikbord"`} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("expected %q in promo error response, got %s", want, rec.Body.String())
+		}
+	}
+}
+
 var promoSlideLinkPattern = regexp.MustCompile(`data-promo-slide[^>]*hx-get="/promo/(\d+)"`)
 
 func TestPromoShowShufflesPromosSoFirstPromoVaries(t *testing.T) {

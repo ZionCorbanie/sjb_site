@@ -69,24 +69,28 @@ func (h *CalendarHandler) Show(w http.ResponseWriter, r *http.Request) {
 
 func (h *CalendarHandler) Day(w http.ResponseWriter, r *http.Request) {
 	day, err := strconv.ParseInt(chi.URLParam(r, "day"), 10, 64)
-	if err != nil {
-		http.Error(w, "Invalid day parameter", http.StatusBadRequest)
+	if err != nil || day < 0 {
+		handlers.RenderStatusTemplate(w, r, http.StatusBadRequest, calendartemplates.CalendarDayError("Ongeldige agendadag."))
 		return
 	}
 
 	events, err := h.calendarStore.GetCalendarItems(int(day))
 	if err != nil {
-		http.Error(w, "Error getting day", http.StatusInternalServerError)
+		handlers.RenderStatusTemplate(w, r, http.StatusInternalServerError, calendartemplates.CalendarDayError("Agenda kon niet worden geladen."))
 		return
 	}
 
 	if events == nil || len(*events) == 0 {
+		if day == 0 {
+			handlers.RenderTemplate(w, r, calendartemplates.CalendarDayEmpty())
+			return
+		}
 		w.WriteHeader(http.StatusOK)
 		return
 	}
 
 	if err := h.decorateAttendance(events); err != nil {
-		http.Error(w, "Error getting attendance", http.StatusInternalServerError)
+		handlers.RenderStatusTemplate(w, r, http.StatusInternalServerError, calendartemplates.CalendarDayError("Agenda kon niet worden geladen."))
 		return
 	}
 

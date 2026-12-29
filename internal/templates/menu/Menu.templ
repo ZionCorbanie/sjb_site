@@ -19,35 +19,63 @@ templ MenuCourse(label string, value string, divider bool) {
 	}
 }
 
-templ MenuDay(menu *store.Menu) {
+templ MenuError(message string) {
 	<div id="menu" class="mb-4 min-h-70 w-screen overflow-hidden rounded-none bg-[url(/static/img/eettafelbord.jpg)] bg-cover bg-clip-border shadow-xl md:w-110 md:rounded-xl">
-		<div class="flex h-full min-h-70 w-screen flex-col justify-between bg-white/60 px-4 align-end font-medium backdrop-blur-xs md:w-full">
+		<div class="flex min-h-70 w-screen flex-col bg-white/60 px-4 align-end font-medium backdrop-blur-xs md:w-full">
 			<div class="my-2 text-xl">
-				<span>Menu: </span><span class="font-normal text-red-700 underline">{ menu.Name }</span>
+				<span>Menu: </span><span class="font-normal text-red-700 underline">Onbekend</span>
 			</div>
-			<div class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-				@MenuCourse("Basis", menu.Basis, false)
-				@MenuCourse("Vlees", menu.Vlees, true)
-				@MenuCourse("Vega", menu.Vega, true)
-				@MenuCourse("Toe", menu.Toe, true)
+			<div class="mt-1 flex items-start gap-2 text-sm text-neutral-600">
+				<span class="mt-0.5 size-4 shrink-0 text-neutral-400 icon-[material-symbols-light--error-outline]" aria-hidden="true"></span>
+				<span>{ message }</span>
 			</div>
-
-			<div class="m-2 flex w-full items-center justify-center">
-				<button type="button" class="cursor-pointer rounded-full bg-black/40 text-white hover:bg-black/50" aria-label="Vorige dag"
-					hx-get={ fmt.Sprintf("/menu/%d", menu.ID-1) } hx-swap="outerHTML" hx-trigger="click" hx-target="#menu">
-					<span class="inline-block align-middle icon-[material-symbols-light--chevron-left-rounded]"></span>
-				</button>
-				<div class="mx-2">{ menu.Date.Format("02-01-2006") }</div>
-				<button type="button" class="cursor-pointer rounded-full bg-black/40 text-white hover:bg-black/50" aria-label="Volgende dag"
-					hx-get={ fmt.Sprintf("/menu/%d", menu.ID+1) } hx-swap="outerHTML" hx-trigger="click" hx-target="#menu">
-					<span class="inline-block align-middle icon-[material-symbols-light--chevron-right-rounded]"></span>
-				</button>
+			<div class="mx-2 mb-3 mt-auto flex w-full items-center justify-center">
+				<a href="/eettafel" class="link text-sm font-medium">Weekmenu bekijken</a>
 			</div>
 			<p class="pb-3 text-center text-xs text-neutral-700">
 				Heb je een allergie? Bel voor 14:00 naar <a class="underline" href="tel:+31152120619">(+31) 15 212 06 19</a>.
 			</p>
 		</div>
 	</div>
+}
+
+templ MenuDay(menu *store.Menu) {
+	if menu == nil {
+		@MenuError("Geen menu gevonden.")
+	} else {
+		<div id="menu" class="mb-4 min-h-70 w-screen overflow-hidden rounded-none bg-[url(/static/img/eettafelbord.jpg)] bg-cover bg-clip-border shadow-xl md:w-110 md:rounded-xl" hx-ext="response-targets" hx-target-error="#menu">
+			<div class="flex min-h-70 w-screen flex-col bg-white/60 px-4 align-end font-medium backdrop-blur-xs md:w-full">
+				<div class="my-2 text-xl">
+					<span>Menu: </span><span class="font-normal text-red-700 underline">{ menu.Name }</span>
+				</div>
+				<div class="mt-1 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+					if menu.Basis != "" || menu.Vlees != "" || menu.Vega != "" || menu.Toe != "" {
+						@MenuCourse("Basis", menu.Basis, false)
+						@MenuCourse("Vlees", menu.Vlees, true)
+						@MenuCourse("Vega", menu.Vega, true)
+						@MenuCourse("Toe", menu.Toe, true)
+					} else {
+						<p class="col-span-2 text-sm text-neutral-600">Geen menu beschikbaar.</p>
+					}
+				</div>
+
+				<div class="mx-2 mb-3 mt-auto flex w-full items-center justify-center">
+					<button type="button" class="cursor-pointer rounded-full bg-black/40 text-white hover:bg-black/50" aria-label="Vorige dag"
+						hx-get={ fmt.Sprintf("/menu/%d", menu.ID-1) } hx-swap="outerHTML" hx-trigger="click" hx-target="#menu">
+						<span class="inline-block align-middle icon-[material-symbols-light--chevron-left-rounded]"></span>
+					</button>
+					<div class="mx-2">{ menu.Date.Format("02-01-2006") }</div>
+					<button type="button" class="cursor-pointer rounded-full bg-black/40 text-white hover:bg-black/50" aria-label="Volgende dag"
+						hx-get={ fmt.Sprintf("/menu/%d", menu.ID+1) } hx-swap="outerHTML" hx-trigger="click" hx-target="#menu">
+						<span class="inline-block align-middle icon-[material-symbols-light--chevron-right-rounded]"></span>
+					</button>
+				</div>
+				<p class="pb-3 text-center text-xs text-neutral-700">
+					Heb je een allergie? Bel voor 14:00 naar <a class="underline" href="tel:+31152120619">(+31) 15 212 06 19</a>.
+				</p>
+			</div>
+		</div>
+	}
 }
 
 templ Eettafel(page int) {

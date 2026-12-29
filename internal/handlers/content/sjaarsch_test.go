@@ -84,6 +84,9 @@ func TestSjaarschShowRendersEmptyState(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "Geen sjaarsch van de dag gevonden") {
 		t.Fatalf("expected empty state in sjaarsch response")
 	}
+	if !strings.Contains(rec.Body.String(), `class="text-xl font-semibold tracking-tight text-red-700"`) {
+		t.Fatalf("expected empty sjaarsch heading to match loaded state styling: %s", rec.Body.String())
+	}
 }
 
 func TestSjaarschShowReturns500OnStoreError(t *testing.T) {
@@ -97,5 +100,10 @@ func TestSjaarschShowReturns500OnStoreError(t *testing.T) {
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d", rec.Code)
+	}
+	for _, want := range []string{"Sjaarsch kon niet worden geladen.", `hx-get="/sjaarsch"`, `id="sjaarsch"`} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("expected %q in sjaarsch error response, got %s", want, rec.Body.String())
+		}
 	}
 }

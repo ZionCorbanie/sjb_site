@@ -7,12 +7,26 @@ import (
 
 templ SjaarschSkeleton() {
 	<div id="sjaarsch" class="mb-4 bg-primary p-4 shadow-xl max-sm:w-screen lg:rounded-xl"
-		hx-get="/sjaarsch" hx-swap="outerHTML" hx-trigger="load">
+		hx-get="/sjaarsch" hx-swap="outerHTML" hx-trigger="load" hx-ext="response-targets" hx-target-error="#sjaarsch" aria-busy="true" aria-label="Sjaarsch van de dag laden">
 		<div class="text-xl font-semibold tracking-tight text-red-700">Sjaarsch van de dag</div>
 		<div class="mt-2 flex animate-pulse flex-col items-center justify-center">
 			<div class="size-40 rounded-full bg-stone-300"></div>
 			<div class="mt-2 h-4 w-28 rounded bg-stone-300"></div>
 			<div class="mt-1.5 h-3 w-20 rounded bg-stone-300"></div>
+		</div>
+	</div>
+}
+
+templ SjaarschError() {
+	<div id="sjaarsch" class="mb-4 bg-primary p-4 shadow-xl max-sm:w-screen lg:rounded-xl" hx-ext="response-targets" hx-target-error="#sjaarsch">
+		<div class="text-xl font-semibold tracking-tight text-red-700">Sjaarsch van de dag</div>
+		<div class="mt-2 flex flex-col items-center justify-center">
+			<div class="flex size-40 flex-col items-center justify-center gap-2 rounded-full bg-stone-100 p-4 text-center text-sm text-neutral-500">
+				<span class="size-7 text-neutral-400 icon-[material-symbols-light--person-off-outline]" aria-hidden="true"></span>
+				<span>Sjaarsch kon niet worden geladen.</span>
+				<button type="button" class="cursor-pointer text-xs font-medium text-red-600 hover:text-red-700 hover:underline"
+					hx-get="/sjaarsch" hx-target="#sjaarsch" hx-swap="outerHTML">Opnieuw proberen</button>
+			</div>
 		</div>
 	</div>
 }
@@ -31,7 +45,7 @@ templ Sjaarsch(daily *store.DailySjaarsch) {
 				name = sjaarsch.Username
 			}
 		}}
-		<a id="sjaarsch" href={ templ.SafeURL(format.UserLink("/webalmanak/leden/", sjaarsch.ID)) } class="group mb-4 bg-primary hover:bg-stone-50  p-4 shadow-xl max-sm:w-screen lg:rounded-xl">
+		<a id="sjaarsch" href={ templ.SafeURL(format.UserLink("/webalmanak/leden/", sjaarsch.ID)) } class="group mb-4 bg-primary p-4 shadow-xl hover:bg-stone-50 max-sm:w-screen lg:rounded-xl">
 			<div class="text-xl font-semibold tracking-tight text-red-700">Sjaarsch van de dag</div>
 			<div class="mt-2 flex flex-col items-center justify-center">
 				<div class="size-40 overflow-hidden rounded-full">
@@ -45,10 +59,11 @@ templ Sjaarsch(daily *store.DailySjaarsch) {
 		</a>
 	} else {
 		<div id="sjaarsch" class="mb-4 bg-primary p-4 shadow-xl max-sm:w-screen lg:rounded-xl">
-			<div class="text-xl font-medium text-red-700 underline">Sjaarsch van de dag</div>
+			<div class="text-xl font-semibold tracking-tight text-red-700">Sjaarsch van de dag</div>
 			<div class="mt-2 flex flex-col items-center justify-center">
-				<div class="flex size-40 items-center justify-center overflow-hidden rounded-full bg-stone-100 p-4 text-center text-sm text-neutral-500">
-					Geen sjaarsch van de dag gevonden
+				<div class="flex size-40 flex-col items-center justify-center gap-2 rounded-full bg-stone-100 p-4 text-center text-sm text-neutral-500">
+					<span class="size-7 text-neutral-400 icon-[material-symbols-light--person-off-outline]" aria-hidden="true"></span>
+					<span>Geen sjaarsch van de dag gevonden</span>
 				</div>
 			</div>
 		</div>

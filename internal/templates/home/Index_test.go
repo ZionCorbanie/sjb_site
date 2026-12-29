@@ -50,6 +50,23 @@ func TestIndexRendersPhotoWidgetInsteadOfQuote(t *testing.T) {
 	}
 }
 
+func TestIndexRendersPromoSkeletonMatchingLoadedWidth(t *testing.T) {
+	menuDay := menu.MenuDay(&store.Menu{})
+	body := templatetest.Render(t, Index(nil, menuDay))
+	for _, want := range []string{
+		`id="prikbord"`,
+		`md:w-80`,
+		`hx-target-error="#prikbord"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in promo skeleton", want)
+		}
+	}
+	if strings.Contains(body, `id="prikbord" class="mb-5 h-80 w-100`) {
+		t.Fatalf("promo skeleton should not use the wide w-100 placeholder")
+	}
+}
+
 func TestIndexRendersRecentPostsWithListCards(t *testing.T) {
 	menuDay := menu.MenuDay(&store.Menu{})
 	posts := []store.Post{

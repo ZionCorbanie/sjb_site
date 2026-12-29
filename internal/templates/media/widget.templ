@@ -2,7 +2,7 @@ package media
 
 templ PhotoWidgetSkeleton() {
 	<section id="fotowidget" class="mb-5 flex h-80 w-80 flex-col overflow-hidden bg-primary shadow-xl max-sm:w-screen lg:rounded-xl"
-		hx-get="/fotowidget" hx-swap="outerHTML" hx-trigger="load">
+		hx-get="/fotowidget" hx-swap="outerHTML" hx-trigger="load" hx-ext="response-targets" hx-target-error="#fotowidget" aria-busy="true" aria-label="Foto van de dag laden">
 		<div class="flex flex-none items-center justify-between gap-2 px-3 py-2">
 			<h2 class="text-xl font-semibold tracking-tight text-red-700">Foto van de dag</h2>
 		</div>
@@ -22,8 +22,22 @@ templ PhotoWidgetSkeleton() {
 	</section>
 }
 
+templ PhotoWidgetError() {
+	<section id="fotowidget" class="mb-5 flex h-80 w-80 flex-col overflow-hidden bg-primary shadow-xl max-sm:w-screen lg:rounded-xl" hx-ext="response-targets" hx-target-error="#fotowidget">
+		<div class="flex flex-none items-center justify-between gap-2 px-3 py-2">
+			<h2 class="text-xl font-semibold tracking-tight text-red-700">Foto van de dag</h2>
+		</div>
+		<div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center" role="alert">
+			<span class="size-7 text-neutral-400 icon-[material-symbols-light--error-outline]" aria-hidden="true"></span>
+			<p class="text-sm text-neutral-600">Foto kon niet worden geladen.</p>
+			<button type="button" class="cursor-pointer text-sm font-medium text-red-600 hover:text-red-700 hover:underline"
+				hx-get="/fotowidget" hx-target="#fotowidget" hx-swap="outerHTML">Opnieuw proberen</button>
+		</div>
+	</section>
+}
+
 templ PhotoWidget(view PhotoWidgetView) {
-	<section id="fotowidget" class="mb-5 flex h-80 w-80 flex-col overflow-hidden bg-primary shadow-xl max-sm:w-screen lg:rounded-xl">
+	<section id="fotowidget" class="mb-5 flex h-80 w-80 flex-col overflow-hidden bg-primary shadow-xl max-sm:w-screen lg:rounded-xl" hx-ext="response-targets" hx-target-error="#fotowidget">
 		<div class="flex flex-none items-center justify-between gap-2 px-3 py-2">
 			<h2 class="text-xl font-semibold tracking-tight text-red-700">Foto van de dag</h2>
 		</div>

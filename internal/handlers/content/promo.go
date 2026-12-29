@@ -41,7 +41,7 @@ func NewPromoHandler(params PromoHandlerParams) *PromoHandler {
 func (h *PromoHandler) Show(w http.ResponseWriter, r *http.Request) {
 	promos, err := h.promoStore.GetActivePromos()
 	if err != nil {
-		http.Error(w, "Error getting promos", http.StatusInternalServerError)
+		handlers.RenderStatusTemplate(w, r, http.StatusInternalServerError, promotemplates.PrikbordError())
 		return
 	}
 	if promos != nil && len(*promos) > 1 {
