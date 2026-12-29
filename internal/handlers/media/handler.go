@@ -411,6 +411,14 @@ func (h *Handler) photoWidgetCandidates(cutoff time.Time) ([]photoWidgetCandidat
 			})
 		}
 	}
+	// Keep the candidate order stable so the date-seeded daily photo is the
+	// same for every member, regardless of map or database iteration order.
+	sort.Slice(candidates, func(i, j int) bool {
+		if candidates[i].album.ID != candidates[j].album.ID {
+			return candidates[i].album.ID < candidates[j].album.ID
+		}
+		return candidates[i].filename < candidates[j].filename
+	})
 	return candidates, nil
 }
 
@@ -426,6 +434,12 @@ func photoWidgetExclude(r *http.Request) (uint, string) {
 		return 0, ""
 	}
 	return uint(albumID), filename
+}
+
+const photoWidgetDailySeedSalt uint64 = 0x9e3779b97f4a7c15
+
+func photoWidgetDailySeed(date time.Time) uint64 {
+	return uint64(date.Year()*10000 + int(date.Month())*100 + date.Day())
 }
 
 func choosePhotoWidgetCandidate(candidates []photoWidgetCandidate, excludeAlbum uint, excludeFile string) photoWidgetCandidate {
@@ -445,9 +459,15 @@ func choosePhotoWidgetCandidate(candidates []photoWidgetCandidate, excludeAlbum 
 	return pool[rand.IntN(len(pool))]
 }
 
+func dailyPhotoWidgetCandidate(candidates []photoWidgetCandidate, date time.Time) photoWidgetCandidate {
+	rng := rand.New(rand.NewPCG(photoWidgetDailySeed(date), photoWidgetDailySeedSalt))
+	return candidates[rng.IntN(len(candidates))]
+}
+
 func (h *Handler) PhotoWidget(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	cutoff := h.currentTime().AddDate(-photoWidgetYearWindow, 0, 0)
+	now := h.currentTime()
+	cutoff := now.AddDate(-photoWidgetYearWindow, 0, 0)
 	candidates, err := h.photoWidgetCandidates(cutoff)
 	if err != nil {
 		slog.Error("Media-albums laden voor fotowidget mislukt", slog.Any("err", err))
@@ -458,7 +478,14 @@ func (h *Handler) PhotoWidget(w http.ResponseWriter, r *http.Request) {
 	view := mediatemplates.PhotoWidgetView{}
 	if len(candidates) > 0 {
 		excludeAlbum, excludeFile := photoWidgetExclude(r)
-		candidate := choosePhotoWidgetCandidate(candidates, excludeAlbum, excludeFile)
+		var candidate photoWidgetCandidate
+		if excludeAlbum != 0 && excludeFile != "" {
+			// A "Verras me" refresh asks for a random different photo. Initial
+			// loads use the date seed so everyone gets the same photo that day.
+			candidate = choosePhotoWidgetCandidate(candidates, excludeAlbum, excludeFile)
+		} else {
+			candidate = dailyPhotoWidgetCandidate(candidates, now)
+		}
 		refresh := url.Values{}
 		refresh.Set("exclude_album", strconv.FormatUint(uint64(candidate.album.ID), 10))
 		refresh.Set("exclude_file", candidate.filename)

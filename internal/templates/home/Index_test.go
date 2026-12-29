@@ -38,7 +38,7 @@ func TestIndexRendersPhotoWidgetInsteadOfQuote(t *testing.T) {
 		`id="fotowidget"`,
 		`hx-get="/fotowidget"`,
 		`hx-trigger="load"`,
-		"Foto van de week",
+		"Foto van de dag",
 		`id="media-viewer"`,
 	} {
 		if !strings.Contains(body, want) {

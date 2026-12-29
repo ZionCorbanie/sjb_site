@@ -4,7 +4,7 @@ templ PhotoWidgetSkeleton() {
 	<section id="fotowidget" class="mb-5 flex h-80 w-80 flex-col overflow-hidden bg-primary shadow-xl max-sm:w-screen lg:rounded-xl"
 		hx-get="/fotowidget" hx-swap="outerHTML" hx-trigger="load">
 		<div class="flex flex-none items-center justify-between gap-2 px-3 py-2">
-			<h2 class="text-xl font-semibold tracking-tight text-red-700">Foto van de week</h2>
+			<h2 class="text-xl font-semibold tracking-tight text-red-700">Foto van de dag</h2>
 		</div>
 		<div class="flex min-h-0 flex-1 animate-pulse flex-col">
 			<div class="min-h-0 flex-1 bg-stone-200"></div>
@@ -25,7 +25,7 @@ templ PhotoWidgetSkeleton() {
 templ PhotoWidget(view PhotoWidgetView) {
 	<section id="fotowidget" class="mb-5 flex h-80 w-80 flex-col overflow-hidden bg-primary shadow-xl max-sm:w-screen lg:rounded-xl">
 		<div class="flex flex-none items-center justify-between gap-2 px-3 py-2">
-			<h2 class="text-xl font-semibold tracking-tight text-red-700">Foto van de week</h2>
+			<h2 class="text-xl font-semibold tracking-tight text-red-700">Foto van de dag</h2>
 		</div>
 		if view.Filename != "" {
 			<button
@@ -79,7 +79,7 @@ templ PhotoWidget(view PhotoWidgetView) {
 			<div class="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-4 text-center">
 				<span class="size-10 text-neutral-400 icon-[material-symbols-light--photo-library-outline]" aria-hidden="true"></span>
 				<p class="mt-3 text-sm font-medium text-neutral-900">Nog geen foto's beschikbaar</p>
-				<p class="mt-1 text-xs leading-5 text-neutral-500">Zodra er een recent album is gepubliceerd, verschijnt hier een verrassingsfoto.</p>
+				<p class="mt-1 text-xs leading-5 text-neutral-500">Zodra er een recent album is gepubliceerd, verschijnt hier de foto van de dag.</p>
 				<a href="/media/fotos" class="link mt-4 text-sm font-medium">Naar foto's</a>
 			</div>
 		}

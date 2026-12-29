@@ -57,7 +57,7 @@ func TestPhotoWidgetPicksOnlyRecentPublishedPhotos(t *testing.T) {
 	body := html.UnescapeString(rec.Body.String())
 	for _, want := range []string{
 		`id="fotowidget"`,
-		"Foto van de week",
+		"Foto van de dag",
 		"Feest 2026",
 		"01-06-2026",
 		`src="/media/bestand/5/a.jpg"`,
@@ -137,7 +137,7 @@ func TestPhotoWidgetShowsEmptyStateWithoutRecentPublishedPhotos(t *testing.T) {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
 	body := html.UnescapeString(rec.Body.String())
-	for _, want := range []string{"Foto van de week", "Nog geen foto's beschikbaar", `href="/media/fotos"`} {
+	for _, want := range []string{"Foto van de dag", "Nog geen foto's beschikbaar", `href="/media/fotos"`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in empty widget: %s", want, body)
 		}
@@ -178,6 +178,89 @@ func TestPhotoWidgetUsesManifestThumbnails(t *testing.T) {
 	}
 	if strings.Contains(body, "clip.mp4") {
 		t.Fatalf("photo widget should skip videos: %s", body)
+	}
+}
+
+func photoWidgetViewerURL(t *testing.T, body string) string {
+	t.Helper()
+	const marker = `hx-get="/media/foto/`
+	start := strings.Index(body, marker)
+	if start < 0 {
+		t.Fatalf("could not find viewer URL in widget body: %s", body)
+	}
+	rest := body[start+len(`hx-get="`):]
+	end := strings.Index(rest, `"`)
+	if end < 0 {
+		t.Fatalf("unterminated viewer URL in widget body: %s", body)
+	}
+	return rest[:end]
+}
+
+func TestPhotoWidgetInitialLoadUsesSameDailyPhotoForEveryone(t *testing.T) {
+	f := newMediaTestFixture(t,
+		store.MediaAlbum{
+			ID:        5,
+			Name:      "Feest",
+			Directory: "feest",
+			Date:      time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC),
+			Published: true,
+		},
+		store.MediaAlbum{
+			ID:        6,
+			Name:      "Gala",
+			Directory: "gala",
+			Date:      time.Date(2025, 6, 1, 0, 0, 0, 0, time.UTC),
+			Published: true,
+		},
+	)
+	for _, name := range []string{"a.jpg", "b.jpg", "c.jpg", "d.jpg"} {
+		writeMediaFile(t, filepath.Join(f.root, "feest", name), name, time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC))
+		writeMediaFile(t, filepath.Join(f.root, "gala", name), name, time.Date(2025, 6, 1, 12, 0, 0, 0, time.UTC))
+	}
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	f.handler.now = func() time.Time { return now }
+
+	render := func(target string) string {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		f.handler.PhotoWidget(rec, mediaRequest(http.MethodGet, target, nil, nil, &store.User{ID: 9}, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200", rec.Code)
+		}
+		return html.UnescapeString(rec.Body.String())
+	}
+
+	dailyBody := render("/fotowidget")
+	dailyURL := photoWidgetViewerURL(t, dailyBody)
+	for i := 0; i < 8; i++ {
+		if got := photoWidgetViewerURL(t, render("/fotowidget")); got != dailyURL {
+			t.Fatalf("daily photo changed from %q to %q on repeated load", dailyURL, got)
+		}
+	}
+
+	// "Verras me" must pick a different random photo, while a fresh initial
+	// load returns to the same photo of the day.
+	parts := strings.Split(strings.TrimPrefix(dailyURL, "/media/foto/"), "/")
+	if len(parts) < 2 {
+		t.Fatalf("unexpected daily viewer URL %q", dailyURL)
+	}
+	albumID, filename := parts[0], parts[1]
+	surprise := photoWidgetViewerURL(t, render("/fotowidget?exclude_album="+albumID+"&exclude_file="+filename))
+	if surprise == dailyURL {
+		t.Fatalf("surprise photo should differ from the daily photo %q", dailyURL)
+	}
+	if reset := photoWidgetViewerURL(t, render("/fotowidget")); reset != dailyURL {
+		t.Fatalf("fresh load should return daily photo %q, got %q", dailyURL, reset)
+	}
+
+	seen := map[string]bool{}
+	for day := 0; day < 14; day++ {
+		current := now.AddDate(0, 0, day)
+		f.handler.now = func() time.Time { return current }
+		seen[photoWidgetViewerURL(t, render("/fotowidget"))] = true
+	}
+	if len(seen) < 2 {
+		t.Fatalf("expected the daily photo seed to vary across dates, got only %v", seen)
 	}
 }
 
