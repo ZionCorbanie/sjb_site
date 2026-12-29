@@ -1,21 +1,21 @@
 package media
 
-import "sjb_site/internal/templates/components"
-
 templ PhotoWidgetSkeleton() {
-	<section id="fotowidget" class="mb-5 flex w-80 flex-col overflow-hidden bg-primary shadow-xl max-sm:w-screen lg:rounded-xl"
+	<section id="fotowidget" class="mb-5 flex h-80 w-80 flex-col overflow-hidden bg-primary shadow-xl max-sm:w-screen lg:rounded-xl"
 		hx-get="/fotowidget" hx-swap="outerHTML" hx-trigger="load">
-		<div class="px-4 pt-4">
+		<div class="flex flex-none items-center justify-between gap-2 px-3 py-2">
 			<h2 class="text-xl font-semibold tracking-tight text-red-700">Foto van de week</h2>
 		</div>
-		<div class="mt-3 animate-pulse">
-			<div class="aspect-[4/3] w-full bg-stone-200"></div>
-			<div class="space-y-2 p-4">
-				<div class="h-4 w-32 rounded bg-stone-200"></div>
-				<div class="h-3 w-20 rounded bg-stone-100"></div>
-				<div class="flex items-center justify-between gap-2 pt-2">
-					<div class="h-9 w-28 rounded-md bg-stone-200"></div>
-					<div class="h-9 w-32 rounded-md bg-stone-200"></div>
+		<div class="flex min-h-0 flex-1 animate-pulse flex-col">
+			<div class="min-h-0 flex-1 bg-stone-200"></div>
+			<div class="flex flex-none items-center justify-between gap-2 px-3 py-2">
+				<div class="space-y-1.5">
+					<div class="h-3.5 w-28 rounded bg-stone-200"></div>
+					<div class="h-3 w-20 rounded bg-stone-100"></div>
+				</div>
+				<div class="flex items-center gap-1">
+					<div class="size-8 rounded-md bg-stone-200"></div>
+					<div class="size-8 rounded-md bg-stone-200"></div>
 				</div>
 			</div>
 		</div>
@@ -23,35 +23,37 @@ templ PhotoWidgetSkeleton() {
 }
 
 templ PhotoWidget(view PhotoWidgetView) {
-	<section id="fotowidget" class="mb-5 flex w-80 flex-col overflow-hidden bg-primary shadow-xl max-sm:w-screen lg:rounded-xl">
-		<div class="px-4 pt-4">
+	<section id="fotowidget" class="mb-5 flex h-80 w-80 flex-col overflow-hidden bg-primary shadow-xl max-sm:w-screen lg:rounded-xl">
+		<div class="flex flex-none items-center justify-between gap-2 px-3 py-2">
 			<h2 class="text-xl font-semibold tracking-tight text-red-700">Foto van de week</h2>
 		</div>
 		if view.Filename != "" {
 			<button
 				type="button"
-				class="group relative mt-3 block aspect-[4/3] w-full cursor-pointer overflow-hidden bg-stone-100"
+				class="group relative block min-h-0 w-full flex-1 cursor-pointer overflow-hidden bg-stone-100"
 				hx-get={ view.ViewerURL }
 				hx-target="#media-viewer"
 				hx-swap="innerHTML"
 				aria-label={ "Open foto uit " + view.AlbumName }
 			>
-				<img src={ view.ThumbnailURL } alt={ "Foto uit " + view.AlbumName } class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"/>
+				<img src={ view.ThumbnailURL } alt={ "Foto uit " + view.AlbumName } class="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"/>
 				<span class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20">
 					<span class="flex size-10 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100">
 						<span class="size-6 icon-[material-symbols-light--zoom-in-rounded]" aria-hidden="true"></span>
 					</span>
 				</span>
 			</button>
-			<div class="flex flex-1 flex-col p-4">
+			<div class="flex flex-none items-center justify-between gap-2 px-3 py-2">
 				<div class="min-w-0">
 					<div class="truncate text-sm font-semibold text-neutral-900" title={ view.AlbumName }>{ view.AlbumName }</div>
-					<div class="mt-0.5 text-xs text-neutral-500">{ view.DateLabel }</div>
+					<div class="text-xs text-neutral-500">{ view.DateLabel }</div>
 				</div>
-				<div class="mt-3 flex items-center justify-between gap-2">
+				<div class="flex shrink-0 items-center gap-1">
 					<button
 						type="button"
-						class={ components.SecondaryButtonClass }
+						title="Verras me"
+						aria-label="Verras me"
+						class="relative inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white text-neutral-600 transition-colors hover:border-red-300 hover:bg-stone-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-50"
 						hx-get={ view.RefreshURL }
 						hx-target="#fotowidget"
 						hx-swap="outerHTML"
@@ -59,17 +61,22 @@ templ PhotoWidget(view PhotoWidgetView) {
 						hx-disabled-elt="this"
 					>
 						<span class="size-4 icon-[material-symbols-light--shuffle-rounded]" aria-hidden="true"></span>
-						Verras me
-						<span id="fotowidget-refresh-spinner" class="htmx-indicator size-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true"></span>
+						<span id="fotowidget-refresh-spinner" class="htmx-indicator absolute inset-0 rounded-md bg-white" aria-hidden="true">
+							<span class="absolute inset-0 m-auto size-4 animate-spin rounded-full border-2 border-neutral-300 border-t-red-600"></span>
+						</span>
 					</button>
-					<a href={ templ.URL(view.AlbumURL) } class={ components.SecondaryButtonClass }>
+					<a
+						href={ templ.URL(view.AlbumURL) }
+						title="Ga naar album"
+						aria-label="Ga naar album"
+						class="inline-flex size-8 items-center justify-center rounded-md border border-stone-300 bg-white text-neutral-600 transition-colors hover:border-red-300 hover:bg-stone-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+					>
 						<span class="size-4 icon-[material-symbols-light--photo-library-outline]" aria-hidden="true"></span>
-						Ga naar album
 					</a>
 				</div>
 			</div>
 		} else {
-			<div class="flex flex-1 flex-col items-center px-6 pb-8 pt-2 text-center">
+			<div class="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-4 text-center">
 				<span class="size-10 text-neutral-400 icon-[material-symbols-light--photo-library-outline]" aria-hidden="true"></span>
 				<p class="mt-3 text-sm font-medium text-neutral-900">Nog geen foto's beschikbaar</p>
 				<p class="mt-1 text-xs leading-5 text-neutral-500">Zodra er een recent album is gepubliceerd, verschijnt hier een verrassingsfoto.</p>

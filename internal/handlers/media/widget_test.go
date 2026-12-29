@@ -65,7 +65,8 @@ func TestPhotoWidgetPicksOnlyRecentPublishedPhotos(t *testing.T) {
 		`hx-target="#media-viewer"`,
 		`href="/media/fotos/5"`,
 		"Ga naar album",
-		"Verras me",
+		`title="Verras me"`,
+		`title="Ga naar album"`,
 		`hx-get="/fotowidget?exclude_album=5&exclude_file=a.jpg"`,
 	} {
 		if !strings.Contains(body, want) {
