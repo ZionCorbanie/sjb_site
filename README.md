@@ -107,7 +107,7 @@ De mediaomgeving is **alleen voor ingelogde leden** en staat niet openbaar. In d
 * `/media/thumbnail/{albumId}/{thumbnail}` - beveiligde weergave van een gegenereerde JPEG-thumbnail of weergaveversie.
 * `/media/foto/{albumId}/{pad}` - HTMX-fragment voor de fotoviewer. Via de pijltjesknoppen of toetsenbordpijltjes ga je naar de vorige/volgende media in het album; Escape of de sluitknop sluit de viewer.
 
-Media staan op een gemounte mediaopslag (mass storage). Zet `MEDIA_ROOT` op het pad van de mount (standaard `./media`). De mediaopslag gebruikt vaste submappen:
+Media staan in de container altijd in `/app/media`. Buiten Docker kan `MEDIA_ROOT` desgewenst worden overschreven (standaard `./media`). De mediaopslag gebruikt vaste submappen:
 
 * `albums/` - albummappen met foto's en video's. De albummap in de database is relatief ten opzichte van deze map.
 * `bromtols/` - de PDF's van De Bromtol en hun gegenereerde thumbnails in `bromtols/thumbnails/`.
@@ -117,7 +117,9 @@ Media staan op een gemounte mediaopslag (mass storage). Zet `MEDIA_ROOT` op het 
 
 Bij het starten worden ontbrekende submappen automatisch aangemaakt. Bestaande albummappen die nog direct onder `MEDIA_ROOT` staan, worden bij de eerste start automatisch naar `albums/` verplaatst. Bestanden uit de oude map `static/uploads/` worden gekopieerd naar `<MEDIA_ROOT>/uploads/`; de publieke URL blijft `/static/uploads/...` en de oude map blijft als fallback bestaan voor nog niet gemigreerde bestanden. Ondersteunde fotoformaten zijn `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` en `.avif`; videoformaten zijn `.mp4`, `.webm`, `.mov`, `.m4v` en `.ogv`.
 
-In de productie-compose (`dev/docker-compose.yml`) wordt `${MEDIA_HOST_PATH:-../media}` schrijfbaar gemount op `/media` en is `MEDIA_ROOT=/media` ingesteld. Zet op de server `MEDIA_HOST_PATH` in de omgeving of `dev/.env` op het pad van de mediaopslag en zorg dat de container schrijfrechten heeft op de mount. De oude mount `../static/uploads` blijft aanwezig voor de eenmalige migratie en fallback van oude uploads. Een album verwijderen verwijdert ook de bijbehorende albummap met mediabestanden en thumbnails van de mediaopslag.
+In de development-compose (`dev/docker-compose.dev.yml`) wordt de projectmap `..` op `/app` gemount. Daardoor is `/app/media` direct de map `media/` in de repository op de host, zonder aparte mediamount; zo blijven mediabestanden tijdens debuggen op de host zichtbaar.
+
+In de productie-compose (`dev/docker-compose.yml`) wordt `${MEDIA_HOST_PATH:-../media}` schrijfbaar gemount op `/app/media` en is `MEDIA_ROOT=/app/media` ingesteld. Zet op de server `MEDIA_HOST_PATH` in de omgeving of `dev/.env` op het pad van de mediaopslag en zorg dat de container schrijfrechten heeft op de mount. De oude mount `../static/uploads` blijft aanwezig voor de eenmalige migratie en fallback van oude uploads. Een album verwijderen verwijdert ook de bijbehorende albummap met mediabestanden en thumbnails van de mediaopslag.
 
 Profielfoto's worden bij het uploaden gecentreerd bijgesneden, geschaald naar 512×512 en als JPEG (kwaliteit 85) opgeslagen als `<MEDIA_ROOT>/uploads/user/<uuid>.jpg`; transparante delen worden wit. De publieke afbeelding blijft bereikbaar via `/static/uploads/user/<uuid>.jpg`. Toegestane invoerformaten zijn JPG, PNG, GIF en WebP, met een maximum van 20 MB en 50 megapixels. Bij het starten worden bestaande profielfoto's in de uploadsmap die nog niet als verwerkte JPEG zijn opgeslagen automatisch naar dit formaat omgezet en wordt het beeldpad in de database bijgewerkt. Groeps-, post- en promo-afbeeldingen worden bij het uploaden verkleind tot maximaal 1600 pixels aan de langste zijde en als JPEG (kwaliteit 85) opgeslagen; transparante delen worden wit en de oorspronkelijke hoge-resolutie-upload wordt niet bewaard.
 

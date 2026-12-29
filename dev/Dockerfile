@@ -37,6 +37,8 @@ ARG TEMPL_VERSION=v0.3.1118
 
 WORKDIR /app
 
+ENV MEDIA_ROOT=/app/media
+
 RUN apk add --no-cache make gcc g++ curl nodejs npm ca-certificates tzdata ffmpeg poppler-utils \
     && go install github.com/a-h/templ/cmd/templ@${TEMPL_VERSION} \
     && go install github.com/air-verse/air@latest
@@ -61,13 +63,14 @@ FROM alpine:3.22 AS production
 RUN apk add --no-cache ca-certificates tzdata ffmpeg poppler-utils
 
 ENV ENVIRONMENT=production \
-    TZ=Europe/Amsterdam
+    TZ=Europe/Amsterdam \
+    MEDIA_ROOT=/app/media
 
 WORKDIR /app
 
 COPY --from=builder /out/app /app/app
 COPY --from=assets /src/static /app/static
-RUN mkdir -p /app/static/uploads /app/media /media
+RUN mkdir -p /app/static/uploads /app/media
 
 EXPOSE 4000
 

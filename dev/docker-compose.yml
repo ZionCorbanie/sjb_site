@@ -16,11 +16,10 @@ services:
     env_file:
       - .env
     environment:
-      ENVIRONMENT: production
-      MEDIA_ROOT: /media
+      MEDIA_ROOT: /app/media
     volumes:
       - ../static/uploads:/app/static/uploads
-      - ${MEDIA_HOST_PATH:-../media}:/media
+      - ${MEDIA_HOST_PATH:-../media}:/app/media
     networks:
       - nginx
       - mariadb
