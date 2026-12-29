@@ -112,10 +112,14 @@ func TestDefaultSidebarIncludesTodayWidget(t *testing.T) {
 		`hx-swap="outerHTML"`,
 		`hx-trigger="load"`,
 		"Vandaag bij SJB",
+		`id="poll" class="flex w-full flex-col items-center bg-primary px-2"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in default sidebar", want)
 		}
+	}
+	if strings.Contains(body, `id="poll" class="flex h-full`) {
+		t.Fatalf("sidebar poll should not stretch to the full sidebar height")
 	}
 }
 

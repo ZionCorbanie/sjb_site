@@ -73,7 +73,7 @@ templ recentPosts(posts *[]store.Post) {
 templ DefaultSidebar() {
 	<div class="space-y-6">
 		@TodaySkeleton()
-		<div id="poll" class="flex h-full flex-col items-center bg-primary px-2 max-sm:w-screen"
+		<div id="poll" class="flex w-full flex-col items-center bg-primary px-2"
 			hx-get="/poll" hx-swap="innerHTML" hx-trigger="load">
 			<span class="size-10 icon-[line-md--loading-loop]"></span>
 		</div>
