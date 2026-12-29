@@ -181,14 +181,31 @@ func groupFunctionBadge(function string) (string, string) {
 }
 
 func groupMemberRoleLabel(member store.GroupUser) string {
-	parts := make([]string, 0, 2)
+	parts := make([]string, 0, 3)
 	if function := strings.TrimSpace(member.Function); function != "" {
 		parts = append(parts, function)
 	}
 	if title := strings.TrimSpace(member.Title); title != "" {
 		parts = append(parts, title)
 	}
+	switch groupMemberStatus(member) {
+	case "oud_lid":
+		parts = append(parts, "oudlid")
+	case "meeloper":
+		parts = append(parts, "meeloper")
+	}
 	return strings.Join(parts, ", ")
+}
+
+func groupMemberProfileLinkClass(status string) string {
+	switch status {
+	case "oud_lid":
+		return "text-red-800 hover:text-red-900 hover:underline"
+	case "meeloper":
+		return "text-red-400 hover:text-red-500 hover:underline"
+	default:
+		return "link"
+	}
 }
 
 func groupMemberAvatarClass(status string, baseClass string) string {

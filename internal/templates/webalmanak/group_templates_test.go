@@ -314,11 +314,36 @@ func TestGroupMemberRoleLabel(t *testing.T) {
 		{store.GroupUser{Function: "voorzitter"}, "voorzitter"},
 		{store.GroupUser{Function: "voorzitter", Title: "Voorzitter"}, "voorzitter, Voorzitter"},
 		{store.GroupUser{Title: "Commissaris"}, "Commissaris"},
+		{store.GroupUser{Status: "oud_lid"}, "oudlid"},
+		{store.GroupUser{Status: "oud_lid", Function: "voorzitter", Title: "Voorzitter"}, "voorzitter, Voorzitter, oudlid"},
+		{store.GroupUser{Status: "meeloper"}, "meeloper"},
 		{store.GroupUser{}, ""},
 	}
 	for _, tc := range cases {
 		if got := groupMemberRoleLabel(tc.member); got != tc.want {
 			t.Fatalf("groupMemberRoleLabel(%+v) = %q, want %q", tc.member, got, tc.want)
+		}
+	}
+}
+
+func TestUserProfileMarksOldMembersAndMeelopers(t *testing.T) {
+	user := &store.User{ID: 7, FirstName: "Emma", LastName: "Smit", Username: "emma.smit"}
+	groups := []store.GroupUser{
+		{GroupID: 1, UserID: 7, Status: "lid", Function: "voorzitter", Title: "Voorzitter", Group: store.Group{ID: 1, Name: "Actieve Commissie", GroupType: "commissie"}},
+		{GroupID: 2, UserID: 7, Status: "oud_lid", Function: "voorzitter", Title: "Voorzitter", Group: store.Group{ID: 2, Name: "Oude Commissie", GroupType: "commissie"}},
+		{GroupID: 3, UserID: 7, Status: "meeloper", Group: store.Group{ID: 3, Name: "Meeloopcommissie", GroupType: "commissie"}},
+	}
+
+	body := templatetest.Render(t, User(user, &groups))
+	for _, want := range []string{
+		`class="ml-10 link" href="/webalmanak/groep/1"`,
+		`class="ml-10 text-red-800 hover:text-red-900 hover:underline" href="/webalmanak/groep/2"`,
+		`class="ml-10 text-red-400 hover:text-red-500 hover:underline" href="/webalmanak/groep/3"`,
+		"<p>voorzitter, Voorzitter, oudlid</p>",
+		"<p>meeloper</p>",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in user profile, got %s", want, body)
 		}
 	}
 }

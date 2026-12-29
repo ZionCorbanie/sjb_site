@@ -45,7 +45,7 @@ templ User(User *store.User, Groups *[]store.GroupUser) {
 							</span>
 						}
 						<span class="flex items-center space-x-4">
-							<a class="link ml-10" href={ templ.URL(format.GroupLink(groupUser.Group.ID)) }>{ groupUser.Group.Name }</a>
+							<a class={ "ml-10 " + groupMemberProfileLinkClass(groupUser.Status) } href={ templ.URL(format.GroupLink(groupUser.Group.ID)) }>{ groupUser.Group.Name }</a>
 							if roleLabel := groupMemberRoleLabel(groupUser); roleLabel != "" {
 								<p>{ roleLabel }</p>
 							}
