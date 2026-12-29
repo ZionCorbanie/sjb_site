@@ -6,7 +6,7 @@ import (
 )
 
 templ PublicPage(view PublicPageView) {
-	@templates.ContentLayout("Woonkaart", "", "/static/img/delft_background.jpg") {
+	@templates.ContentLayout("Woonkaart", "Bekijk waar leden wonen gebaseerd op hun adres in de webalmanak. Huisgenoten worden gegroepeerd.", "/static/img/delft_background.jpg") {
 		<div class="space-y-6" data-woonkaart-root>
 			<svg width="0" height="0" class="pointer-events-none absolute" aria-hidden="true" focusable="false">
 				<defs>
@@ -56,10 +56,6 @@ templ PublicPage(view PublicPageView) {
 				></div>
 			</div>
 
-			<p class="text-sm text-neutral-600">
-				Zie je jezelf niet staan? <a href={ templ.URL(woonkaartProfileEditURL(middleware.GetUser(ctx))) } class="link font-medium">Update je adres in de Webalmanak</a>.
-			</p>
-
 			<div class="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-neutral-700" aria-label="Legenda">
 				<span class="inline-flex items-center gap-2">
 					<span class="size-5 text-red-600 icon-[material-symbols-light--location-on]" aria-hidden="true"></span>
@@ -82,6 +78,10 @@ templ PublicPage(view PublicPageView) {
 					<span>+ scrollen om te zoomen</span>
 				</span>
 			</div>
+
+			<p class="text-sm text-neutral-600">
+				Zie je jezelf niet staan? <a href={ templ.URL(woonkaartProfileEditURL(middleware.GetUser(ctx))) } class="link font-medium">Update je adres in de Webalmanak</a>.
+			</p>
 		</div>
 	}
 }
