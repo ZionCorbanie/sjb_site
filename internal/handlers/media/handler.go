@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"math/rand/v2"
 	"mime"
 	"net/http"
 	"net/url"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -23,7 +25,13 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-const defaultMediaBanner = "/static/img/soosieteit.jpg"
+const (
+	defaultMediaBanner = "/static/img/soosieteit.jpg"
+
+	// photoWidgetYearWindow limits the home photo widget to albums from the
+	// most recent five years.
+	photoWidgetYearWindow = 5
+)
 
 var mediaContentTypes = map[string]string{
 	".jpg":  "image/jpeg",
@@ -55,6 +63,7 @@ type Handler struct {
 	reactionStore store.MediaReactionStore
 	files         *mediafiles.Service
 	processor     mediafiles.AlbumEnqueuer
+	now           func() time.Time
 }
 
 type HandlerParams struct {
@@ -62,15 +71,28 @@ type HandlerParams struct {
 	ReactionStore store.MediaReactionStore
 	Files         *mediafiles.Service
 	Processor     mediafiles.AlbumEnqueuer
+	Now           func() time.Time
 }
 
 func NewHandler(params HandlerParams) *Handler {
+	now := params.Now
+	if now == nil {
+		now = time.Now
+	}
 	return &Handler{
 		albumStore:    params.AlbumStore,
 		reactionStore: params.ReactionStore,
 		files:         params.Files,
 		processor:     params.Processor,
+		now:           now,
 	}
+}
+
+func (h *Handler) currentTime() time.Time {
+	if h.now != nil {
+		return h.now()
+	}
+	return time.Now()
 }
 
 func (h *Handler) enqueue(directory string) {
@@ -336,6 +358,124 @@ func (h *Handler) Photos(w http.ResponseWriter, r *http.Request) {
 	}))
 }
 
+type photoWidgetCandidate struct {
+	album        store.MediaAlbum
+	filename     string
+	thumbnailURL string
+}
+
+func (h *Handler) photoWidgetCandidates(cutoff time.Time) ([]photoWidgetCandidate, error) {
+	albums, err := h.albumStore.ListAlbums()
+	if err != nil {
+		return nil, err
+	}
+	candidates := make([]photoWidgetCandidate, 0)
+	for _, album := range *albums {
+		if !album.Published || album.Date.Before(cutoff) {
+			continue
+		}
+		manifest, files, err := h.loadAlbumIndex(album.Directory)
+		if err != nil {
+			if !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, mediafiles.ErrInvalidPath) {
+				slog.Warn("Media-album map lezen voor fotowidget mislukt", slog.Uint64("album_id", uint64(album.ID)), slog.Any("err", err))
+			}
+			continue
+		}
+		if manifest != nil {
+			for _, item := range manifest.Items {
+				if item.Kind != mediafiles.FileKindImage {
+					continue
+				}
+				thumbnailURL := mediaFileURL(album.ID, item.Filename)
+				if item.Thumbnail != "" {
+					thumbnailURL = mediaThumbnailURL(album.ID, item.Thumbnail)
+				} else if item.Preview != "" {
+					thumbnailURL = mediaThumbnailURL(album.ID, item.Preview)
+				}
+				candidates = append(candidates, photoWidgetCandidate{
+					album:        album,
+					filename:     item.Filename,
+					thumbnailURL: thumbnailURL,
+				})
+			}
+			continue
+		}
+		for _, file := range files {
+			if file.Kind != mediafiles.FileKindImage {
+				continue
+			}
+			candidates = append(candidates, photoWidgetCandidate{
+				album:        album,
+				filename:     file.Name,
+				thumbnailURL: mediaFileURL(album.ID, file.Name),
+			})
+		}
+	}
+	return candidates, nil
+}
+
+func photoWidgetExclude(r *http.Request) (uint, string) {
+	query := r.URL.Query()
+	rawAlbumID := strings.TrimSpace(query.Get("exclude_album"))
+	filename := strings.TrimSpace(query.Get("exclude_file"))
+	if rawAlbumID == "" || filename == "" {
+		return 0, ""
+	}
+	albumID, err := strconv.ParseUint(rawAlbumID, 10, 64)
+	if err != nil || albumID == 0 {
+		return 0, ""
+	}
+	return uint(albumID), filename
+}
+
+func choosePhotoWidgetCandidate(candidates []photoWidgetCandidate, excludeAlbum uint, excludeFile string) photoWidgetCandidate {
+	pool := candidates
+	if excludeAlbum != 0 && excludeFile != "" {
+		filtered := make([]photoWidgetCandidate, 0, len(candidates))
+		for _, candidate := range candidates {
+			if candidate.album.ID == excludeAlbum && candidate.filename == excludeFile {
+				continue
+			}
+			filtered = append(filtered, candidate)
+		}
+		if len(filtered) > 0 {
+			pool = filtered
+		}
+	}
+	return pool[rand.IntN(len(pool))]
+}
+
+func (h *Handler) PhotoWidget(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	cutoff := h.currentTime().AddDate(-photoWidgetYearWindow, 0, 0)
+	candidates, err := h.photoWidgetCandidates(cutoff)
+	if err != nil {
+		slog.Error("Media-albums laden voor fotowidget mislukt", slog.Any("err", err))
+		http.Error(w, "Foto's konden niet worden geladen", http.StatusInternalServerError)
+		return
+	}
+
+	view := mediatemplates.PhotoWidgetView{}
+	if len(candidates) > 0 {
+		excludeAlbum, excludeFile := photoWidgetExclude(r)
+		candidate := choosePhotoWidgetCandidate(candidates, excludeAlbum, excludeFile)
+		refresh := url.Values{}
+		refresh.Set("exclude_album", strconv.FormatUint(uint64(candidate.album.ID), 10))
+		refresh.Set("exclude_file", candidate.filename)
+		view = mediatemplates.PhotoWidgetView{
+			AlbumID:      candidate.album.ID,
+			AlbumName:    candidate.album.Name,
+			AlbumURL:     fmt.Sprintf("/media/fotos/%d", candidate.album.ID),
+			Filename:     candidate.filename,
+			ThumbnailURL: candidate.thumbnailURL,
+			ViewerURL:    mediaViewerURL(candidate.album.ID, candidate.filename),
+			DateLabel:    mediatemplates.DateLabel(candidate.album.Date),
+			RefreshURL:   "/fotowidget?" + refresh.Encode(),
+		}
+	}
+	handlers.RenderTemplate(w, r, mediatemplates.PhotoWidget(view))
+}
+
 func (h *Handler) Album(w http.ResponseWriter, r *http.Request) {
 	albumID, err := handlers.ParsePathID(r, "albumId")
 	if err != nil {
@@ -491,6 +631,7 @@ func (h *Handler) Viewer(w http.ResponseWriter, r *http.Request) {
 		FullURL:         fullURL,
 		DisplayURL:      displayURL,
 		ThumbnailURL:    thumbnailURL,
+		AlbumURL:        fmt.Sprintf("/media/fotos/%d", album.ID),
 		IsVideo:         kind == mediafiles.FileKindVideo,
 		PrevURL:         prevURL,
 		NextURL:         nextURL,

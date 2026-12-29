@@ -318,6 +318,9 @@ func registerMediaRoutes(r chi.Router, d routerDeps) {
 		Thumbnailer:   d.bromtolThumbnailer,
 	})
 
+	// Home widget endpoint: picks a random photo from a recent published album.
+	r.Get("/fotowidget", mediaHandler.PhotoWidget)
+
 	r.Route("/media", func(r chi.Router) {
 		r.Get("/", mediaHandler.Index)
 		r.Get("/fotos", mediaHandler.Photos)

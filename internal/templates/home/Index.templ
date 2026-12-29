@@ -4,6 +4,7 @@ import (
 	"sjb_site/internal/store"
 	"sjb_site/internal/templates/calendar"
 	"sjb_site/internal/templates/components"
+	mediatemplates "sjb_site/internal/templates/media"
 	posttemplates "sjb_site/internal/templates/posts"
 	"sjb_site/internal/templates/sjaarsch"
 )
@@ -33,18 +34,13 @@ templ IndexWithUpdates(posts *[]store.Post, menu templ.Component, updates []stor
 						hx-get="/promo" hx-swap="outerHTML" hx-trigger="load">
 					</div>
 
-					<div id="quote" class="mb-5 w-80 bg-primary p-8 shadow-xl max-sm:w-screen lg:rounded-xl">
-						<div class="mt-3 text-center text-2xl font-semibold tracking-tight text-red-700">Quote van de week</div>
-						<div class="mt-15 flex h-full flex-col items-center">
-							<div class="mt-2 text-wrap text-center font-serif text-2xl font-medium">"Liever pinten halen dan punten halen"</div>
-							<div class="mt-2 font-serif text-lg font-medium">- Sjaarsch X</div>
-						</div>
-					</div>
+					@mediatemplates.PhotoWidgetSkeleton()
 
 					@calendar.Calendar()
 				</div>
 			</div>
 		</div>
+		<div id="media-viewer"></div>
 
 		<div id="posts" class="flex w-full justify-center border-neutral bg-stone-100 transition-opacity duration-700 ease-in">
 			<div class="flex h-full w-full max-w-6xl flex-grow flex-col justify-between px-5 lg:px-10">

@@ -58,6 +58,7 @@ type MediaViewerView struct {
 	FullURL         string
 	DisplayURL      string
 	ThumbnailURL    string
+	AlbumURL        string
 	IsVideo         bool
 	PrevURL         string
 	NextURL         string
@@ -65,6 +66,17 @@ type MediaViewerView struct {
 	ReactionAction  string
 	ReactionTotal   int
 	ReactionOptions []ReactionOptionView
+}
+
+type PhotoWidgetView struct {
+	AlbumID      uint
+	AlbumName    string
+	AlbumURL     string
+	Filename     string
+	ThumbnailURL string
+	ViewerURL    string
+	DateLabel    string
+	RefreshURL   string
 }
 
 type AdminAlbumFileView struct {

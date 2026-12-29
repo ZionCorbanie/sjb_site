@@ -30,6 +30,26 @@ func TestIndexRendersSjaarschSkeleton(t *testing.T) {
 	}
 }
 
+func TestIndexRendersPhotoWidgetInsteadOfQuote(t *testing.T) {
+	menuDay := menu.MenuDay(&store.Menu{})
+
+	body := templatetest.Render(t, Index(nil, menuDay))
+	for _, want := range []string{
+		`id="fotowidget"`,
+		`hx-get="/fotowidget"`,
+		`hx-trigger="load"`,
+		"Foto van de week",
+		`id="media-viewer"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in rendered index", want)
+		}
+	}
+	if strings.Contains(body, "Quote van de week") {
+		t.Fatalf("quote widget should be replaced by the photo widget")
+	}
+}
+
 func TestIndexRendersRecentPostsWithListCards(t *testing.T) {
 	menuDay := menu.MenuDay(&store.Menu{})
 	posts := []store.Post{
